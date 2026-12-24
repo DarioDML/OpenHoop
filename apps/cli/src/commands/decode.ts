@@ -107,8 +107,9 @@ async function run(ctx: Context): Promise<CommandResult> {
   const failed = decoded.filter((d) => d.packet === null).length;
   if (decoded.length === 0) ctx.log('No hex lines found.');
   else if (failed > 0) ctx.log(`${failed} of ${decoded.length} lines could not be decoded`);
+  const json: unknown = JSON.parse(JSON.stringify({ packets: decoded }, replacer));
   return {
-    json: JSON.parse(JSON.stringify({ packets: decoded }, replacer)) as unknown,
+    json,
     exitCode: decoded.length === 0 || failed > 0 ? 1 : 0,
   };
 }
