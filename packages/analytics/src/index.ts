@@ -47,6 +47,7 @@ export {
   sleepScoreRaw,
   strainNeedMs,
 } from './sleepNeed';
+export type { ConsistencyNight } from './sleepNeed';
 export {
   SRI_MAX_PAIRS,
   SRI_MIN_PAIRS,

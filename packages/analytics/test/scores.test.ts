@@ -202,6 +202,7 @@ describe('raw sleep score', () => {
 });
 
 describe('sleep consistency', () => {
+  const inZone = (nights: { onset: number; offset: number }[], tzS: number) => nights.map((n) => ({ ...n, onsetTzS: tzS, offsetTzS: tzS }));
   const night = (day: number, onsetMin: number, offsetMin: number) => ({
     onset: T0 + day * 86_400 + onsetMin * 60,
     offset: T0 + day * 86_400 + offsetMin * 60,
@@ -210,15 +211,15 @@ describe('sleep consistency', () => {
   it('identical clock times score 100; fewer than 2 nights needs history', () => {
     const base = T0 - (T0 % 86_400);
     const n = (d: number) => ({ onset: base + d * 86_400 + 3600, offset: base + d * 86_400 + 8 * 3600 });
-    expect(sleepConsistency([n(0), n(1), n(2), n(3)], 0)).toMatchObject({ ok: true, value: 100, coverage: 1 });
-    expect(sleepConsistency([n(0)], 0)).toMatchObject({ ok: false, reason: 'needs-history', algo: ALGO.sleepConsistency });
+    expect(sleepConsistency(inZone([n(0), n(1), n(2), n(3)], 0))).toMatchObject({ ok: true, value: 100, coverage: 1 });
+    expect(sleepConsistency(inZone([n(0)], 0))).toMatchObject({ ok: false, reason: 'needs-history', algo: ALGO.sleepConsistency });
   });
 
   it('wraps around midnight and averages onset and offset deviations', () => {
     const base = T0 - (T0 % 86_400);
     const a = { onset: base - 10 * 60, offset: base + 7 * 3600 };
     const b = { onset: base + 86_400 + 10 * 60, offset: base + 86_400 + 7 * 3600 };
-    const r = sleepConsistency([a, b], 0);
+    const r = sleepConsistency(inZone([a, b], 0));
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.value).toBeCloseTo(100 - 5 / 1.8, 9);
   });
@@ -226,9 +227,18 @@ describe('sleep consistency', () => {
   it('uses only the last 4 nights and honours the time zone', () => {
     const wild = night(0, 300, 900);
     const steady = [1, 2, 3, 4].map((d) => night(d, 0, 420));
-    expect(sleepConsistency([wild, ...steady], 0)).toMatchObject({ ok: true, value: 100 });
-    const r1 = sleepConsistency(steady, 3600);
+    expect(sleepConsistency(inZone([wild, ...steady], 0))).toMatchObject({ ok: true, value: 100 });
+    const r1 = sleepConsistency(inZone(steady, 3600));
     expect(r1).toMatchObject({ ok: true, value: 100 });
+  });
+
+  it('compares local clock times when the zone changes between and during nights', () => {
+    const shifted = (day: number, onsetTzS: number, offsetTzS: number) => {
+      const n = night(day, 0, 420);
+      return { onset: n.onset - onsetTzS, offset: n.offset - offsetTzS, onsetTzS, offsetTzS };
+    };
+    const nights = [shifted(0, 3_600, 3_600), shifted(1, 3_600, 7_200), shifted(2, 7_200, 7_200), shifted(3, -28_800, -28_800)];
+    expect(sleepConsistency(nights)).toMatchObject({ ok: true, value: 100 });
   });
 });
 

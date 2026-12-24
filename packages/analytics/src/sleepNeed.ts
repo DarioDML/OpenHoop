@@ -100,15 +100,23 @@ function meanAbsoluteDeviation(clock: number[]): number {
   return unwrapped.reduce((a, b) => a + Math.abs(b - mean), 0) / unwrapped.length;
 }
 
-export function sleepConsistency(nights: { onset: number; offset: number }[], tzOffsetS: number): Outcome<number> {
+export interface ConsistencyNight {
+  onset: number;
+  offset: number;
+  onsetTzS: number;
+  offsetTzS: number;
+}
+
+/** Compares local clock times, so a trip or a clock change does not count as irregular. */
+export function sleepConsistency(nights: readonly ConsistencyNight[]): Outcome<number> {
   const recent = nights
     .filter((n) => Number.isFinite(n.onset) && Number.isFinite(n.offset))
     .sort((a, b) => a.onset - b.onset)
     .slice(-CONSISTENCY_NIGHTS);
   if (recent.length < CONSISTENCY_MIN_NIGHTS) return fail('needs-history', ALGO.sleepConsistency);
   const mad =
-    (meanAbsoluteDeviation(recent.map((n) => clockMinutes(n.onset, tzOffsetS))) +
-      meanAbsoluteDeviation(recent.map((n) => clockMinutes(n.offset, tzOffsetS)))) /
+    (meanAbsoluteDeviation(recent.map((n) => clockMinutes(n.onset, n.onsetTzS))) +
+      meanAbsoluteDeviation(recent.map((n) => clockMinutes(n.offset, n.offsetTzS)))) /
     2;
   const score = Math.min(100, Math.max(0, 100 - mad / CONSISTENCY_MINUTES_PER_POINT));
   return succeed(score, recent.length / CONSISTENCY_NIGHTS, ALGO.sleepConsistency);

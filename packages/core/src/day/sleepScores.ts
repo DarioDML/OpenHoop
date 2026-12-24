@@ -11,12 +11,14 @@ import {
   sleepRegularity,
   sleepStateRuns,
 } from '@openhoop/analytics';
-import type { Night, SleepStateRun } from '@openhoop/analytics';
+import type { ConsistencyNight, Night, SleepStateRun } from '@openhoop/analytics';
 import { dayNumber } from '../previewSummary';
+import { CONSISTENCY_WINDOW_DAYS } from '../thresholds';
+import { nightOffsets } from '../tzTimeline';
 import { phaseAt } from '../wear';
 import type { DayRecord } from '../store/types';
 import { derive, missing } from './derive';
-import { nextNightNeedInputs } from './nightNeed';
+import { carryOverDay, nextNightNeedInputs } from './nightNeed';
 import type { DayInputs } from './inputs';
 import { regularityRuns, regularityWindowEnd } from './regularity';
 import { runSlot } from './shadow';
@@ -67,7 +69,7 @@ function bankOf(d: DayInputs, tonight: { needS: number | null; asleepS: number |
     if (offset >= BANK_NIGHTS) break;
     if (offset >= 1 && filled[offset] === 0) {
       filled[offset] = 1;
-      const carried = history[i - 1]?.sleep.debt.value ?? null;
+      const carried = carryOverDay(history[i - 1] ?? null, h.day)?.sleep.debt.value ?? null;
       nights[offset] = { needS: ownNeedS(h.sleep.need.value, carried), asleepS: h.sleep.asleepS };
     }
   }
@@ -113,18 +115,21 @@ export function sleepScores(d: DayInputs): SleepScoresPart {
       hrDip: missing('no-sleep', ALGO.hrDip),
     };
   }
-  const carried = nextNightNeedInputs(history[history.length - 1] ?? null);
+  const carried = nextNightNeedInputs(carryOverDay(history[history.length - 1] ?? null, d.key));
   const needMs = sleepNeedMs(carried, calibration);
   const asleepMs = main.asleepS * 1000;
 
-  const recentThree: { onset: number; offset: number }[] = [];
+  const nightClock = ({ onset, offset }: { onset: number; offset: number }): ConsistencyNight => ({ onset, offset, ...nightOffsets(d.zones, onset, offset) });
+  const recentThree: ConsistencyNight[] = [];
   for (let i = history.length - 1; i >= 0 && recentThree.length < 3; i--) {
-    const span = mainNightSpan(history[i] as DayRecord);
-    if (span !== null) recentThree.push(span);
+    const day = history[i];
+    if (day === undefined || dayNumber(d.key) - dayNumber(day.day) > CONSISTENCY_WINDOW_DAYS) break;
+    const span = mainNightSpan(day);
+    if (span !== null) recentThree.push(nightClock(span));
   }
   recentThree.reverse();
-  recentThree.push({ onset: main.onset, offset: main.offset });
-  const consistency = sleepConsistency(recentThree, d.tz);
+  recentThree.push(nightClock(main));
+  const consistency = sleepConsistency(recentThree);
   const input = { asleepMs, needMs, consistency: consistency.ok ? consistency.value : null, efficiency: efficiencyOf(d, main, wakeEpochs.length), calibration };
   const score = runSlot(d.slots.sleepScore, d.versions.sleepScore, input, 'sleepScore', d.shadow);
   return {

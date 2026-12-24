@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, statSync, truncateSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { BackupError, SCHEMA_VERSION, attachBackup, copyBackup, copySchemaVersion, inspectBackup, markBackup, openStore, rebindDevice, summarizeDatabase } from '../src/index';
+import { BackupError, SCHEMA_VERSION, attachBackup, copyBackup, copySchemaVersion, inspectBackup, loadTzTimeline, markBackup, openStore, rebindDevice, summarizeDatabase, tzTimelineKey } from '../src/index';
 import type { SqlDriver } from '../src/index';
 import { MIGRATIONS, migrate } from '../src/store/migrations';
 import { openNodeDriver } from '../src/node/index';
@@ -196,6 +196,7 @@ describe('copyBackup', () => {
       extra: `INSERT INTO strength_exercises (id, name, muscle, created_at) VALUES (7, 'Press', 'chest', 1);
               INSERT INTO strength_exercises (id, name, muscle, created_at) VALUES (9, 'Row', 'back', 1);
               DELETE FROM strength_exercises WHERE id = 9;
+              INSERT INTO settings (key, value) VALUES ('${tzTimelineKey(1)}', '[[0,3600]]');
               INSERT INTO lab_results (biomarker, unit, value, day, created_at) VALUES ('ldl', 'mg/dL', 100, '2026-01-11', 5)`,
     });
     const target = join(dir, 'target.db');
@@ -210,6 +211,7 @@ describe('copyBackup', () => {
     const store = await openStore(track(openNodeDriver(target)));
     expect((await store.listDevices()).map((row) => row.bleId).sort()).toEqual(['AA:00:00:00:00:01', 'sim:1']);
     expect(await store.getSetting('band.bleId')).toBe('AA:00:00:00:00:01');
+    expect(await loadTzTimeline(store, 1)).toEqual([{ from: 0, offsetS: 3_600 }]);
   });
 
   it.each([1, 5, 12, 18])('migrates a backup of version %i to this version', async (version) => {

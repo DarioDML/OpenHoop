@@ -1,6 +1,6 @@
 import { DEFAULT_CALIBRATION, STAGE_EPOCH_S, STRESS_HIGH_FROM, STRESS_MIN_DAY_WINDOWS, STRESS_WINDOW_S, sleepNeedMs, strainNeedMs, type Calibration, type SleepStage, type StageTotals } from '@openhoop/analytics';
 import type { DayRecord, SleepPeriodRecord, StageEpochRow } from '@openhoop/core';
-import { nextNightNeedInputs } from '@openhoop/core/night-need';
+import { carryOverDay, nextNightNeedInputs } from '@openhoop/core/night-need';
 import { MAIN_NIGHT_LATEST_TOD_S, ONGOING_GAP_S } from '@openhoop/core/thresholds';
 
 import { comingAlarmWake, shiftMinutes, type AlarmPlan, type WakeOverride } from './alarm';
@@ -245,12 +245,12 @@ export interface NeedBreakdown {
 
 const OTHER_TOLERANCE_S = 60;
 
-/** Rebuilds the stored need, which is for the night that ended this day: baseline + the previous day's debt + its load need - its naps. */
+/** Rebuilds the stored need, which is for the night that ended this day: baseline + the previous day's debt + its load need - its naps. A day before a longer break adds nothing. */
 export function needBreakdown(days: readonly DayRecord[], index: number, calibration: Calibration = DEFAULT_CALIBRATION): NeedBreakdown | null {
   const day = days[index];
   const total = day?.sleep.need.value ?? null;
   if (day === undefined || total === null) return null;
-  const previous = index > 0 ? days[index - 1] : undefined;
+  const previous = carryOverDay(days[index - 1] ?? null, day.day);
   const baselineS = calibration.sleepBaselineMs / 1000;
   const debtS = previous?.sleep.debt.value ?? 0;
   const load = previous?.load.value ?? null;
@@ -264,7 +264,7 @@ export function needBreakdown(days: readonly DayRecord[], index: number, calibra
     baselineS,
     loadS,
     debtS,
-    debtKnown: previous !== undefined && previous.sleep.debt.value !== null,
+    debtKnown: previous !== null && previous.sleep.debt.value !== null,
     napsS,
     otherS: Math.abs(other) < OTHER_TOLERANCE_S ? 0 : other,
     load,
@@ -289,6 +289,10 @@ export function tonightNeed(days: readonly DayRecord[], index: number, calibrati
   const at = tonightSourceIndex(days, index);
   const found = at === null ? undefined : days[at];
   if (found === undefined || (found.sleep.need.value === null && found.sleep.need.reason !== 'no-sleep')) return null;
+  if (carryOverDay(found, days[index]?.day ?? found.day) === null) {
+    const baselineS = calibration.sleepBaselineMs / 1000;
+    return { totalS: baselineS, baselineS, loadS: 0, debtS: 0, debtKnown: false, napsS: 0, otherS: 0, load: null, napCount: 0 };
+  }
   const newest = at === days.length - 1;
   const day = newest ? { ...found, sleep: { ...found.sleep, periods: found.sleep.periods.filter((p) => !(p.nap && startsTonight(p, found))) } } : found;
   const carried = nextNightNeedInputs(day);
