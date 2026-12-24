@@ -585,7 +585,11 @@ ALTER TABLE samples_1hz ADD COLUMN aux_temp_dc INTEGER;
 ALTER TABLE samples_1hz ADD COLUMN hr_quality INTEGER;
 `;
 
-export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25];
+const V26 = `
+ALTER TABLE raw_chunks ADD COLUMN restart_offset_s INTEGER;
+`;
+
+export const MIGRATIONS: readonly string[] = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 

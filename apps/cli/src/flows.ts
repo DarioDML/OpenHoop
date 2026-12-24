@@ -1,5 +1,5 @@
-import type { BondResult, DeviceRow, DiscoveredDevice, Store, SyncOptions, SyncResult, Transport } from '@openhoop/core';
-import { MAX_CLOCK_OFFSET_S, Session, clearOwedRecompute, loadOwedRecompute, markRecomputeOwed, noteTzOffset, recomputeDays, syncHistory } from '@openhoop/core';
+import type { BondResult, DayRecord, DeviceRow, DiscoveredDevice, Store, SyncOptions, SyncResult, Transport } from '@openhoop/core';
+import { MAX_CLOCK_OFFSET_S, Session, clearOwedRecompute, earliestNewHistory, loadOwedRecompute, markRecomputeOwed, noteTzOffset, recomputeDays, repairFutureDates, syncHistory } from '@openhoop/core';
 import type { HelloInfo } from '@openhoop/protocol';
 import { formatFirmware } from '@openhoop/protocol';
 import type { Context } from './context';
@@ -107,10 +107,14 @@ export async function syncAndRecompute(
   signal: AbortSignal,
   clockPolicy: NonNullable<SyncOptions['clockPolicy']> = 'strict',
 ): Promise<SyncReport> {
-  await noteTzOffset(store, deviceId, Math.floor(ctx.nowMs() / 1000), () => ctx.tzOffsetS);
-  const previousNewest = (await store.getSyncState(deviceId))?.newestSampleT ?? null;
+  const nowS = Math.floor(ctx.nowMs() / 1000);
+  await noteTzOffset(store, deviceId, nowS, () => ctx.tzOffsetS);
+  const recompute = async (from: number, to: number): Promise<DayRecord[]> =>
+    recomputeDays(store, { deviceId, from, to, nowS, profile: await ctx.loadProfile(), tzOffsetS: ctx.tzOffsetS });
+  await repairFutureDates(store, deviceId, nowS, async () => void (await recompute(0, Number.MAX_SAFE_INTEGER)));
   const leftBehind = await loadOwedRecompute(store, deviceId);
-  const owed = await markRecomputeOwed(store, deviceId, previousNewest === null ? 0 : previousNewest - DAY_S);
+  const earliest = await earliestNewHistory(store, deviceId);
+  const owed = await markRecomputeOwed(store, deviceId, earliest === null ? 0 : earliest - DAY_S);
   let lastPrinted = 0;
   const sync = await syncHistory(session, store, {
     deviceId,
@@ -137,13 +141,7 @@ export async function syncAndRecompute(
     return { sync, recomputedDays: 0, firstDay: null, lastDay: null };
   }
   ctx.log('Recomputing days...');
-  const days = await recomputeDays(store, {
-    deviceId,
-    from: Math.max(range.first, owed.from),
-    to: range.last + 1,
-    profile: await ctx.loadProfile(),
-    tzOffsetS: ctx.tzOffsetS,
-  });
+  const days = await recompute(Math.max(range.first, owed.from), range.last + 1);
   await clearOwedRecompute(store, deviceId, owed);
   ctx.log(`Recomputed ${days.length} days`);
   return { sync, recomputedDays: days.length, firstDay: days[0]?.day ?? null, lastDay: days[days.length - 1]?.day ?? null };

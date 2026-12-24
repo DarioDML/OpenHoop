@@ -15,6 +15,8 @@ import type { Calibration, Interval, Night, Profile, Sample, SleepPeriod } from 
 import { FrameError, decodeFrame } from '@openhoop/protocol';
 import type { Packet } from '@openhoop/protocol';
 import { bindActivityStore } from './activities';
+import { isBelievable, latestBelievableS } from './clockDrift';
+import { placedPacket } from './clockRestart';
 import { finishedSessionSpans } from './strength';
 import { loadAlgoChoices } from './algoChoices';
 import type { AlgoChoices } from './algoChoices';
@@ -77,6 +79,8 @@ const LATEST_DAY = '9999-12-31';
 export const SOURCE_RANK: Readonly<Record<SampleSource, number>> = { history: 0, live: 1, hrm: 2 };
 
 export interface RecomputeOptions {
+  /** The phone's time. Readings dated later are left out: a clock was wrong when they were made. */
+  nowS?: number;
   deviceId: number;
   from: number;
   to: number;
@@ -607,7 +611,9 @@ async function runDays(
   const range = await store.sampleBounds(deviceId);
   if (range === null) return [];
   const edits = await store.listSleepEdits(deviceId);
-  const last = edits.reduce((latest, e) => Math.max(latest, e.offset - 1), range.last);
+  const newest = edits.reduce((latest, e) => Math.max(latest, e.offset - 1), range.last);
+  const last = Math.min(newest, (opts.nowS === undefined ? null : latestBelievableS(opts.nowS)) ?? newest);
+  if (range.first > last) return [];
   const skewedRows = await store.driver.all<{ id: number }>(
     'SELECT id FROM raw_chunks WHERE device_id = ? AND ABS(clock_offset_s) > ?',
     [deviceId, CLOCK_OFFSET_LIMIT_S],
@@ -742,9 +748,13 @@ export async function rebuildFromRaw(
       const rows: SampleRow[] = [];
       const packRows: PackEventRow[] = [];
       const signals = emptySignals();
+      const meta = await inner.getChunkMeta(chunkId);
+      const readAt = meta === null ? null : meta.receivedAt + Math.max(0, meta.clockOffsetS ?? 0);
       for (const frame of await inner.readChunkFrames(chunkId)) {
-        const packet = tryDecode(frame);
-        if (packet === null) continue;
+        const decoded = tryDecode(frame);
+        if (decoded === null) continue;
+        const packet = placedPacket(decoded, meta?.restartOffsetS ?? null);
+        if (readAt !== null && 'unixS' in packet && !isBelievable(packet.unixS, readAt)) continue;
         const pack = packEventFromPacket(deviceId, packet);
         if (pack !== null && (ownerSince === null || pack.t >= ownerSince)) packRows.push(pack);
         if (packet.kind === 'record' && (ownerSince === null || packet.unixS >= ownerSince)) mergeSignals(signals, signalsFromPacket(deviceId, packet));
@@ -771,10 +781,11 @@ function tryDecode(frame: Uint8Array): Packet | null {
   }
 }
 
-export function newestFrameTime(frames: Uint8Array[]): number | null {
+export function newestFrameTime(frames: Uint8Array[], restartOffsetS: number | null = null): number | null {
   let newest: number | null = null;
   for (const frame of frames) {
-    const packet = tryDecode(frame);
+    const decoded = tryDecode(frame);
+    const packet = decoded === null ? null : placedPacket(decoded, restartOffsetS);
     if (packet === null || !('unixS' in packet)) continue;
     if (newest === null || packet.unixS > newest) newest = packet.unixS;
   }
