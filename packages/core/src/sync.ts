@@ -512,6 +512,8 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         throw event.error;
       }
       if (event.type === 'idle') {
+        // The end of the chunk can be hidden behind a frame whose own end never came.
+        if (open && session.skipCutFrames()) continue;
         await abortTransfer();
         if (askAgain && !sawHistory) {
           askAgain = false;
