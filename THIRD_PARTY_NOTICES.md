@@ -112,6 +112,18 @@ Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://cre
 The dataset itself is not in this repository. Derived from it:
 
 - The count of false sets during real walking and housework in `docs/evidence.md`.
+- The check of the calorie estimate over whole days in `docs/evidence.md`.
+
+## Wrist-Based Energy Expenditure Estimation In-lab Dataset
+
+Source: Wei B, Romano C, Pedram M, Nolan B, Morelli W, Alshurafa N. "Wrist-Based Energy Expenditure Estimation In-lab Dataset". Zenodo, 2025. https://doi.org/10.5281/zenodo.14858226
+Related paper: Wei B, Romano C, Pedram M, Nolan B, Morelli WA, Alshurafa N. "Developing and comparing a new BMI inclusive energy expenditure algorithm on wrist-worn wearables". Scientific Reports 2025;15:20060. https://doi.org/10.1038/s41598-025-99963-0
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+
+The dataset itself is not in this repository. Derived from it:
+
+- The three constants of the wrist movement part in `packages/analytics/src/energy.ts`.
+- Their check in `docs/evidence.md`.
 
 ## RELAX: six weeks of wearable and self-reported stress
 
