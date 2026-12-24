@@ -16,6 +16,7 @@ npm run openhoop -- days --db ./openhoop-data/demo.db
 - `buildScenario(name, seed)` makes a full night, a night with wake windows, a hard training session, a gap with the band off, or several days at once. The same seed gives the same bytes.
 - `ChaosTransport` spoils the link: damaged, duplicated and late frames, noise, odd notification sizes, lost writes and lost connections.
 - `recordTape` and `TapeTransport` keep what went over a link as text and play it back.
+- `damageOverDays.test.ts` lets the band keep damaged records for several days, on a band that sends a chunk again on request and on one that then repeats only its end (`chunkOncePerLink`).
 
 The fuzz tests run with fixed seeds as part of `npx vitest run`. A failure prints its seed and the command to run only that one.
 

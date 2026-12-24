@@ -50,6 +50,11 @@ export class SimClock implements Clock {
     };
   }
 
+  /** Lets time pass between two runs. */
+  advance(ms: number): void {
+    this.t += ms;
+  }
+
   /** Tells the clock that bytes are still moving, so it must not skip ahead yet. */
   touch(): void {
     this.activity += 1;

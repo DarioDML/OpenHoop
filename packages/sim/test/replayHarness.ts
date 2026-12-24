@@ -10,6 +10,7 @@ import type { SimClock } from '../src/testing/index';
 const PAGE_RECORDS = 14;
 const RING_PAGES = 131_072;
 const YEAR_S = 365 * 86_400;
+const NOTHING: ReadonlySet<number> = new Set();
 
 export interface StoreUnderTest {
   store: Store;
@@ -39,13 +40,13 @@ function sampleKey(s: SampleRow): string {
 }
 
 /** What must be in the store once the band was told that everything before endS may go. Made without the sync code. */
-export function expectedRows(scenario: Scenario, deviceId: number, fromS: number, endS: number): { samples: string[]; events: string[]; console: string[] } {
+export function expectedRows(scenario: Scenario, deviceId: number, fromS: number, endS: number, unreadable: ReadonlySet<number> = NOTHING): { samples: string[]; events: string[]; console: string[] } {
   const samples: string[] = [];
   const events = new Set<string>();
   const lines = new Set<string>();
   for (let t = fromS; t < endS; t++) {
     const second = scenario.timeline.second(scenario.seed, t);
-    if (second !== null) samples.push(sampleKey(historySample(deviceId, t, second)));
+    if (second !== null && !unreadable.has(t)) samples.push(sampleKey(historySample(deviceId, t, second)));
     for (const frame of scenario.timeline.frames(t)) {
       const packet = decodeFrame(frame);
       if (packet.kind === 'event') events.add(eventKey(eventRowFromPacket(deviceId, packet)));
@@ -109,6 +110,11 @@ export class TrimWatch {
   constructor(
     private readonly scenario: Scenario,
     private readonly target: StoreUnderTest,
+    /** Seconds the band cannot send whole. They may be missing, but `onUnreadable` decides whether they may be given up now. */
+    private readonly unreadable: ReadonlySet<number> = NOTHING,
+    private readonly onUnreadable: () => void = () => undefined,
+    /** Later seconds are not compared, because the scenario does not say when they were recorded. */
+    private readonly knownUntilS = Number.POSITIVE_INFINITY,
   ) {
     this.provenUntil = scenario.startS;
   }
@@ -118,16 +124,21 @@ export class TrimWatch {
     this.acknowledgements += 1;
     const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
     const page = view.getUint32(12, true) + view.getUint32(16, true) * RING_PAGES;
-    const until = this.scenario.startS + page * PAGE_RECORDS;
+    const until = Math.min(this.scenario.startS + page * PAGE_RECORDS, this.knownUntilS);
     if (until <= this.provenUntil) return;
-    await assertStored(this.scenario, this.target, this.provenUntil, until);
+    await assertStored(this.scenario, this.target, this.provenUntil, until, this.unreadable);
+    for (const t of this.unreadable) {
+      if (t < this.provenUntil || t >= until) continue;
+      this.onUnreadable();
+      break;
+    }
     this.provenUntil = until;
   };
 }
 
 /** Samples must match exactly; events may hold more, because the band also sends some on its own. */
-export async function assertStored(scenario: Scenario, target: StoreUnderTest, fromS: number, endS: number): Promise<void> {
-  const expected = expectedRows(scenario, target.deviceId, fromS, endS);
+export async function assertStored(scenario: Scenario, target: StoreUnderTest, fromS: number, endS: number, unreadable: ReadonlySet<number> = NOTHING): Promise<void> {
+  const expected = expectedRows(scenario, target.deviceId, fromS, endS, unreadable);
   const actual = await storedRows(target, fromS, endS);
   const wrong = firstDifference(expected.samples, actual.samples);
   if (wrong !== null) throw new TrimmedBeforeStoredError(`${wrong} (${expected.samples.length} expected, ${actual.samples.length} stored)`);
@@ -160,6 +171,7 @@ export interface AttemptOptions {
   syncs?: number;
   signal?: AbortSignal;
   onSession?: (session: Session) => void;
+  beforeSync?: (session: Session) => Promise<void>;
 }
 
 export interface Attempt {
@@ -179,6 +191,7 @@ export async function connectAndSync(transport: Transport, clock: SimClock, targ
   opts.onSession?.(session);
   try {
     await session.open();
+    await opts.beforeSync?.(session);
     let heldChunk: HeldChunk | null = null;
     let released = false;
     if (opts.probe === true) {
