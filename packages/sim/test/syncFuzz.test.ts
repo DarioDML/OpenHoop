@@ -63,6 +63,7 @@ function shortScenario(random: SeededRandom): Scenario {
 interface Setup {
   scenario: Scenario;
   recordsPerChunk: number;
+  oncePerLink?: boolean;
   plans: readonly ChaosPlan[];
   attempt: (index: number) => { probe: boolean; syncs: number; abortAfterFrames: number | null };
 }
@@ -100,7 +101,7 @@ async function survive(seed: number, setup: Setup): Promise<void> {
   const events = new EventWatch(sent);
   let framesSeen = 0;
   let abort: { controller: AbortController; after: number } | null = null;
-  const band = scenarioBand(scenario, () => clock.now() / 1000, { recordsPerChunk: setup.recordsPerChunk });
+  const band = scenarioBand(scenario, () => clock.now() / 1000, { recordsPerChunk: setup.recordsPerChunk, chunkOncePerLink: setup.oncePerLink === true });
   const link = new ChaosTransport(band, random, clock, {
     beforeWrite: async (frame) => {
       events.onCommand(frame);
@@ -203,12 +204,15 @@ describe('history sync over a bad link', () => {
     });
   }, fuzzTimeout(120_000));
 
-  it('survives everything at once', async () => {
-    await forEachSeed('survives everything at once', FILE, fuzzSeeds(45), (seed) => {
+  it.each([
+    { name: 'survives everything at once', seeds: 45, oncePerLink: false },
+    { name: 'survives one whole copy per connection', seeds: 25, oncePerLink: true },
+  ])('$name', async ({ name, seeds, oncePerLink }) => {
+    await forEachSeed(name, FILE, fuzzSeeds(seeds), (seed) => {
       const random = new SeededRandom(seed);
       const plans = Array.from({ length: random.int(1, 4) }, () => randomPlan(random));
       const choices = plans.map(() => ({ probe: random.chance(0.3), syncs: random.int(1, 3), abortAfterFrames: random.chance(0.15) ? random.int(5, 200) : null }));
-      return survive(seed, { scenario: shortScenario(random), recordsPerChunk: random.pick([14, 28, 56, 140]), plans, attempt: (i) => choices[i] ?? PLAIN() });
+      return survive(seed, { oncePerLink, scenario: shortScenario(random), recordsPerChunk: random.pick([14, 28, 56, 140]), plans, attempt: (i) => choices[i] ?? PLAIN() });
     });
   }, fuzzTimeout(180_000));
 });

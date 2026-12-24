@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GATT, decodeFrame, encodeBiometric, encodeCompactOptical, encodeEvent, encodeImu, encodeMetadata, toHex } from '@openhoop/protocol';
-import { Session, imuBetween, loadSkippedHistory, noteSkippedHistory, openStore, sampleFromPacket, signalsFromPacket, syncDiagnostics, syncHistory, takeSkippedNews } from '../src/index';
+import { Session, imuBetween, loadSkippedHistory, noteSkippedHistory, openStore, probeLock, sampleFromPacket, signalsFromPacket, syncDiagnostics, syncHistory, takeSkippedNews } from '../src/index';
 import type { Packet } from '@openhoop/protocol';
 import type { Store, SyncResult } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
@@ -295,6 +295,217 @@ describe('copies that arrive more than once', () => {
     const again = chunk.flatMap((frame, i) => (i === 3 ? [damaged(frame), event] : [frame]));
     expect(await connect((command) => (command === 22 ? again : [historyComplete(NOW_S)]))).toMatchObject({ stoppedBy: 'complete' });
     expect((await store.eventsOf(deviceId, [14])).map((e) => e.t)).toEqual([T0 + 500]);
+  });
+});
+
+/** Answers every history command with the frames it is given, whatever order they are in. */
+async function connected(answer: (command: number, endToken: string) => Uint8Array[], lockCheckFirst = false): Promise<{ result: SyncResult; acknowledged: string[] }> {
+  const transport = new FakeTransport();
+  const acknowledged: string[] = [];
+  scriptBand(transport, {
+    clock,
+    onCommand: (out, emit) => {
+      if (out.command !== 22 && out.command !== 23) return false;
+      const endToken = toHex(out.args.slice(1, 9));
+      if (out.command === 23) acknowledged.push(endToken);
+      for (const frame of answer(out.command, endToken)) emit(GATT.dataFromStrap, frame);
+      return true;
+    },
+  });
+  const session = new Session(transport, { clock });
+  await session.open();
+  const probe = lockCheckFirst ? await probeLock(session) : null;
+  return { result: await syncHistory(session, store, { deviceId, heldChunk: probe?.heldChunk ?? null, released: probe?.sawHistory ?? false }), acknowledged };
+}
+
+describe('a chunk whose start was missed', () => {
+  const first = biometricChunk(0, { firstT: T0, count: 10 });
+  const second = biometricChunk(1, { firstT: T0 + 100, count: 10 });
+  const [start, ...rest] = second;
+  const end = second.slice(-1);
+  const endOfFirst = first.slice(-1);
+  const startAlone = start === undefined ? [] : [start];
+
+  it('keeps the records from before a late start when the part is passed over', async () => {
+    const lateStart = [...rest.slice(0, 3), ...startAlone, ...rest.slice(3)];
+    for (let day = 0; day < 3; day++) {
+      const { result, acknowledged } = await connected((command) => (command === 22 ? lateStart : [historyComplete(NOW_S)]));
+      expect(result.stoppedBy).toBe('corrupt');
+      expect(acknowledged).toEqual([]);
+      hoursOn(24);
+    }
+    const { result } = await connected((command) => (command === 22 ? lateStart : [historyComplete(NOW_S)]));
+    expect(result).toMatchObject({ stoppedBy: 'complete', samples: 10 });
+    expect(await times()).toEqual(Array.from({ length: 10 }, (_, i) => T0 + 100 + i));
+    const [chunkId] = await store.listChunkIds(deviceId);
+    expect((await store.readChunkFrames(chunkId ?? 0)).map(toHex)).toEqual(lateStart.map(toHex));
+  });
+
+  it('adds what a copy without any start had more', async () => {
+    const broken = second.map((frame, i) => (i === 4 ? damaged(frame) : frame));
+    for (let day = 0; day < 4; day++) {
+      let requests = 0;
+      await connected((command) => (command === 23 ? [historyComplete(NOW_S)] : (requests += 1) === 1 ? rest : broken));
+      hoursOn(24);
+    }
+    expect(await times()).toHaveLength(10);
+  });
+
+  it('is not taken for whole when its start comes again after the end of the chunk before', async () => {
+    const spoiled = second.flatMap((frame, i) => (i === 4 ? [damaged(frame), ...endOfFirst, ...startAlone] : [frame]));
+    let requests = 0;
+    let sent = false;
+    const storedAtAck: number[] = [];
+    await connected((command, endToken) => {
+      if (command === 22) return (requests += 1) === 1 ? first : second;
+      if (endToken === toHex(token(1))) {
+        storedAtAck.push(requests);
+        return [historyComplete(NOW_S)];
+      }
+      if (sent) return [];
+      sent = true;
+      return spoiled;
+    });
+    expect(storedAtAck).toEqual([2]);
+    expect(await times()).toHaveLength(20);
+  });
+
+  it('is not taken for whole when both come again after its start was missed', async () => {
+    const broken = second.map((frame, i) => (i === 4 ? damaged(frame) : frame));
+    const spoiled = second.flatMap((frame, i) => (i === 0 ? [damaged(frame)] : i === 4 ? [frame, ...endOfFirst, ...startAlone] : [frame]));
+    let requests = 0;
+    let sent = false;
+    const requestsAtAck: number[] = [];
+    await connected((command, endToken) => {
+      if (command === 22) return [first, spoiled, []][(requests += 1) - 1] ?? second;
+      if (endToken === toHex(token(1))) {
+        requestsAtAck.push(requests);
+        return [historyComplete(NOW_S)];
+      }
+      if (sent) return [];
+      sent = true;
+      return broken;
+    });
+    expect(requestsAtAck).toEqual([4]);
+    expect(await times()).toHaveLength(20);
+  });
+
+  const onlyDamageSoFar = second.flatMap((frame, i) => (i === 1 ? [damaged(frame), ...endOfFirst, ...startAlone] : [frame]));
+  const startDamagedToo = [...startAlone.map(damaged), ...onlyDamageSoFar.slice(1)];
+  it.each([
+    { name: 'right after the chunk before', copy: onlyDamageSoFar, repeated: false },
+    { name: 'right after the chunk before, start damaged', copy: startDamagedToo, repeated: false },
+    { name: 'in a repeat', copy: onlyDamageSoFar, repeated: true },
+    { name: 'in a repeat, start damaged', copy: startDamagedToo, repeated: true },
+  ])('is not taken for whole when nothing before the late end and start was intact, $name', async ({ copy, repeated }) => {
+    const broken = second.map((frame, i) => (i === 4 ? damaged(frame) : frame));
+    // A lone end makes the sync ask again by itself, and that request brings nothing here.
+    const answers = !repeated ? [first] : copy === startDamagedToo ? [first, copy, []] : [first, copy];
+    let requests = 0;
+    let sent = false;
+    const requestsAtAck: number[] = [];
+    await connected((command, endToken) => {
+      if (command === 22) return answers[(requests += 1) - 1] ?? second;
+      if (endToken === toHex(token(1))) {
+        requestsAtAck.push(requests);
+        return [historyComplete(NOW_S)];
+      }
+      if (sent) return [];
+      sent = true;
+      return repeated ? broken : copy;
+    });
+    expect(requestsAtAck[0]).toBeGreaterThan(repeated ? 2 : 1);
+    expect(await times()).toHaveLength(20);
+  });
+
+  it('is taken at once when only an earlier copy was damaged', async () => {
+    const broken = second.map((frame, i) => (i === 4 ? damaged(frame) : frame));
+    const answers = [first, endOfFirst];
+    let requests = 0;
+    let sent = false;
+    const requestsAtAck: number[] = [];
+    await connected((command, endToken) => {
+      if (command === 22) return answers[(requests += 1) - 1] ?? second;
+      if (endToken === toHex(token(1))) {
+        requestsAtAck.push(requests);
+        return [historyComplete(NOW_S)];
+      }
+      if (sent) return [];
+      sent = true;
+      return broken;
+    });
+    expect(requestsAtAck).toEqual([3]);
+    expect(await times()).toHaveLength(20);
+  });
+
+  it('keeps what earlier copies brought when a late end comes in between', async () => {
+    const without = (n: number, late: readonly Uint8Array[] = []): Uint8Array[] => second.flatMap((frame, i) => (i === n ? [damaged(frame), ...late] : [frame]));
+    await connected((command) => (command === 22 ? first : []));
+    for (let day = 0; day < 3; day++) await noteDamagedPart(store, deviceId, token(1), T0 + day * 86_400);
+    const copies = [endOfFirst, without(4), without(5, endOfFirst)];
+    let requests = 0;
+    const { result } = await connected((command, endToken) => {
+      if (command === 22) return copies[(requests += 1) - 1] ?? without(5);
+      return endToken === toHex(token(1)) ? [historyComplete(NOW_S)] : [];
+    });
+    expect(result.stoppedBy).toBe('complete');
+    expect(await times()).toHaveLength(20);
+  });
+
+  it('is not taken for whole either when the chunk before was stored by an earlier sync', async () => {
+    await connected((command) => (command === 22 ? first : [historyComplete(NOW_S)]));
+    const spoiled = second.flatMap((frame, i) => (i === 4 ? [damaged(frame), ...endOfFirst, ...startAlone] : [frame]));
+    let requests = 0;
+    const requestsAtAck: number[] = [];
+    await connected((command, endToken) => {
+      if (command === 22) return [endOfFirst, spoiled][(requests += 1) - 1] ?? second;
+      if (endToken !== toHex(token(1))) return [];
+      requestsAtAck.push(requests);
+      return [historyComplete(NOW_S)];
+    });
+    expect(requestsAtAck).toEqual([3]);
+    expect(await times()).toHaveLength(20);
+  });
+
+  it.each([false, true])('is not taken for whole when the repeat ends early, lock check first: %s', async (lockCheckFirst) => {
+    let requests = 0;
+    const requestsAtAck: number[] = [];
+    await connected((command) => {
+      if (command === 23) {
+        requestsAtAck.push(requests);
+        return [historyComplete(NOW_S)];
+      }
+      requests += 1;
+      if (requests === 1) return second.map((frame, i) => (i === 0 ? damaged(frame) : frame));
+      return requests === 2 ? [...second.slice(0, 5), ...end, ...second.slice(5)] : second;
+    }, lockCheckFirst);
+    expect(requestsAtAck).toEqual([3]);
+    expect(await times()).toHaveLength(10);
+  });
+
+  it('does not ask late records of the chunk before from every later copy', async () => {
+    const broken = second.map((frame, i) => (i === 4 ? damaged(frame) : frame));
+    let requests = 0;
+    let sent = false;
+    const { result } = await connected((command, endToken) => {
+      if (command === 22) return [first, [...first.slice(8, 10), ...second]][(requests += 1) - 1] ?? second;
+      if (endToken === toHex(token(1))) return [historyComplete(NOW_S)];
+      if (sent) return [];
+      sent = true;
+      return broken;
+    });
+    expect(result).toMatchObject({ stoppedBy: 'complete', samples: 20 });
+    expect(requests).toBe(3);
+  });
+
+  it('waits for a whole copy as long as no copy was damaged', async () => {
+    for (let day = 0; day < 5; day++) {
+      const { result, acknowledged } = await connected((command) => (command === 22 ? rest : []));
+      expect(result.stoppedBy).toBe('pending');
+      expect(acknowledged).toEqual([]);
+      hoursOn(24);
+    }
+    expect(await times()).toEqual([]);
   });
 });
 

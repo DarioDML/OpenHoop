@@ -2,6 +2,7 @@ import { CommandFailedError, CommandTimeoutError, DisconnectedError, Session, co
 import type { HeldChunk, SampleRow, Store, SyncResult, Transport } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import { Command, decodeFrame, toHex } from '@openhoop/protocol';
+import type { Packet } from '@openhoop/protocol';
 import { historySample } from '../src/index';
 import type { Scenario } from '../src/testing/index';
 import { InjectedWriteError } from '../src/testing/index';
@@ -161,6 +162,17 @@ export async function assertArchiveIntact({ store, deviceId }: StoreUnderTest, s
   return frames;
 }
 
+/** Band events that arrived intact must be stored, also when the sync broke off before their chunk was. */
+async function assertEventsKept({ store, deviceId }: StoreUnderTest, received: readonly Packet[], nowS: number): Promise<void> {
+  const ownerSince = (await store.getDevice(deviceId))?.ownerSince ?? 0;
+  const expected = received.flatMap((packet) => (packet.kind === 'event' && packet.unixS >= ownerSince && packet.unixS <= nowS ? [eventKey(eventRowFromPacket(deviceId, packet))] : []));
+  if (expected.length === 0) return;
+  const rows = await store.driver.all<{ t: number; event: number; payload_hex: string }>('SELECT t, event, payload_hex FROM events');
+  const stored = new Set(rows.map((e) => eventKey({ t: e.t, event: e.event, payloadHex: e.payload_hex })));
+  const lost = expected.filter((key) => !stored.has(key));
+  if (lost.length > 0) throw new Error(`a sync that broke off lost ${lost.length} of ${expected.length} band events: ${lost.slice(0, 5).join(', ')}`);
+}
+
 function isLinkError(error: unknown): boolean {
   return error instanceof CommandTimeoutError || error instanceof CommandFailedError || error instanceof DisconnectedError || error instanceof InjectedWriteError || (error instanceof Error && error.message === 'not connected');
 }
@@ -200,7 +212,11 @@ export async function connectAndSync(transport: Transport, clock: SimClock, targ
       released = probed.sawHistory;
     }
     for (let i = 0; i < (opts.syncs ?? 1) && session.isConnected; i++) {
-      results.push(await syncHistory(session, target.store, { deviceId: target.deviceId, heldChunk, released, ...(opts.signal === undefined ? {} : { signal: opts.signal }) }));
+      const received: Packet[] = [];
+      const stop = session.onPacket((packet) => received.push(packet));
+      const result = await syncHistory(session, target.store, { deviceId: target.deviceId, heldChunk, released, ...(opts.signal === undefined ? {} : { signal: opts.signal }) }).finally(stop);
+      results.push(result);
+      if (result.stoppedBy !== 'complete') await assertEventsKept(target, received, Math.floor(clock.now() / 1000));
       heldChunk = null;
       released ||= results.some((r) => r.chunks > 0);
     }

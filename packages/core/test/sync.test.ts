@@ -733,12 +733,15 @@ describe('syncHistory', () => {
   });
 
   it.each([
-    { name: 'before any history', head: [] },
-    { name: 'inside a chunk that never ends', head: biometricChunk(0, { firstT: T0, count: 4 }).slice(0, 3) },
-  ])('gives up on silent history even while the band keeps sending events, $name', async ({ head }) => {
+    { name: 'before any history', head: [], chunks: 0, withinMs: 30_000 },
+    { name: 'after a chunk', head: biometricChunk(0, { firstT: T0, count: 4 }), chunks: 1, withinMs: 30_000 },
+    // A slow band can be sending only the events of a chunk, so there it takes longer.
+    { name: 'inside a chunk that never ends', head: biometricChunk(0, { firstT: T0, count: 4 }).slice(0, 3), chunks: 0, withinMs: 150_000 },
+  ])('gives up on silent history even while the band keeps sending events, $name', async ({ head, chunks, withinMs }) => {
     const { session, clock } = await band({
       chunks: [],
       onCommand: (out, emit) => {
+        if (out.command === 23) return true;
         if (out.command !== 22) return false;
         emit(GATT.cmdFromStrap, reply(out));
         for (const frame of head) emit(GATT.dataFromStrap, frame);
@@ -748,8 +751,8 @@ describe('syncHistory', () => {
     });
     const started = clock.now();
     const result = await syncHistory(session, store, { deviceId });
-    expect(result).toMatchObject({ chunks: 0, stoppedBy: 'idle' });
-    expect(clock.now() - started).toBeLessThan(30_000);
+    expect(result).toMatchObject({ chunks, stoppedBy: 'idle' });
+    expect(clock.now() - started).toBeLessThan(withinMs);
   });
 
   it('ignores the tail of an earlier transfer, re-requests, and ends like a clean run', async () => {
