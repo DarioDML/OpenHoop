@@ -263,6 +263,8 @@ export function buildAnalyticsReport(opts = {}) {
   const baseSnapshot = readJson(opts.baseSnapshotFile);
   const headSnapshot = readJson(opts.headSnapshotFile);
   const diff = diffSnapshots(baseSnapshot, headSnapshot);
+  const notCompared = headSnapshot !== null && !diff.hasBaseline;
+  const deltaBadge = (count) => (notCompared ? 'not compared' : `${count} Δ`);
   const headBenchmarks = parseBenchReports(opts.benchFiles ?? []);
   const baseBenchmarks = parseBenchReports(opts.baseBenchFiles ?? []);
   const benchCmp = compareBenchmarks(baseBenchmarks, headBenchmarks);
@@ -280,7 +282,7 @@ export function buildAnalyticsReport(opts = {}) {
       return `<tr>
         <td><strong>${escapeHtml(m.label)}</strong></td>
         <td class="num">${latest === null ? '—' : escapeHtml(`${latest.toFixed(m.digits)}${m.unit}`)}</td>
-        <td class="num">${maxD > 0 ? `<span class="delta-chg">±${maxD.toFixed(m.digits)}${escapeHtml(m.unit)}</span>` : '<span class="delta-zero">unchanged</span>'}</td>
+        <td class="num">${notCompared ? '<span class="muted">not compared</span>' : maxD > 0 ? `<span class="delta-chg">±${maxD.toFixed(m.digits)}${escapeHtml(m.unit)}</span>` : '<span class="delta-zero">unchanged</span>'}</td>
         <td>${sparkline(series)}</td>
       </tr>`;
     })
@@ -288,10 +290,10 @@ export function buildAnalyticsReport(opts = {}) {
 
   const coreHtml = headSnapshot
     ? `
-<div class="callout ${diff.changedCells > 0 ? 'callout-warn' : 'callout-pass'}">
+<div class="callout ${notCompared || diff.changedCells > 0 ? 'callout-warn' : 'callout-pass'}">
   ${
     !diff.hasBaseline
-      ? `<strong>Head snapshot computed (${diff.dayCount} simulated days, seed ${headSnapshot.seed}).</strong> No base commit snapshot was available for comparison.`
+      ? `<strong>Head snapshot computed (${diff.dayCount} simulated days, seed ${headSnapshot.seed}).</strong> The values were NOT compared with the base branch, because no base snapshot was produced. See the warning on the workflow run.`
       : diff.changedCells === 0
         ? `<strong>Exact metric parity across all ${ALL_METRICS.length} metrics and ${diff.dayCount} simulated days.</strong> Every score, sleep stage, vital, and contribution matches ${escapeHtml((opts.baseSha || '').slice(0, 7) || 'base')}.`
         : `<strong>${diff.changedCells} metric value${diff.changedCells === 1 ? '' : 's'} shifted across ${diff.changedDays} of ${diff.dayCount} simulated days</strong> compared with ${escapeHtml((opts.baseSha || '').slice(0, 7) || 'base')}.`
@@ -370,12 +372,12 @@ ${
 </div>`
       : '<div class="callout">No Vitest benchmarks ran for the packages modified in this pull request.</div>';
 
-  const status = benchCmp.regressions > 0 ? 'fail' : diff.changedCells > 0 ? 'warn' : 'pass';
+  const status = benchCmp.regressions > 0 ? 'fail' : notCompared || diff.changedCells > 0 ? 'warn' : 'pass';
   const statusLabel =
     benchCmp.regressions > 0
       ? `${benchCmp.regressions} perf regression(s)`
-      : !diff.hasBaseline
-        ? 'Snapshot captured'
+      : notCompared
+        ? 'Values NOT compared with base'
         : diff.changedCells > 0
           ? `${diff.changedCells} metric delta${diff.changedCells === 1 ? '' : 's'}`
           : 'No score drift';
@@ -395,9 +397,9 @@ ${
       },
       {
         label: 'Score / Vital Deltas',
-        value: `${diff.changedCells}`,
-        sub: diff.hasBaseline ? `${diff.changedDays} day(s) shifted` : 'No baseline',
-        tone: diff.changedCells > 0 ? 'warn' : 'pass',
+        value: notCompared ? '—' : `${diff.changedCells}`,
+        sub: notCompared ? 'NOT compared with base' : diff.hasBaseline ? `${diff.changedDays} day(s) shifted` : 'No baseline',
+        tone: notCompared || diff.changedCells > 0 ? 'warn' : 'pass',
       },
       {
         label: 'Benchmarks',
@@ -412,19 +414,19 @@ ${
       {
         id: 'core',
         title: 'Core Scores & Vitals',
-        badge: coreDeltas > 0 ? `${coreDeltas} Δ` : '0 Δ',
+        badge: deltaBadge(coreDeltas),
         html: coreHtml,
       },
       {
         id: 'sleep',
         title: 'Sleep Stages & Need',
-        badge: sleepDeltas > 0 ? `${sleepDeltas} Δ` : '0 Δ',
+        badge: deltaBadge(sleepDeltas),
         html: sleepHtml,
       },
       {
         id: 'activity',
         title: 'Drivers, Activity & Stress',
-        badge: activityDeltas > 0 ? `${activityDeltas} Δ` : '0 Δ',
+        badge: deltaBadge(activityDeltas),
         html: activityHtml,
       },
       {
@@ -444,6 +446,7 @@ ${
     summary: {
       changedCells: diff.changedCells,
       changedDays: diff.changedDays,
+      notCompared,
       benchmarksCount: benchCmp.rows.length,
       benchRegressions: benchCmp.regressions,
     },
