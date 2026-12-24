@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GATT, encodeImu } from '@openhoop/protocol';
-import { Session, openStore, syncHistory } from '../src/index';
+import { GATT, decodeFrame, encodeBiometric, encodeCompactOptical, encodeImu } from '@openhoop/protocol';
+import { Session, openStore, sampleFromPacket, signalsFromPacket, syncHistory } from '../src/index';
+import type { Packet } from '@openhoop/protocol';
 import type { Store } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
 import { FakeTransport, VirtualClock, biometricChunk, historyComplete, scriptBand } from './fakeTransport';
@@ -48,5 +49,29 @@ describe('a frame whose end never came', () => {
     await session.open();
     expect(await syncHistory(session, store, { deviceId })).toMatchObject({ stoppedBy: 'complete', chunks: 1, samples: 5 });
     expect(requests).toBe(2);
+  });
+});
+
+describe('numbers a working sensor does not send', () => {
+  const record = (frame: Uint8Array, change: (packet: Extract<Packet, { kind: 'record' }>) => void): Packet => {
+    const packet = decodeFrame(frame);
+    if (packet.kind !== 'record') throw new Error('not a record');
+    change(packet);
+    return packet;
+  };
+
+  it('leaves motion empty when it is not a number', () => {
+    for (const value of [Number.POSITIVE_INFINITY, Number.NaN]) {
+      const packet = record(encodeBiometric({ recordIndex: 1, unixS: T0, heartRate: 60 }), ({ record: body }) => {
+        if (body.type === 'biometric') body.dynamicAccelG = value;
+      });
+      expect(sampleFromPacket(1, packet)?.motionG).toBeNull();
+    }
+  });
+
+  it('stores no optical burst that would read back as other numbers', () => {
+    const burst = (first: number): Packet => decodeFrame(encodeCompactOptical({ recordIndex: 1, unixS: T0, samples: Array.from({ length: 25 }, (_, i) => first + i) }));
+    expect(signalsFromPacket(1, burst(2 ** 31)).optical).toHaveLength(0);
+    expect(signalsFromPacket(1, burst(1_000)).optical).toHaveLength(1);
   });
 });
