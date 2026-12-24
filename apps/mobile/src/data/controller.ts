@@ -25,9 +25,9 @@ import {
   startStrengthSession,
   deleteDataBefore,
   exportJsonParts,
-  pruneRawBefore,
   chargeStartsSince,
   storageStats as readStorageStats,
+  startRawPrune,
   wipeAllData,
   type StorageStats,
   deleteCuffReading,
@@ -273,7 +273,7 @@ import { AppError, toAppError } from './errors';
 import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
 import { DAYS_FILE_NAME, ExportCancelledError, exportAll, shareTextFile, type ExportContent, type ExportStepProgress } from './exportData';
 import { buildDaysExport, serializeDaysExport } from '@openhoop/core/days-json';
-import { applyRawRetention, retentionChanged } from './rawRetention';
+import { RawPruneRun, applyRawRetention, retentionChanged } from './rawRetention';
 import { deleteAllRawSessions, rawSessionExports } from './rawSessions';
 import { OPENHOOP_PACKAGE, type HealthConnectApi } from './healthConnectApi';
 import { phoneHealthStore } from './healthStore';
@@ -607,6 +607,7 @@ export class AppController {
   private updateChain: Promise<boolean> = Promise.resolve(false);
   private healthConnectChain: Promise<void> = Promise.resolve();
   private healthConnectRun: Promise<void> | null = null;
+  private readonly rawPruneRun = new RawPruneRun((task) => this.exclusive(task));
   lastTimings: SyncTimings | null = null;
   private appDataCache: AppData | null = null;
 
@@ -4151,9 +4152,10 @@ export class AppController {
   private async pruneRaw(): Promise<void> {
     const app = this.app;
     if (app === null) return;
+    this.rawPruneRun.stop();
     try {
       if (await sampleFillPending(app.store)) return;
-      await applyRawRetention((deviceId, beforeS) => pruneRawBefore(app.store, deviceId, beforeS), this.deviceRow?.id ?? null, this.snapshot.userData.rawRetentionDays, nowSeconds());
+      await applyRawRetention((deviceId, beforeS) => this.rawPruneRun.start(startRawPrune(app.store, deviceId, beforeS)), this.deviceRow?.id ?? null, this.snapshot.userData.rawRetentionDays, nowSeconds());
     } catch (error) {
       this.fail(error);
     }

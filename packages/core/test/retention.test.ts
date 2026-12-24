@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SCHEMA_VERSION, exportJson, openStore, pruneRawBefore, rebuildFromRaw, storageStats, wipeAllData } from '../src/index';
+import { SCHEMA_VERSION, exportJson, openStore, pruneRawBefore, rebuildFromRaw, startRawPrune, storageStats, wipeAllData } from '../src/index';
 import type { DeviceRow, SampleRow, SqlDriver, Store, SyncStateRow } from '../src/index';
 import { openStrictDriver } from './strictDriver';
 import { decodeRow, simulateDays, toFrame } from './sampleFactory';
@@ -54,6 +54,70 @@ describe('raw data retention', () => {
     const [orphan] = await store.samplesBetween(deviceId, at(0), at(0) + 1);
     expect(orphan?.chunkId).toBeNull();
     expect(await pruneRawBefore(store, deviceId, at(2 * CHUNK_S + 10))).toEqual({ chunks: 0, frames: 0, signals: 0 });
+  });
+
+  it('keeps the chunks it already removed when it is stopped halfway, and goes on from there', async () => {
+    const before = await store.sampleRange(deviceId);
+    let deletes = 0;
+    const failing: Store = {
+      ...store,
+      driver: {
+        ...store.driver,
+        transaction: (fn, options) =>
+          store.driver.transaction(
+            (tx) =>
+              fn({
+                ...tx,
+                run: (sql, params) => {
+                  if (sql.startsWith('DELETE FROM raw_chunks') && ++deletes === 2) throw new Error('app closed');
+                  return tx.run(sql, params);
+                },
+              }),
+            options,
+          ),
+      },
+    };
+    const cut = at(3 * CHUNK_S + 10);
+    const oneAtATime = { chunks: 1, searchMs: 60_000 };
+    await expect(pruneRawBefore(failing, deviceId, cut, oneAtATime)).rejects.toThrow('app closed');
+    expect(await store.listChunkIds(deviceId)).toHaveLength(3);
+    expect(await pruneRawBefore(store, deviceId, cut, oneAtATime)).toEqual({ chunks: 2, frames: 2 * CHUNK_S, signals: 0 });
+    expect(await store.listChunkIds(deviceId)).toHaveLength(1);
+    expect(await store.sampleRange(deviceId)).toEqual(before);
+  });
+
+  it('removes at least one chunk per step, however little time there is', async () => {
+    const prune = startRawPrune(store, deviceId, at(2 * CHUNK_S + 10), { chunks: 100, searchMs: 0 });
+    expect(await prune.step()).toBe(false);
+    expect(prune.removed.chunks).toBe(1);
+    expect(await prune.step()).toBe(true);
+    expect(prune.removed).toEqual({ chunks: 2, frames: 2 * CHUNK_S, signals: 0 });
+  });
+
+  it('leaves no link to a removed chunk in any table, and the schema and the foreign keys as they were', async () => {
+    const [chunkId] = await store.listChunkIds(deviceId);
+    if (chunkId === undefined) throw new Error('no chunk');
+    const t = at(5);
+    await store.driver.run('INSERT INTO events (device_id, t, event, name, payload_hex, chunk_id) VALUES (?, ?, 1, ?, ?, ?)', [deviceId, t, 'x', '00', chunkId]);
+    await store.driver.run('INSERT INTO battery_pack_events (device_id, t, event, name, payload_hex, chunk_id) VALUES (?, ?, 1, ?, ?, ?)', [deviceId, t, 'x', '00', chunkId]);
+    await store.driver.run('INSERT INTO console_log (device_id, t, sequence, text, chunk_id) VALUES (?, ?, 1, ?, ?)', [deviceId, t, 'x', chunkId]);
+    const schema = await store.driver.all('SELECT * FROM sqlite_master ORDER BY name');
+    expect((await pruneRawBefore(store, deviceId, at(2 * CHUNK_S + 10))).chunks).toBe(2);
+    expect(await store.driver.all('PRAGMA foreign_key_check')).toEqual([]);
+    expect(await store.driver.all('PRAGMA foreign_keys')).toEqual([{ foreign_keys: 1 }]);
+    expect(await store.driver.all('SELECT * FROM sqlite_master ORDER BY name')).toEqual(schema);
+    expect(await store.driver.all('SELECT (SELECT COUNT(*) FROM events) AS events, (SELECT COUNT(*) FROM battery_pack_events) AS pack, (SELECT COUNT(*) FROM console_log) AS lines')).toEqual([
+      { events: 1, pack: 1, lines: 1 },
+    ]);
+  });
+
+  it('keeps an old chunk that a newer reading or signal still points to', async () => {
+    const [first, second] = await store.listChunkIds(deviceId);
+    const cut = at(2 * CHUNK_S + 10);
+    await store.driver.run('INSERT INTO events (device_id, t, event, name, payload_hex, chunk_id) VALUES (?, ?, 1, ?, ?, ?)', [deviceId, cut + 60, 'x', '00', first ?? 0]);
+    await store.driver.run('INSERT INTO imu_blocks (device_id, t, data, chunk_id) VALUES (?, ?, ?, ?)', [deviceId, cut + 60, Uint8Array.of(1), second ?? 0]);
+    expect((await pruneRawBefore(store, deviceId, cut)).chunks).toBe(0);
+    expect(await store.driver.all('PRAGMA foreign_key_check')).toEqual([]);
   });
 
   it('keeps history whose raw bytes were pruned when the rest is rebuilt from raw', async () => {

@@ -1,6 +1,6 @@
 import { newestFrameTime } from './pipeline';
 import { pruneSignalsBefore } from './signals';
-import { ChunkIntegrityError, decodeChunk } from './store/chunkCodec';
+import { ChunkIntegrityError } from './store/chunkCodec';
 import type { SqlDriver, SqlValue, Store } from './store/types';
 
 export interface RawPruneResult {
@@ -11,44 +11,108 @@ export interface RawPruneResult {
 
 const CHUNK_REFERENCES = ['samples_1hz', 'events', 'battery_pack_events', 'console_log', 'optical_bursts', 'imu_blocks'] as const;
 
-// The band's raw bytes and the optical and motion signals before t are removed. Readings and events decoded from a pruned chunk stay, without a link to it.
-export function pruneRawBefore(store: Store, deviceId: number, t: number): Promise<RawPruneResult> {
-  return store.driver.transaction(async (tx) => {
-    const retained = new Set(
-      (
-        await tx.all<{ chunk_id: number }>(
-          `SELECT chunk_id FROM samples_1hz WHERE device_id = ? AND t >= ? AND chunk_id IS NOT NULL
-           UNION SELECT chunk_id FROM events WHERE device_id = ? AND t >= ? AND chunk_id IS NOT NULL
-           UNION SELECT chunk_id FROM battery_pack_events WHERE device_id = ? AND t >= ? AND chunk_id IS NOT NULL
-           UNION SELECT chunk_id FROM console_log WHERE device_id = ? AND t >= ? AND chunk_id IS NOT NULL`,
-          [deviceId, t, deviceId, t, deviceId, t, deviceId, t],
-        )
-      ).map((row) => row.chunk_id),
-    );
-    const candidates = await tx.all<{ id: number }>('SELECT id FROM raw_chunks WHERE device_id = ? ORDER BY id', [deviceId]);
-    let chunks = 0;
-    let frames = 0;
-    for (const { id } of candidates) {
-      if (retained.has(id)) continue;
-      const rows = await tx.all<{ frames: Uint8Array; sha256: Uint8Array; frame_count: number }>('SELECT frames, sha256, frame_count FROM raw_chunks WHERE id = ?', [id]);
-      const row = rows[0];
-      if (row === undefined) continue;
-      let decoded: Uint8Array[];
-      try {
-        decoded = decodeChunk(row.frames, row.sha256);
-      } catch (error) {
-        if (error instanceof ChunkIntegrityError) continue;
-        throw error;
-      }
-      const newest = newestFrameTime(decoded);
-      if (newest === null || newest >= t) continue;
-      for (const table of CHUNK_REFERENCES) await tx.run(`UPDATE ${table} SET chunk_id = NULL WHERE chunk_id = ?`, [id]);
-      chunks += (await tx.run('DELETE FROM raw_chunks WHERE id = ?', [id])).changes;
-      frames += row.frame_count;
+const DAY_S = 86_400;
+
+export interface PruneLimits {
+  chunks: number;
+  /** A step stops looking for more chunks after this long. */
+  searchMs: number;
+}
+
+const STEP_LIMITS: PruneLimits = { chunks: 2_000, searchMs: 4_000 };
+
+export interface RawPrune {
+  /** Removes the next group of old chunks; true once none is left. A finished group stays removed whatever happens later. */
+  step(): Promise<boolean>;
+  readonly removed: Readonly<RawPruneResult>;
+}
+
+/** Statements over one day at a time, so no single one holds up the database for long. */
+async function eachDay(driver: SqlDriver, table: string, deviceId: number, from: number, before: number | null, onDay: (from: number, to: number) => Promise<void>): Promise<void> {
+  for (let start = from; ; ) {
+    const [next] = await driver.all<{ t: number | null }>(`SELECT MIN(t) AS t FROM ${table} WHERE device_id = ? AND t >= ?`, [deviceId, start]);
+    const first = next?.t ?? null;
+    if (first === null || (before !== null && first >= before)) return;
+    const end = before === null ? first + DAY_S : Math.min(first + DAY_S, before);
+    await onDay(first, end);
+    start = end;
+  }
+}
+
+/**
+ * Removes the band's raw bytes and the optical and motion signals before t. Readings and events decoded from a removed
+ * chunk stay, without a link to it. Nothing may add chunks between the steps; start a new prune after a sync.
+ *
+ * The links to raw_chunks have no index, because one would cost every user about a third more storage. So the links of a
+ * whole group are cleared in one pass over the readings before t, and the group is then deleted without SQLite looking
+ * for links again. Rows from t on cannot point to the group: chunks they point to are kept.
+ */
+export function startRawPrune(store: Store, deviceId: number, t: number, limits: PruneLimits = STEP_LIMITS): RawPrune {
+  const { driver } = store;
+  const removed: RawPruneResult = { chunks: 0, frames: 0, signals: 0 };
+  let left: number[] | null = null;
+
+  const plan = async (): Promise<number[]> => {
+    removed.signals += await driver.transaction((tx) => pruneSignalsBefore(tx, deviceId, t));
+    const kept = new Set<number>();
+    for (const table of CHUNK_REFERENCES) {
+      await eachDay(driver, table, deviceId, t, null, async (from, to) => {
+        const rows = await driver.all<{ id: number }>(`SELECT DISTINCT chunk_id AS id FROM ${table} WHERE device_id = ? AND t >= ? AND t < ? AND chunk_id IS NOT NULL`, [deviceId, from, to]);
+        for (const { id } of rows) kept.add(id);
+      });
     }
-    const signals = await pruneSignalsBefore(tx, deviceId, t);
-    return { chunks, frames, signals };
-  });
+    return (await store.listChunkIds(deviceId)).filter((id) => !kept.has(id));
+  };
+
+  const isOld = async (id: number): Promise<boolean> => {
+    try {
+      const newest = newestFrameTime(await store.readChunkFrames(id));
+      return newest !== null && newest < t;
+    } catch (error) {
+      if (error instanceof ChunkIntegrityError) return false;
+      throw error;
+    }
+  };
+
+  const remove = async (ids: readonly number[]): Promise<void> => {
+    const list = `(${ids.map(() => '?').join(', ')})`;
+    for (const table of CHUNK_REFERENCES) {
+      await eachDay(driver, table, deviceId, Number.MIN_SAFE_INTEGER, t, async (from, to) => {
+        await driver.run(`UPDATE ${table} SET chunk_id = NULL WHERE device_id = ? AND t >= ? AND t < ? AND chunk_id IN ${list}`, [deviceId, from, to, ...ids]);
+      });
+    }
+    await driver.transaction(
+      async (tx) => {
+        const [sum] = await tx.all<{ frames: number | null }>(`SELECT SUM(frame_count) AS frames FROM raw_chunks WHERE id IN ${list}`, [...ids]);
+        removed.chunks += (await tx.run(`DELETE FROM raw_chunks WHERE id IN ${list}`, [...ids])).changes;
+        removed.frames += sum?.frames ?? 0;
+      },
+      { foreignKeys: false },
+    );
+  };
+
+  return {
+    removed,
+    async step() {
+      left ??= await plan();
+      const group: number[] = [];
+      const started = Date.now();
+      let looked = 0;
+      while (looked < left.length && group.length < limits.chunks && (group.length === 0 || Date.now() - started < limits.searchMs)) {
+        const id = left[looked++];
+        if (id !== undefined && (await isOld(id))) group.push(id);
+      }
+      if (group.length > 0) await remove(group);
+      left = left.slice(looked);
+      return left.length === 0;
+    },
+  };
+}
+
+export async function pruneRawBefore(store: Store, deviceId: number, t: number, limits: PruneLimits = STEP_LIMITS): Promise<RawPruneResult> {
+  const prune = startRawPrune(store, deviceId, t, limits);
+  while (!(await prune.step()));
+  return { ...prune.removed };
 }
 
 export interface StorageStats {
