@@ -1,9 +1,9 @@
 import { BEAT_TIMING_TILE_S, noisyBeatTiming } from './beatTiming';
-import { RR_MAX_MS, RR_MAX_STEP_MS, RR_MIN_MS, cleanRrRelative, rmssdAccepted, stepRejectedShare } from './rr';
+import { RR_MAX_MS, RR_MAX_STEP_MS, RR_MIN_MS, cleanRr, cleanRrRelative, rmssdAccepted, stepRejectedShare } from './rr';
 import { isValidHr, median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
 import { RESTLESS_MIN_S, restlessThreshold } from './sleep';
 import { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
-import type { Night, Outcome, Sample } from './types';
+import type { Night, Outcome, Reason, Sample } from './types';
 
 export const HRV_WINDOW_S = 300;
 export const HRV_STEP_S = 30;
@@ -23,6 +23,22 @@ export interface RmssdPoint {
 export interface HrvNight {
   rmssd: number;
   rejectedShare: number | null;
+}
+
+export type HrvWindowRejection = 'no-heart-rate' | 'restless' | 'too-few-beats' | 'too-few-pairs';
+
+export type HrvWindow =
+  | { start: number; end: number; rmssd: number; rejected: null }
+  | { start: number; end: number; rmssd: null; rejected: HrvWindowRejection };
+
+export interface HrvBreakdown {
+  outcome: Outcome<HrvNight>;
+  windows: readonly HrvWindow[];
+  acceptedWindows: number;
+  neededWindows: number;
+  beats: { kept: number; total: number };
+  /** Whether the beats' timing was too noisy for HRV; null when the night failed before that check. */
+  noisyTiming: boolean | null;
 }
 
 class IntervalUnion {
@@ -52,7 +68,7 @@ class IntervalUnion {
   }
 }
 
-function windowRmssdRange(rr: readonly number[], from: number, to: number, meanHr: number, windowS: number): number | null {
+function windowRmssdRange(rr: readonly number[], from: number, to: number, meanHr: number, windowS: number): number | HrvWindowRejection {
   const expectedBeats = (meanHr / 60) * windowS;
   const minClean = HRV_MIN_BEAT_FRACTION * expectedBeats;
   let cleanCount = 0;
@@ -74,12 +90,9 @@ function windowRmssdRange(rr: readonly number[], from: number, to: number, meanH
     }
     prev = x;
   }
-  if (cleanCount < minClean || diffCount < 10) return null;
+  if (cleanCount < minClean) return 'too-few-beats';
+  if (diffCount < 10) return 'too-few-pairs';
   return Math.sqrt(sum / diffCount);
-}
-
-function windowRmssd(rr: number[], meanHr: number, windowS: number): number | null {
-  return windowRmssdRange(rr, 0, rr.length, meanHr, windowS);
 }
 
 export function rmssdSeries(samples: readonly Sample[], windowS: number): RmssdPoint[] {
@@ -106,22 +119,65 @@ export function rmssdSeries(samples: readonly Sample[], windowS: number): RmssdP
       for (const x of s.rr) rr.push(x);
     }
     if (count === 0) continue;
-    const value = windowRmssd(rr, sum / count, windowS);
-    if (value !== null) out.push({ t: start, rmssd: value });
+    const value = windowRmssdRange(rr, 0, rr.length, sum / count, windowS);
+    if (typeof value === 'number') out.push({ t: start, rmssd: value });
   }
   return out;
 }
 
-export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
-  const guard = nightGuard(samples, night);
-  if (guard !== null) return fail(guard, CANDIDATE_ALGO.hrvV1);
-  const slices = periodSlices(sortedUnique(samples), night);
-  if (slices.every((s) => s.length === 0)) return fail('no-data', CANDIDATE_ALGO.hrvV1);
-  if (!slices.some((s) => s.some((x) => x.rr.length > 0))) return fail('missing-signal', CANDIDATE_ALGO.hrvV1);
+class WindowLog {
+  readonly windows: HrvWindow[] = [];
+  readonly values: number[] = [];
+  private readonly tiles: Sample[][] = [];
+  private readonly covered = new IntervalUnion();
 
-  const values: number[] = [];
-  const tiles: Sample[][] = [];
-  const covered = new IntervalUnion();
+  add(onset: number, start: number, result: number | HrvWindowRejection, slice: readonly Sample[], lo: number, hi: number): void {
+    const end = start + HRV_WINDOW_S;
+    if (typeof result !== 'number') {
+      this.windows.push({ start, end, rmssd: null, rejected: result });
+      return;
+    }
+    this.windows.push({ start, end, rmssd: result, rejected: null });
+    this.values.push(result);
+    if ((start - onset) % BEAT_TIMING_TILE_S === 0) this.tiles.push(slice.slice(lo, hi));
+    this.covered.add(start, end);
+  }
+
+  breakdown(night: Night, algo: string, beats: { kept: number; total: number }, rejectedShare: () => number | null): HrvBreakdown {
+    const value = median(this.values);
+    const enough = this.values.length >= HRV_MIN_WINDOWS && value !== null;
+    const noisyTiming = enough ? noisyBeatTiming(this.tiles) : null;
+    return {
+      outcome:
+        !enough || noisyTiming === true
+          ? fail('low-coverage', algo)
+          : succeed({ rmssd: value, rejectedShare: rejectedShare() }, this.covered.seconds() / nightSeconds(night), algo),
+      windows: this.windows,
+      acceptedWindows: this.values.length,
+      neededWindows: HRV_MIN_WINDOWS,
+      beats,
+      noisyTiming,
+    };
+  }
+}
+
+function noWindows(reason: Reason, algo: string): HrvBreakdown {
+  return { outcome: fail(reason, algo), windows: [], acceptedWindows: 0, neededWindows: HRV_MIN_WINDOWS, beats: { kept: 0, total: 0 }, noisyTiming: null };
+}
+
+function beatSlices(samples: readonly Sample[], night: Night): Sample[][] | Reason {
+  const guard = nightGuard(samples, night);
+  if (guard !== null) return guard;
+  const slices = periodSlices(sortedUnique(samples), night);
+  if (slices.every((s) => s.length === 0)) return 'no-data';
+  return slices.some((s) => s.some((x) => x.rr.length > 0)) ? slices : 'missing-signal';
+}
+
+export function explainHrvV1(samples: readonly Sample[], night: Night): HrvBreakdown {
+  const slices = beatSlices(samples, night);
+  if (typeof slices === 'string') return noWindows(slices, CANDIDATE_ALGO.hrvV1);
+  const log = new WindowLog();
+  const rr: number[] = [];
   night.periods.forEach((period, p) => {
     const slice = slices[p] ?? [];
     const n = slice.length;
@@ -147,27 +203,22 @@ export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
       if (hi < lo) hi = lo;
       while (hi < n && (slice[hi] as Sample).t < end) hi++;
       const count = (hrCount[hi] as number) - (hrCount[lo] as number);
-      if (count === 0) continue;
       const meanHr = ((hrSum[hi] as number) - (hrSum[lo] as number)) / count;
-      const v = windowRmssdRange(rrFlat, firstBeat[lo] as number, firstBeat[hi] as number, meanHr, HRV_WINDOW_S);
-      if (v === null) continue;
-      values.push(v);
-      if ((start - period.onset) % BEAT_TIMING_TILE_S === 0) tiles.push(slice.slice(lo, hi));
-      covered.add(start, end);
+      const result = count === 0 ? 'no-heart-rate' : windowRmssdRange(rrFlat, firstBeat[lo] as number, firstBeat[hi] as number, meanHr, HRV_WINDOW_S);
+      log.add(period.onset, start, result, slice, lo, hi);
     }
+    for (const x of rrFlat) rr.push(x);
   });
+  return log.breakdown(night, CANDIDATE_ALGO.hrvV1, { kept: cleanRr(rr).length, total: rr.length }, () => stepRejectedShare(rr));
+}
 
-  const value = median(values);
-  if (values.length < HRV_MIN_WINDOWS || value === null || noisyBeatTiming(tiles)) return fail('low-coverage', CANDIDATE_ALGO.hrvV1);
-  return succeed(value, covered.seconds() / nightSeconds(night), CANDIDATE_ALGO.hrvV1);
+export function nightlyHrv(samples: Sample[], night: Night): Outcome<number> {
+  const { outcome } = explainHrvV1(samples, night);
+  return outcome.ok ? { ...outcome, value: outcome.value.rmssd } : outcome;
 }
 
 export function nightlyHrvV1WithShare(samples: Sample[], night: Night): Outcome<HrvNight> {
-  const v1 = nightlyHrv(samples, night);
-  if (!v1.ok) return v1;
-  const rr: number[] = [];
-  for (const slice of periodSlices(sortedUnique(samples), night)) for (const s of slice) for (const x of s.rr) rr.push(x);
-  return succeed({ rmssd: v1.value, rejectedShare: stepRejectedShare(rr) }, v1.coverage, v1.algo);
+  return explainHrvV1(samples, night).outcome;
 }
 
 interface CleanedBeats {
@@ -200,12 +251,12 @@ function cleanedBeats(slice: readonly Sample[]): CleanedBeats {
   return { rr, firstBeat, restless, accepted, acceptedMs, kept, total };
 }
 
-function cleanedWindowRmssd(beats: CleanedBeats, lo: number, hi: number, minAcceptedMs: number): number | null {
-  if ((beats.restless[hi] ?? 0) - (beats.restless[lo] ?? 0) >= RESTLESS_MIN_S) return null;
+function cleanedWindowRmssd(beats: CleanedBeats, lo: number, hi: number, minAcceptedMs: number): number | HrvWindowRejection {
+  if ((beats.restless[hi] ?? 0) - (beats.restless[lo] ?? 0) >= RESTLESS_MIN_S) return 'restless';
   const from = beats.firstBeat[lo] ?? 0;
   const to = beats.firstBeat[hi] ?? 0;
-  if ((beats.acceptedMs[to] ?? 0) - (beats.acceptedMs[from] ?? 0) < minAcceptedMs) return null;
-  return rmssdAccepted(beats.rr, beats.accepted, from, to);
+  if ((beats.acceptedMs[to] ?? 0) - (beats.acceptedMs[from] ?? 0) < minAcceptedMs) return 'too-few-beats';
+  return rmssdAccepted(beats.rr, beats.accepted, from, to) ?? 'too-few-pairs';
 }
 
 export function rmssdSeriesV2(samples: readonly Sample[], windowS: number): RmssdPoint[] {
@@ -222,24 +273,17 @@ export function rmssdSeriesV2(samples: readonly Sample[], windowS: number): Rmss
     let hi = lo;
     while (hi < sorted.length && (sorted[hi]?.t ?? Infinity) < start + windowS) hi++;
     const value = cleanedWindowRmssd(beats, lo, hi, minAcceptedMs);
-    if (value !== null) out.push({ t: start, rmssd: value });
+    if (typeof value === 'number') out.push({ t: start, rmssd: value });
     lo = hi;
   }
   return out;
 }
 
-export function nightlyHrvV2(samples: Sample[], night: Night, minBeatFraction: number = HRV_V2_MIN_BEAT_FRACTION): Outcome<HrvNight> {
-  const algo = ALGO.hrv;
-  const guard = nightGuard(samples, night);
-  if (guard !== null) return fail(guard, algo);
-  const slices = periodSlices(sortedUnique(samples), night);
-  if (slices.every((s) => s.length === 0)) return fail('no-data', algo);
-  if (!slices.some((s) => s.some((x) => x.rr.length > 0))) return fail('missing-signal', algo);
-
+export function explainHrvV2(samples: readonly Sample[], night: Night, minBeatFraction: number = HRV_V2_MIN_BEAT_FRACTION): HrvBreakdown {
+  const slices = beatSlices(samples, night);
+  if (typeof slices === 'string') return noWindows(slices, ALGO.hrv);
   const minAcceptedMs = minBeatFraction * HRV_WINDOW_S * 1000;
-  const values: number[] = [];
-  const tiles: Sample[][] = [];
-  const covered = new IntervalUnion();
+  const log = new WindowLog();
   let kept = 0;
   let total = 0;
   night.periods.forEach((period, p) => {
@@ -256,17 +300,14 @@ export function nightlyHrvV2(samples: Sample[], night: Night, minBeatFraction: n
       while (lo < n && (slice[lo]?.t ?? Infinity) < start) lo++;
       if (hi < lo) hi = lo;
       while (hi < n && (slice[hi]?.t ?? Infinity) < end) hi++;
-      const v = cleanedWindowRmssd(beats, lo, hi, minAcceptedMs);
-      if (v === null) continue;
-      values.push(v);
-      if ((start - period.onset) % BEAT_TIMING_TILE_S === 0) tiles.push(slice.slice(lo, hi));
-      covered.add(start, end);
+      log.add(period.onset, start, cleanedWindowRmssd(beats, lo, hi, minAcceptedMs), slice, lo, hi);
     }
   });
+  return log.breakdown(night, ALGO.hrv, { kept, total }, () => (total > 0 ? 1 - kept / total : null));
+}
 
-  const value = median(values);
-  if (values.length < HRV_MIN_WINDOWS || value === null || noisyBeatTiming(tiles)) return fail('low-coverage', algo);
-  return succeed({ rmssd: value, rejectedShare: total > 0 ? 1 - kept / total : null }, covered.seconds() / nightSeconds(night), algo);
+export function nightlyHrvV2(samples: Sample[], night: Night, minBeatFraction: number = HRV_V2_MIN_BEAT_FRACTION): Outcome<HrvNight> {
+  return explainHrvV2(samples, night, minBeatFraction).outcome;
 }
 
 function restBlockMeans(samples: Sample[], night: Night, algo: string): Outcome<number[]> {
