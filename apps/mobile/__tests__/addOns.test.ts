@@ -40,6 +40,8 @@ function deps(overrides: Partial<InstallDeps> = {}) {
     },
     readText: async () => `${APP}  ${APK_NAME}\n${GOOD}  ${BUZZ.apkName}\n`,
     sha256: async (uri) => (uri.endsWith(BUZZ.apkName) ? GOOD : APP),
+    ownIdentity: () => ({ packageName: 'app.openhoop', certificates: ['aa'] }),
+    inspect: async (uri) => ({ packageName: uri.endsWith(BUZZ.apkName) ? BUZZ.packageName : 'app.openhoop', certificates: ['aa'] }),
     remove: async (uri) => void removed.push(uri),
     openInstaller: async (uri) => void opened.push(uri),
     ...overrides,
@@ -161,6 +163,13 @@ describe('installAddOn', () => {
       throw new TypeError('Network request failed');
     };
     expect(await installAddOn(BUZZ, '9.1.0', broken, deps().all, quiet)).toEqual({ ok: false, reason: 'download-failed' });
+  });
+
+  it('refuses a download signed by someone else and deletes it', async () => {
+    const d = deps({ inspect: async () => ({ packageName: BUZZ.packageName, certificates: ['bb'] }) });
+    expect(await installAddOn(BUZZ, '9.1.0', answering(RELEASES), d.all, quiet)).toEqual({ ok: false, reason: 'not-ours' });
+    expect(d.opened).toEqual([]);
+    expect(d.removed).toContain(`file:///${BUZZ.apkName}`);
   });
 
   it('does not answer with the result of an app update that is running', async () => {
