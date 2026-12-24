@@ -109,6 +109,8 @@ export interface DeviceStatus {
 
 export interface LiveState {
   active: boolean;
+  /** Asked for but not running: a sync goes first, or the band is out of reach and is tried again. */
+  waiting?: boolean;
   heartRate: number | null;
   lastRrMs: number | null;
   lastRrAt?: number | null;

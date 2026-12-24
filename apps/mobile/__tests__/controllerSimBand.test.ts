@@ -199,3 +199,95 @@ describe('removing old raw data after a sync', () => {
     expect(mockBands.at(-1)?.alarms.size).toBe(1);
   }, 60_000);
 });
+
+async function until(done: () => boolean | Promise<boolean>, ms = 15_000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!(await done())) {
+    if (Date.now() > end) throw new Error('waited too long');
+    await new Promise<void>((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+describe('live heart rate that goes on until the wearer stops it', () => {
+  const beating = (controller: AppController): boolean => controller.getSnapshot().live.active && controller.getSnapshot().live.heartRate !== null;
+
+  async function live(): Promise<Awaited<ReturnType<typeof connected>>> {
+    const started = await connected();
+    await started.controller.startLive();
+    await until(() => beating(started.controller));
+    return started;
+  }
+
+  it('comes back after the link dropped, without a notice, and stores the new seconds', async () => {
+    const { controller, band, store } = await live();
+    controller.clearNotice();
+    await band.disconnect();
+    await until(() => !controller.getSnapshot().live.active);
+    expect(controller.getSnapshot().live.waiting).toBe(true);
+    const back = Math.floor(Date.now() / 1000);
+    await until(() => beating(controller));
+    await wait(1_500);
+    await controller.stopLive();
+    expect(controller.getSnapshot().notice).toBeNull();
+    expect(controller.getSnapshot().live).toMatchObject({ active: false });
+    expect(controller.getSnapshot().live.waiting).toBeUndefined();
+    const rows = await store.samplesBetween((await store.listDevices())[0]?.id ?? 0, back, back + 60);
+    expect(rows.filter((row) => row.source === 'hrm').length).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('goes on after a sync', async () => {
+    const { controller } = await live();
+    await controller.sync();
+    await until(() => beating(controller), 3_000);
+    await controller.stopLive();
+  }, 60_000);
+
+  it('waits for a sync that is already running', async () => {
+    const { controller } = await connected();
+    const sync = controller.sync();
+    await controller.startLive();
+    expect(controller.getSnapshot().live).toMatchObject({ active: false, waiting: true });
+    await sync;
+    await until(() => beating(controller), 3_000);
+    expect(controller.getSnapshot().notice).toBeNull();
+    await controller.stopLive();
+  }, 60_000);
+
+  it('keeps trying a band that is out of reach and tells the wearer once', async () => {
+    const { controller, band } = await connected();
+    await band.disconnect();
+    const connect = jest.spyOn(band, 'connect').mockRejectedValue(new Error('out of range'));
+    await controller.startLive();
+    expect(controller.getSnapshot().notice).not.toBeNull();
+    expect(controller.getSnapshot().live.waiting).toBe(true);
+    controller.clearNotice();
+    await until(() => connect.mock.calls.length >= 2);
+    await until(() => controller.getSnapshot().live.waiting === true);
+    expect(controller.getSnapshot().notice).toBeNull();
+    connect.mockRestore();
+    await until(() => beating(controller));
+    await controller.stopLive();
+  }, 60_000);
+
+  const endings: readonly [string, (controller: AppController) => Promise<unknown>][] = [
+    ['stop', (controller) => controller.stopLive()],
+    ['pairing', (controller) => controller.pair('sim-band', '2026-01-01').catch(() => undefined)],
+    ['another data source', (controller) => controller.updateSettings({ dataSource: 'band' })],
+    ['deleting all data', (controller) => controller.deleteAllData()],
+  ];
+
+  it.each(endings)('ends with %s, also while it waits for the band', async (_name, end) => {
+    const { controller, band } = await live();
+    const connect = jest.spyOn(band, 'connect').mockRejectedValue(new Error('out of range'));
+    await band.disconnect();
+    await until(() => controller.getSnapshot().live.waiting === true);
+    await end(controller);
+    connect.mockClear();
+    await wait(6_000);
+    expect(connect).not.toHaveBeenCalled();
+    expect(controller.getSnapshot().live.waiting).toBeUndefined();
+    expect(controller.getSnapshot().live.active).toBe(false);
+  }, 60_000);
+});

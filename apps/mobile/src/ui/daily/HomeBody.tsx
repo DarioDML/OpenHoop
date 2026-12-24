@@ -53,6 +53,8 @@ export function LiveHeartRateCard() {
   const live = useLive();
   const { t, language } = useT();
   const { colors } = useTheme();
+  const waiting = !live.active && live.waiting === true;
+  const on = live.active || waiting;
   return (
     <Card testID="card-live" style={{ gap: spacing.md }}>
       <Pressable
@@ -71,15 +73,15 @@ export function LiveHeartRateCard() {
           {live.active && live.heartRate !== null ? formatNumber(live.heartRate, 0, language) : '–'}
         </Num>
         <Button
-          label={live.active ? t('today.liveStop') : t('today.liveStart')}
-          variant={live.active ? 'secondary' : 'primary'}
+          label={on ? t('today.liveStop') : t('today.liveStart')}
+          variant={on ? 'secondary' : 'primary'}
           compact
-          onPress={() => void (live.active ? stopLive() : startLive())}
+          onPress={() => void (on ? stopLive() : startLive())}
           testID="live-toggle"
         />
       </View>
       <AppText variant="label" muted>
-        {!live.active ? t('today.liveIdle') : live.lastRrMs !== null ? t('today.liveRr', { value: live.lastRrMs }) : t('today.liveWaiting')}
+        {waiting ? t('activity.live.waiting') : !live.active ? t('today.liveIdle') : live.lastRrMs !== null ? t('today.liveRr', { value: live.lastRrMs }) : t('today.liveWaiting')}
       </AppText>
     </Card>
   );
