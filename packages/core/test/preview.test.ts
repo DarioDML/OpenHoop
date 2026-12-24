@@ -305,5 +305,18 @@ describe('calculation preview', () => {
       const later = await calculationPreview(store, { ...base, metric: 'hrv', optionAlgo: 'hrv.fake@9', nowS: last + 200 * 86_400, reference: null });
       expect(later.points).toEqual([]);
     }, 60_000);
+
+    it('leaves out readings of today that are dated later than now', async () => {
+      const deviceId = (await store.upsertDevice(DEVICE)).id;
+      const rows = simulateDays(deviceId, { days: 2 });
+      const nowS = (rows[rows.length - 1]?.t ?? 0) - 10 * 3_600;
+      const preview = (): Promise<PreviewSeries> =>
+        calculationPreview(store, { deviceId, profile: PROFILE, tzOffsetS: TZ_S, metric: 'load', optionAlgo: CANDIDATE_ALGO.load, nowS, reference: null });
+      await store.insertSamples(rows.filter((row) => row.t <= nowS));
+      const real = await preview();
+      expect(real.points).toHaveLength(2);
+      await store.insertSamples(rows.filter((row) => row.t > nowS + 3_600).map((row) => ({ ...row, hr: 170 })));
+      expect(await preview()).toEqual(real);
+    }, 60_000);
   });
 });
