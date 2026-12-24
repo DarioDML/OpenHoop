@@ -34,7 +34,7 @@ import { openStrictDriver } from './strictDriver';
 const BOUGHT_S = 1_799_990_400;
 const HOUR_S = 3_600;
 const DAY_S = 86_400;
-const STILL = [Array.from({ length: 100 }, () => 0), Array.from({ length: 100 }, () => 0), Array.from({ length: 100 }, () => 4_096)] as [number[], number[], number[]];
+const STILL: [number[], number[], number[]] = [Array.from({ length: 100 }, () => 0), Array.from({ length: 100 }, () => 0), Array.from({ length: 100 }, () => 4_096)];
 
 const DEVICE: Omit<DeviceRow, 'id'> = {
   bleId: 'AA:BB',

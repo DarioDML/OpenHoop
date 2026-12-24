@@ -299,7 +299,7 @@ describe('BleManagerTransport on Android', () => {
     ble.retrieveServices.mockRejectedValueOnce(new Error('discovery failed'));
     const transport = new BleManagerTransport();
     const failure = await transport.connect('AA:BB:CC:DD:EE:FF').catch((error: unknown) => error);
-    expect((failure as BleError).failure).toBe('connect');
+    expect(failure).toMatchObject({ failure: 'connect' });
     expect(ble.disconnect).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF');
   });
 });
