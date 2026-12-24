@@ -217,6 +217,7 @@ function stageInputs(history: DayRecord[], key = '2026-03-01'): DayInputs {
     start: 0,
     end: 86_400,
     tz: TZ_S,
+    zones: [{ from: 0, offsetS: TZ_S }],
     year: 2026,
     running: false,
     samples: [],

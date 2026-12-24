@@ -1,5 +1,5 @@
 import type { BondResult, DeviceRow, DiscoveredDevice, Store, SyncOptions, SyncResult, Transport } from '@openhoop/core';
-import { MAX_CLOCK_OFFSET_S, Session, recomputeDays, syncHistory } from '@openhoop/core';
+import { MAX_CLOCK_OFFSET_S, Session, noteTzOffset, recomputeDays, syncHistory } from '@openhoop/core';
 import type { HelloInfo } from '@openhoop/protocol';
 import { formatFirmware } from '@openhoop/protocol';
 import type { Context } from './context';
@@ -107,6 +107,7 @@ export async function syncAndRecompute(
   signal: AbortSignal,
   clockPolicy: NonNullable<SyncOptions['clockPolicy']> = 'strict',
 ): Promise<SyncReport> {
+  await noteTzOffset(store, deviceId, Math.floor(ctx.nowMs() / 1000), () => ctx.tzOffsetS);
   const before = await store.getSyncState(deviceId);
   let lastPrinted = 0;
   const sync = await syncHistory(session, store, {

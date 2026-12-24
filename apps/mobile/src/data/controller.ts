@@ -111,6 +111,7 @@ import {
   fillSampleColumns,
   sampleFillPending,
   rebuildStaleSamples,
+  noteTzOffset,
   recomputeStaleDays,
   recomputeDays,
   recordHeartRate,
@@ -193,7 +194,7 @@ import { BleManagerTransport } from '@/ble/bleManagerTransport';
 import { describePacket, loggedTransport, packetLog } from '@/ble/packetLog';
 import { BleError } from '@/ble/errors';
 import { detectLanguage, translate, type TranslationKey } from '@/i18n';
-import { deviceTzOffsetS, isoDaysAgo, ownerSinceToUnix, todayIsoDate, unixToIsoDate } from '@/lib/dates';
+import { deviceTzOffsetS, isoDaysAgo, ownerSinceToIsoDate, ownerSinceToUnix, todayIsoDate, unixToIsoDate } from '@/lib/dates';
 import {
   isExportType,
   permissionFor,
@@ -572,6 +573,7 @@ export class AppController {
   private lastSyncCounts: SyncCounts | null = null;
   private readonly signals = new SignalMemory(nowSeconds);
   private chain: Promise<unknown> = Promise.resolve();
+  private tzNotes: Promise<void> = Promise.resolve();
   private userDataChain: Promise<void> = Promise.resolve();
   private syncRun: Promise<void> | null = null;
   private quietRun: QuietRun | null = null;
@@ -760,6 +762,7 @@ export class AppController {
         this.planNextBackground();
       }
       if (state !== 'active') return;
+      void this.noteTimeZone().catch(() => undefined);
       this.refreshSmartAvailable();
       this.refreshBackgroundView();
       void this.foregroundSync();
@@ -779,6 +782,7 @@ export class AppController {
       return;
     }
     const { store, restoreUndone } = this.app;
+    await this.noteTimeZone().catch((error: unknown) => this.fail(error));
     this.patchBackup({ restoreUndone });
     this.publishKept();
     await this.activityStore().purgeDeleted(null);
@@ -911,6 +915,17 @@ export class AppController {
     if (AppState.currentState === 'active') void this.foregroundSync();
   }
 
+  /** Days are placed with these offsets, and the stored days are the only source for past trips, so this runs before any day is calculated again. */
+  private noteTimeZone(): Promise<void> {
+    const app = this.app;
+    if (app === null) return Promise.resolve();
+    const run = this.tzNotes.then(async () => {
+      for (const device of await app.store.listDevices()) await noteTzOffset(app.store, device.id, nowSeconds(), (atS) => deviceTzOffsetS(new Date(atS * 1000)));
+    });
+    this.tzNotes = run.catch(() => undefined);
+    return run;
+  }
+
   private async loadBandReports(deviceId: number): Promise<void> {
     const { store } = this.requireApp();
     this.batteryPack = await latestBatteryPack(store, deviceId);
@@ -937,6 +952,7 @@ export class AppController {
   private async redecodeStoredSamples(): Promise<void> {
     try {
       const { store } = this.requireApp();
+      await this.noteTimeZone();
       const rebuilt = await rebuildStaleSamples(store, async (deviceId) => {
         await this.recompute(deviceId, null);
         await this.rewriteExportedHeartRate();
@@ -1069,7 +1085,7 @@ export class AppController {
       const savedLock = devSettings[this.lockKey(this.deviceRow.id)] ?? null;
       if (savedLock === 'open' || savedLock === 'locked' || savedLock === 'no-data') this.lockState = savedLock;
       if (this.deviceRow.ownerSince !== null) {
-        ownerSince = unixToIsoDate(this.deviceRow.ownerSince, deviceTzOffsetS(new Date()));
+        ownerSince = ownerSinceToIsoDate(this.deviceRow.ownerSince, deviceTzOffsetS(new Date()));
       }
     }
     this.patch({ settings: { ...this.snapshot.settings, ownerSince, suggestedStart }, alarm: { ...this.snapshot.alarm, armed, events: alarmEvents, problem: null }, ecgRecordings });
@@ -1312,6 +1328,7 @@ export class AppController {
 
   backgroundSync = async (trigger: BackgroundTrigger = 'background'): Promise<void> => {
     const held = this.conn?.session.isConnected === true;
+    await this.noteTimeZone().catch(() => undefined);
     this.backgroundTrigger = trigger;
     const outcome = await this.background.run();
     if (outcome.kind === 'skipped') await this.noteAttempt(attemptOf(outcome, nowSeconds(), 0, trigger));
@@ -1424,7 +1441,7 @@ export class AppController {
       });
       this.deviceRow = row;
       if (row.ownerSince !== null) {
-        const ownerSinceIso = unixToIsoDate(row.ownerSince, deviceTzOffsetS(new Date()));
+        const ownerSinceIso = ownerSinceToIsoDate(row.ownerSince, deviceTzOffsetS(new Date()));
         this.patch({ settings: { ...this.snapshot.settings, ownerSince: ownerSinceIso } });
       }
       session.onDisconnect(() => {
@@ -1713,6 +1730,7 @@ export class AppController {
 
   private async recompute(deviceId: number, since: number | null, onProgress?: (done: number, total: number) => void, choices?: AlgoChoices): Promise<void> {
     const { store } = this.requireApp();
+    await this.noteTimeZone();
     this.patch({ syncProgress: this.progressView('compute', this.snapshot.syncProgress?.chunks ?? 0, null, 0, 0) });
     const raised = await this.refreshObservedMax(deviceId, since);
     const from = raised && (choices ?? this.snapshot.algoChoices).maxHr === CANDIDATE_ALGO.maxHr ? null : since;
@@ -2080,6 +2098,7 @@ export class AppController {
   }
 
   smartWakeCheck = async (): Promise<void> => {
+    void this.noteTimeZone().catch(() => undefined);
     this.wakeRuns += 1;
     try {
       await this.runSmartWakeCheck();
