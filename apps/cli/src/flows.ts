@@ -1,5 +1,5 @@
 import type { BondResult, DayRecord, DeviceRow, DiscoveredDevice, Store, SyncOptions, SyncResult, Transport } from '@openhoop/core';
-import { MAX_CLOCK_OFFSET_S, Session, clearOwedRecompute, earliestNewHistory, loadOwedRecompute, markRecomputeOwed, noteTzOffset, recomputeDays, repairFutureDates, syncHistory } from '@openhoop/core';
+import { MAX_CLOCK_OFFSET_S, Session, clearOwedRecompute, earliestNewHistory, loadOwedRecompute, markRecomputeOwed, noteTzOffset, recomputeDays, repairFutureDates, syncHistory, takeSkippedNews } from '@openhoop/core';
 import type { HelloInfo } from '@openhoop/protocol';
 import { formatFirmware } from '@openhoop/protocol';
 import type { Context } from './context';
@@ -132,6 +132,7 @@ export async function syncAndRecompute(
     `Sync ${sync.stoppedBy}: ${sync.chunks} chunks, ${sync.frames} frames, ${sync.samples} samples stored, ` +
       `${sync.discardedBeforeOwner} discarded (before owner date), ${sync.unknownFrames} unknown frames`,
   );
+  if (await takeSkippedNews(store, deviceId)) ctx.log('Part of the history stayed damaged for days. The readable records were stored and the rest was passed over.');
   if (sync.stoppedBy === 'clock') for (const line of clockRefusalLines(session.clockOffsetS())) ctx.log(line);
   if (sync.stoppedBy === 'corrupt') for (const line of CORRUPT_LINES) ctx.log(line);
   if (sync.stoppedBy === 'pending') for (const line of PENDING_LINES) ctx.log(line);

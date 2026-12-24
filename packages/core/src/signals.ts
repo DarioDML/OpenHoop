@@ -93,6 +93,11 @@ export function unpackImu(deviceId: number, t: number, data: Uint8Array): ImuSec
   return { deviceId, t, rateHz: r.u8(1), accel: readAxes(r, IMU_HEADER, na), gyro: readAxes(r, IMU_HEADER + 6 * na, ng) };
 }
 
+/** Samples are stored as signed 32-bit numbers; the band sends its first one unsigned. */
+function fitsStoredSample(value: number): boolean {
+  return (value | 0) === value;
+}
+
 export function packOptical(s: OpticalSecond): Uint8Array {
   const size = s.blocks.reduce((sum, b) => sum + BLOCK_HEADER + 4 * (b.slotA.length + b.slotB.length), OPTICAL_HEADER);
   const out = new Uint8Array(size);
@@ -173,7 +178,7 @@ export function signalsFromPacket(deviceId: number, packet: Packet): SignalRows 
         slotB: b.slotB,
       })),
     });
-  } else if (record.type === 'compactOptical') {
+  } else if (record.type === 'compactOptical' && record.samples.every(fitsStoredSample)) {
     rows.optical.push({
       deviceId,
       t,

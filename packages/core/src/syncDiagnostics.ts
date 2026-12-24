@@ -1,7 +1,13 @@
+import { loadSkippedHistory } from './damagedHistory';
+import { loadMissingRecords } from './recordGaps';
 import type { SqlValue, Store } from './store/types';
 
 export interface SyncDiagnostics {
   unknownFrames: number | null;
+  /** Records of the last sync that the band numbered but that never arrived. */
+  missingRecords: number | null;
+  /** Parts of the history that stayed damaged and were passed over, ever. */
+  skippedParts: number | null;
   clockOffsetS: number | null;
   readPage: number | null;
   writePage: number | null;
@@ -40,6 +46,8 @@ export async function syncDiagnostics(store: Store, deviceId: number): Promise<S
   const chunks = await lastSyncChunks(store, deviceId);
   return {
     unknownFrames: chunks.length === 0 ? null : chunks.reduce((sum, chunk) => sum + chunk.unknownFrames, 0),
+    missingRecords: await loadMissingRecords(store, deviceId),
+    skippedParts: (await loadSkippedHistory(store, deviceId))?.parts ?? null,
     clockOffsetS: chunks.find((chunk) => chunk.clockOffsetS !== null)?.clockOffsetS ?? null,
     readPage: state?.readPage ?? null,
     writePage: state?.writePage ?? null,
