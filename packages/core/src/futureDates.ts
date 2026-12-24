@@ -1,9 +1,11 @@
 import { UNDATED_BEFORE_S, MAX_CLOCK_OFFSET_S, latestBelievableS } from './clockDrift';
+import { formatDayIndex, localDayIndex } from './engine/calendar';
 import type { SqlDriver, Store } from './store/types';
-import { bindStore } from './store/store';
+import { bindStore, deleteDayInTx } from './store/store';
 
 const DATED_TABLES = ['samples_1hz', 'events', 'battery_pack_events', 'console_log', 'imu_blocks', 'optical_bursts'] as const;
-const DAY_TABLES = ['daily_metrics', 'sleeps', 'workouts'] as const;
+/** UTC+14, where a date starts first. */
+const FURTHEST_AHEAD_S = 14 * 3_600;
 const EARLIEST_DAY = '0000-01-01';
 const LATEST_DAY = '9999-12-31';
 
@@ -20,6 +22,13 @@ export async function newestDelivered(store: Store, deviceId: number, nowS: numb
   const newest = (await store.getSyncState(deviceId))?.newestSampleT ?? null;
   const latest = latestBelievableS(nowS);
   return newest === null || latest === null || newest <= latest ? newest : newestHistorySample(store.driver, deviceId, latest);
+}
+
+/** Days after the last one a reading at this time can belong to: a night that starts before midnight counts for the next date. */
+async function storedDaysAfter(tx: SqlDriver, deviceId: number, latest: number): Promise<string[]> {
+  const lastPossible = formatDayIndex(localDayIndex(latest, FURTHEST_AHEAD_S) + 1);
+  const rows = await tx.all<{ day: string }>('SELECT day FROM daily_metrics WHERE device_id = ? AND day > ?', [deviceId, lastPossible]);
+  return rows.map((row) => row.day);
 }
 
 /**
@@ -40,10 +49,11 @@ export async function repairFutureDates(store: Store, deviceId: number, nowS: nu
       );
     }
     await tx.run('DELETE FROM sleep_stages WHERE device_id = ? AND t > ?', [deviceId, latest]);
-    for (const day of await bindStore(tx).listDays(deviceId, EARLIEST_DAY, LATEST_DAY)) {
-      if (day.start <= latest) continue;
-      for (const table of DAY_TABLES) await tx.run(`DELETE FROM ${table} WHERE device_id = ? AND day = ?`, [deviceId, day.day]);
-    }
+    const readable = await bindStore(tx).listDays(deviceId, EARLIEST_DAY, LATEST_DAY);
+    for (const { day, start } of readable) if (start > latest) await deleteDayInTx(tx, deviceId, day);
+    // What cannot be read has no start to judge it by, only its date.
+    const known = new Set(readable.map(({ day }) => day));
+    for (const day of await storedDaysAfter(tx, deviceId, latest)) if (!known.has(day)) await deleteDayInTx(tx, deviceId, day);
   });
   await recompute();
   await store.driver.run('UPDATE sync_state SET newest_sample_t = ? WHERE device_id = ?', [await newestHistorySample(store.driver, deviceId, latest), deviceId]);
