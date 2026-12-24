@@ -37,6 +37,7 @@ export function nightValues(d: DayInputs): NightValues {
   const guarded = <T>(outcome: Outcome<T>): Outcome<T> => unmeasuredAsMissing(outcome, measured);
   const explainedHrv = explainSlot(slots.hrv, versions.hrv, input, 'hrv', shadow, (o) => slots.hrv.valueOf(guarded(o)));
   const hrv = guarded(explainedHrv.output);
+  const { breakdown } = explainedHrv;
   const rhr = guarded(runSlot(slots.restingHr, versions.restingHr, input, 'restingHr', shadow, (o) => slots.restingHr.valueOf(guarded(o))));
   const respiratory = guarded(
     runSlot(slots.respiratory, versions.respiratory, input, 'respiratory', shadow, (o) => slots.respiratory.valueOf(guarded(o))),
@@ -51,6 +52,6 @@ export function nightValues(d: DayInputs): NightValues {
       spo2: derive(unmeasuredAsMissing(nightlySpo2(samples, measured), measured)),
     },
     restingHrTonight: rhr.ok ? rhr.value : null,
-    hrv: explainedHrv.breakdown,
+    hrv: breakdown === null ? null : { ...breakdown, outcome: guarded(breakdown.outcome) },
   };
 }

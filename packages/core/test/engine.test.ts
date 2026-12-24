@@ -258,6 +258,17 @@ describe('breakdown of a day', () => {
     expect(day?.breakdown.readiness).toMatchObject({ value: { reason: 'no-sleep' }, score: null });
   });
 
+  it('a night moved away from all measured sleep gives the same reason in the value and its breakdown', () => {
+    const input = inputOf('day 1, no history');
+    const night = at(computeDays(input), 0).breakdown.sleep.night;
+    if (night === null) throw new Error('no night');
+    const onset = night.offset + 2 * 3_600;
+    const edit = { id: 1, targetOnset: night.onset, targetOffset: night.offset, onset, offset: onset + 6 * 3_600, removed: false };
+    const { hrv } = at(computeDays({ ...input, edits: [edit] }), -1).breakdown;
+    expect(hrv.value).toMatchObject({ value: null, reason: 'missing-signal' });
+    expect(hrv.night).toMatchObject({ outcome: { ok: false, reason: 'missing-signal' }, acceptedWindows: 0 });
+  });
+
   it('a short day says how many minutes its Load still needs', () => {
     const input = inputOf('day 1, no history');
     const until = (input.samples[0]?.t ?? 0) + 9 * 3_600;
