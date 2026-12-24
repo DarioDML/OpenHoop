@@ -731,7 +731,9 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           await abortTransfer();
           throw error;
         }
-        tally = emptyTally(rules);
+        // This end can be a late copy that came in the middle of the next chunk, so only a new start may begin one.
+        if (stored) open = false;
+        tally = stored ? carryOver(tally, rules) : emptyTally(rules);
         broken = null;
         damagedAttempts = 0;
         chunkBaseline = integrity;

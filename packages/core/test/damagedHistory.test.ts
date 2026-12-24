@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GATT, decodeFrame, encodeBiometric, encodeCompactOptical, encodeImu, encodeMetadata, toHex } from '@openhoop/protocol';
+import { GATT, decodeFrame, encodeBiometric, encodeCompactOptical, encodeEvent, encodeImu, encodeMetadata, toHex } from '@openhoop/protocol';
 import { Session, loadSkippedHistory, noteSkippedHistory, openStore, sampleFromPacket, signalsFromPacket, syncDiagnostics, syncHistory, takeSkippedNews } from '../src/index';
 import type { Packet } from '@openhoop/protocol';
 import type { Store, SyncResult } from '../src/index';
@@ -198,6 +198,54 @@ describe('a part of the history that stays damaged', () => {
     expect(await times()).toEqual([]);
     expect(await store.driver.all('SELECT id FROM raw_chunks')).toEqual([]);
     expect(await loadSkippedHistory(store, deviceId)).toBeNull();
+  });
+});
+
+describe('copies that arrive more than once', () => {
+  const connect = async (answer: (command: number, args: Uint8Array) => Uint8Array[]): Promise<SyncResult> => {
+    const transport = new FakeTransport();
+    scriptBand(transport, {
+      clock,
+      onCommand: (out, emit) => {
+        if (out.command !== 22 && out.command !== 23) return false;
+        for (const frame of answer(out.command, out.args.slice(1, 9))) emit(GATT.dataFromStrap, frame);
+        return true;
+      },
+    });
+    const session = new Session(transport, { clock });
+    await session.open();
+    return syncHistory(session, store, { deviceId });
+  };
+
+  it('does not lose the damage in a chunk to a late copy of the end of the chunk before it', async () => {
+    const first = biometricChunk(0, { firstT: T0, count: 10 });
+    const second = biometricChunk(1, { firstT: T0 + 100, count: 10 });
+    const spoiled = second.flatMap((frame, i) => (i === 3 ? [damaged(frame), ...first.slice(-1)] : [frame]));
+    const storedAtAck: number[] = [];
+    let requests = 0;
+    let acknowledgedFirst = false;
+    const result = await connect((command, acknowledged) => {
+      if (command === 22) return (requests += 1) === 1 ? first : second;
+      if (toHex(acknowledged) === toHex(token(0))) {
+        if (acknowledgedFirst) return [];
+        acknowledgedFirst = true;
+        return spoiled;
+      }
+      storedAtAck.push(requests);
+      return [historyComplete(NOW_S)];
+    });
+    expect(result.stoppedBy).toBe('complete');
+    expect(await times()).toHaveLength(20);
+    expect(storedAtAck).toEqual([2]);
+  });
+
+  it('keeps an event of the band itself from a damaged copy of a chunk that is stored already', async () => {
+    const chunk = biometricChunk(0, { firstT: T0, count: 10 });
+    await expect(connect((command) => (command === 22 ? chunk : [historyComplete(NOW_S)]))).resolves.toMatchObject({ chunks: 1 });
+    const event = encodeEvent({ event: 14, unixS: T0 + 500 });
+    const again = chunk.flatMap((frame, i) => (i === 3 ? [damaged(frame), event] : [frame]));
+    expect(await connect((command) => (command === 22 ? again : [historyComplete(NOW_S)]))).toMatchObject({ stoppedBy: 'complete' });
+    expect((await store.eventsOf(deviceId, [14])).map((e) => e.t)).toEqual([T0 + 500]);
   });
 });
 
