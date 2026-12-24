@@ -404,6 +404,20 @@ describe('parseVendorSources', () => {
     expect(result.data.workouts).toHaveLength(2);
   });
 
+  it('reports a ZIP whose 64-bit offset points outside the file', () => {
+    const zip = zipSync({ 'sleeps.csv': strToU8(SLEEPS_CSV) }, { level: 0 });
+    const endAt = zip.length - 22;
+    const wide = new Uint8Array(zip.length + 20);
+    wide.set(zip.subarray(0, endAt));
+    wide.set(zip.subarray(endAt), endAt + 20);
+    const view = new DataView(wide.buffer);
+    view.setUint32(endAt, 0x07064b50, true);
+    view.setUint32(endAt + 8, 0xfffffff0, true);
+    view.setUint16(endAt + 20 + 10, 0xffff, true);
+    const result = parseVendorSources([{ name: 'export.zip', bytes: wide }]);
+    expect(result.files.map((f) => [f.name, f.problem])).toEqual([['export.zip', 'unreadable']]);
+  });
+
   it('refuses a picked file over the size limit and a corrupt archive', () => {
     const tooBig = { name: 'cycles.csv', bytes: new Uint8Array(100) };
     expect(parseVendorSources([tooBig], { ...SOURCE_LIMITS, maxPickedBytes: 50 }).files[0]?.problem).toBe('too-large');

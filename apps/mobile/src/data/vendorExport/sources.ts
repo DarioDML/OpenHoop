@@ -82,12 +82,13 @@ function expandZip(file: SourceFile, limits: SourceLimits, inflatedSoFar: number
   }
   const wanted = new Set(candidates.map((info) => info.name));
   let entries: Record<string, Uint8Array>;
+  let crcs: number[];
   try {
     entries = unzipSync(file.bytes, { filter: (info) => wanted.has(info.name) });
+    crcs = listedCrcs(file.bytes);
   } catch {
     return { texts: [], problems: [problemReport(file.name, 'unreadable')], inflated: 0 };
   }
-  const crcs = listedCrcs(file.bytes);
   const texts: TextFile[] = [];
   const problems: FileReport[] = [];
   for (const info of candidates) {
