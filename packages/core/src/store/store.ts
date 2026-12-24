@@ -8,6 +8,7 @@ import { migrate } from './migrations';
 import type {
   ConsoleRow,
   DayRecord,
+  Derived,
   DeviceRow,
   EventRow,
   HistoryExtras,
@@ -168,8 +169,29 @@ function toSyncState(row: SyncDb): SyncStateRow {
   };
 }
 
+function isNumberOrNull(value: unknown): value is number | null {
+  return value === null || typeof value === 'number';
+}
+
+function isDerived(value: unknown): value is Derived {
+  return isRecord(value) && isNumberOrNull(value.value);
+}
+
+/** Checks what every version so far has written; later fields are optional and readers treat them as such. */
 function isDayRecord(value: unknown): value is DayRecord {
-  return isRecord(value) && typeof value.deviceId === 'number' && typeof value.day === 'string';
+  if (!isRecord(value)) return false;
+  const { sleep, heartRate } = value;
+  return (
+    typeof value.day === 'string' &&
+    [value.deviceId, value.start, value.end, value.tzOffsetS].every((n) => typeof n === 'number') &&
+    [value.flags, value.zoneSeconds, value.workouts].every((list) => Array.isArray(list)) &&
+    [value.hrv, value.restingHr, value.respiratoryRate, value.spo2, value.skinTempC, value.skinTempDeviationC, value.readiness, value.load].every(isDerived) &&
+    isRecord(sleep) &&
+    Array.isArray(sleep.periods) &&
+    [sleep.need, sleep.debt, sleep.consistency, sleep.score].every(isDerived) &&
+    isRecord(heartRate) &&
+    [heartRate.min, heartRate.avg, heartRate.max].every(isNumberOrNull)
+  );
 }
 
 function isSleepStage(value: string): value is SleepStage {
@@ -181,8 +203,6 @@ function isSleepSource(value: unknown): value is SleepSource {
 }
 
 function withSleepSourcesInPlace(record: DayRecord): DayRecord {
-  const sleep: unknown = record.sleep;
-  if (typeof sleep !== 'object' || sleep === null || !Array.isArray(record.sleep.periods)) return record;
   const periods = record.sleep.periods;
   for (let i = 0; i < periods.length; i++) {
     const p = periods[i];
@@ -195,10 +215,15 @@ function withSleepSourcesInPlace(record: DayRecord): DayRecord {
   return record;
 }
 
-function parseDayRecord(text: string): DayRecord {
-  const parsed: unknown = JSON.parse(text);
-  if (!isDayRecord(parsed)) throw new Error('Stored daily record is malformed');
-  return withSleepSourcesInPlace(parsed);
+/** An unreadable day reads as missing, so the others still load; its row stays until the day is worked out again. */
+function parseDayRecord(text: string): DayRecord | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  return isDayRecord(parsed) ? withSleepSourcesInPlace(parsed) : null;
 }
 
 type SleepEditDb = {
@@ -614,7 +639,7 @@ export function bindStore(driver: SqlDriver): Store {
         'SELECT record FROM daily_metrics WHERE device_id = ? AND day >= ? AND day <= ? ORDER BY day',
         [deviceId, fromDay, toDay],
       );
-      return rows.map((row) => parseDayRecord(row.record));
+      return rows.map((row) => parseDayRecord(row.record)).filter((day) => day !== null);
     },
 
     async getSetting(key) {
