@@ -154,17 +154,14 @@ const BIN_SIN: Float64Array = (() => {
 })();
 const SEG_X = new Float64Array(N);
 
+/** Takes the bins two at a time (there are 26), which halves the passes over the segment. */
 function addSegment(run: readonly number[], from: number, power: Float64Array): void {
   let mean = 0;
-  for (let i = 0; i < N; i++) {
-    const x = run[from + i];
-    if (x === undefined) throw noItem(from + i, run.length);
-    mean += x / N;
-  }
   let slope = 0;
   for (let i = 0; i < N; i++) {
     const x = run[from + i];
     if (x === undefined) throw noItem(from + i, run.length);
+    mean += x / N;
     slope += (i - CENTRE) * x;
   }
   slope /= SPREAD;
@@ -174,22 +171,27 @@ function addSegment(run: readonly number[], from: number, power: Float64Array): 
     if (w === undefined || x === undefined) throw noItem(from + i, run.length);
     SEG_X[i] = w * (x - mean - slope * (i - CENTRE));
   }
-  for (let b = 0; b < BIN_COUNT; b++) {
+  for (let b = 0; b < BIN_COUNT; b += 2) {
     let re = 0;
     let im = 0;
-    const off = b * N;
-    for (let i = 0; i < N; i++) {
+    let nextRe = 0;
+    let nextIm = 0;
+    let at = b * N;
+    for (let i = 0; i < N; i++, at++) {
       const xv = SEG_X[i];
-      const c = BIN_COS[off + i];
-      const s = BIN_SIN[off + i];
-      if (xv === undefined || c === undefined || s === undefined) throw noItem(off + i, BIN_COS.length);
+      const c = BIN_COS[at];
+      const s = BIN_SIN[at];
+      const nextC = BIN_COS[at + N];
+      const nextS = BIN_SIN[at + N];
+      if (xv === undefined || c === undefined || s === undefined || nextC === undefined || nextS === undefined) throw noItem(at + N, BIN_COS.length);
       re += xv * c;
       im += xv * s;
+      nextRe += xv * nextC;
+      nextIm += xv * nextS;
     }
     const k = FIRST_BIN + b;
-    const p = power[k];
-    if (p === undefined) throw noItem(k, power.length);
-    power[k] = p + re * re + im * im;
+    power[k] = itemAt(power, k) + re * re + im * im;
+    power[k + 1] = itemAt(power, k + 1) + nextRe * nextRe + nextIm * nextIm;
   }
 }
 

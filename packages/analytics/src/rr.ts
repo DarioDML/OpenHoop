@@ -116,15 +116,20 @@ export function rmssdAccepted(
 ): number | null {
   let count = 0;
   let sum = 0;
-  const end = to - 1;
-  for (let i = from; i < end; i++) {
-    if (accepted[i] !== true || accepted[i + 1] !== true || afterGap?.has(i + 1) === true) continue;
+  let prev: number | null = null;
+  for (let i = from; i < to; i++) {
+    if (accepted[i] !== true) {
+      prev = null;
+      continue;
+    }
     const x = rrMs[i];
-    const y = rrMs[i + 1];
-    if (x === undefined || y === undefined) throw noItem(i + 1, rrMs.length);
-    const d = y - x;
-    sum += d * d;
-    count++;
+    if (x === undefined) throw noItem(i, rrMs.length);
+    if (prev !== null && afterGap?.has(i) !== true) {
+      const d = x - prev;
+      sum += d * d;
+      count++;
+    }
+    prev = x;
   }
   return count < 10 ? null : Math.sqrt(sum / count);
 }
