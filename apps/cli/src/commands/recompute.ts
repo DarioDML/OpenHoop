@@ -1,4 +1,4 @@
-import { noteTzOffset, rebuildFromRaw, recomputeDays } from '@openhoop/core';
+import { clearOwedRecompute, loadOwedRecompute, markRecomputeOwed, noteTzOffset, rebuildFromRaw, recomputeDays } from '@openhoop/core';
 import type { Command, CommandResult } from '../command';
 import type { Context } from '../context';
 import { localDateEndToUnix, localDateToUnix } from '../dates';
@@ -14,6 +14,7 @@ async function run(ctx: Context): Promise<CommandResult> {
   await noteTzOffset(store, device.id, Math.floor(ctx.nowMs() / 1000), () => ctx.tzOffsetS);
   let rebuilt: { chunks: number; samples: number } | null = null;
   if (rebuild) {
+    await markRecomputeOwed(store, device.id, 0);
     ctx.log('Rebuilding samples and derived data from the raw archive...');
     rebuilt = await rebuildFromRaw(store, device.id);
     ctx.log(`Re-decoded ${rebuilt.chunks} chunks into ${rebuilt.samples} samples`);
@@ -23,11 +24,20 @@ async function run(ctx: Context): Promise<CommandResult> {
     ctx.log('No samples in the database, nothing to recompute.');
     return { json: { deviceId: device.id, rebuilt, days: 0, from: null, to: null } };
   }
-  const from = fromText === undefined ? range.first : localDateToUnix(fromText, ctx.tzOffsetS, '--from');
+  const asked = fromText === undefined ? range.first : localDateToUnix(fromText, ctx.tzOffsetS, '--from');
   const to = toText === undefined ? range.last + 1 : localDateEndToUnix(toText, ctx.tzOffsetS, '--to');
+  if (asked >= to) {
+    ctx.log('No days fall in that range.');
+    return { json: { deviceId: device.id, rebuilt, days: 0, from: null, to: null } };
+  }
+  const leftBehind = await loadOwedRecompute(store, device.id);
+  if (leftBehind !== null && leftBehind.from < asked) ctx.log('An earlier run stopped halfway, so the days it left are recalculated too.');
+  if (to <= range.last) ctx.log('Later days build on these days, so every day after --to is recalculated too.');
+  const owed = await markRecomputeOwed(store, device.id, asked);
   const profile = await ctx.loadProfile();
   ctx.log('Recomputing days...');
-  const days = await recomputeDays(store, { deviceId: device.id, from, to, profile, tzOffsetS: ctx.tzOffsetS });
+  const days = await recomputeDays(store, { deviceId: device.id, from: owed.from, to: range.last + 1, profile, tzOffsetS: ctx.tzOffsetS });
+  await clearOwedRecompute(store, device.id, owed);
   const first = days[0]?.day ?? null;
   const last = days[days.length - 1]?.day ?? null;
   ctx.log(days.length === 0 ? 'No days fall in that range.' : `Recomputed ${days.length} days, ${first} to ${last}`);
