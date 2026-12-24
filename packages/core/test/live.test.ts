@@ -91,6 +91,45 @@ describe('recordHeartRate', () => {
     expect(beats).toHaveLength(15);
   });
 
+  describe('when the phone cannot write for a moment', () => {
+    const record = async (failing: (call: number) => boolean) => {
+      const clock = new VirtualClock(1_800_000_000_000, true);
+      const transport = new FakeTransport();
+      const controller = new AbortController();
+      const original = store.insertSamples.bind(store);
+      const errors: unknown[] = [];
+      let calls = 0;
+      store.insertSamples = async (rows: SampleRow[]) => {
+        calls += 1;
+        if (failing(calls)) throw new Error('database is locked');
+        return original(rows);
+      };
+      const running = recordHeartRate(transport, store, { deviceId, signal: controller.signal, clock, onWriteError: (error) => errors.push(error) });
+      await flush();
+      for (let s = 0; s < 45; s++) {
+        transport.notify(GATT.heartRateMeasurement, hrm(70, [850]));
+        clock.advance(1_000);
+        await flush();
+      }
+      controller.abort();
+      return { running, errors };
+    };
+
+    it('keeps the seconds of a failed write and stores them with the next one', async () => {
+      const { running, errors } = await record((call) => call === 2);
+      expect(await running).toEqual({ seconds: 45 });
+      const rows = await store.samplesBetween(deviceId, 0, 2_000_000_000);
+      expect(rows.map((row) => row.t)).toEqual(Array.from({ length: 45 }, (_, s) => 1_800_000_000 + s));
+      expect(errors).toHaveLength(1);
+    });
+
+    it('reports a lasting failure once while it runs and fails at the end', async () => {
+      const { running, errors } = await record((call) => call >= 2);
+      await expect(running).rejects.toThrow('database is locked');
+      expect(errors).toHaveLength(1);
+    });
+  });
+
   describe('broadcast', () => {
     const start = (clock: VirtualClock, transport: FakeTransport, controller: AbortController, calls: string[], failOff = false, failOn = false) =>
       recordHeartRate(transport, store, {

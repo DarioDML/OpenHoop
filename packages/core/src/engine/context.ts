@@ -3,6 +3,7 @@ import type { Calibration, Interval, Night, Profile } from '@openhoop/analytics'
 import type { AlgoChoices } from '../algoChoices';
 import { SLOTS, activeVersions } from '../candidates/index';
 import type { ActiveVersions, Slots } from '../candidates/index';
+import { latestBelievableS } from '../clockDrift';
 import type { MergedSleepPeriod } from '../sleepEdits';
 import type { SleepEdit } from '../store/types';
 import type { TzTimeline } from '../tzTimeline';
@@ -44,9 +45,10 @@ export interface EngineContext extends EngineReadings {
   mains: Map<number, MainNight | null>;
 }
 
-/** A sleep the wearer typed in can end after the newest reading. */
-export function newestTime(lastSampleT: number, edits: readonly SleepEdit[]): number {
-  return edits.reduce((latest, e) => Math.max(latest, e.offset - 1), lastSampleT);
+/** A sleep the wearer typed in can end after the newest reading. Nothing counts that is dated after the phone's time. */
+export function newestTime(lastSampleT: number, edits: readonly SleepEdit[], nowS?: number): number {
+  const newest = edits.reduce((latest, e) => Math.max(latest, e.offset - 1), lastSampleT);
+  return Math.min(newest, (nowS === undefined ? null : latestBelievableS(nowS)) ?? newest);
 }
 
 export function engineContext(settings: EngineSettings, readings: EngineReadings): EngineContext {

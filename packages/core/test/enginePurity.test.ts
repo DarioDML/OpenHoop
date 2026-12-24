@@ -87,7 +87,7 @@ describe('the engine is pure', () => {
 
   it('covers the formulas, the day stages and the versions they choose from', () => {
     expect(names).toEqual(
-      expect.arrayContaining(['analytics/src/hrv.ts', 'analytics/src/readiness.ts', 'core/src/day/effort.ts', 'core/src/day/sleepScores.ts', 'core/src/candidates/hrv.ts', 'core/src/engine/day.ts', 'core/src/sleepEdits.ts', 'core/src/tzTimeline.ts']),
+      expect.arrayContaining(['analytics/src/hrv.ts', 'analytics/src/readiness.ts', 'core/src/day/effort.ts', 'core/src/day/sleepScores.ts', 'core/src/candidates/hrv.ts', 'core/src/engine/day.ts', 'core/src/sleepEdits.ts', 'core/src/tzTimeline.ts', 'core/src/clockDrift.ts']),
     );
   });
 

@@ -1,5 +1,8 @@
 import { Command, isDataLockFirmware } from '@openhoop/protocol';
 import type { DataRange, Packet } from '@openhoop/protocol';
+import { MAX_CLOCK_OFFSET_S, UNDATED_BEFORE_S, isBelievable } from './clockDrift';
+import { historyEmptied, loadClockRestart, noteHistoryEmptied, restartedTime, saveClockRestart } from './clockRestart';
+import type { ClockRestart } from './clockRestart';
 import type { HeldChunk } from './lockProbe';
 import { ChunkBuilder } from './store/chunkCodec';
 import type { ChunkCompressor } from './store/chunkCodec';
@@ -9,9 +12,10 @@ import { isLiveSignal } from './rawStreams';
 import { emptySignals, mergeSignals, signalRangeOf, signalsFromPacket } from './signals';
 import type { SignalRows } from './signals';
 import { CommandFailedError, DisconnectedError, LINK_QUIET_MAX_MS, LINK_QUIET_MS } from './session';
+import { bindStore } from './store/store';
 import type { ConsoleRow, EventRow, PackEventRow, SampleRow, Store, SyncStateRow } from './store/types';
 
-export const MAX_CLOCK_OFFSET_S = 120;
+export { MAX_CLOCK_OFFSET_S };
 export const MAX_DAMAGED_ATTEMPTS = 3;
 export const MAX_HISTORY_REREQUESTS = 20;
 
@@ -180,10 +184,24 @@ interface ChunkTally {
   unknownFrames: number;
   discarded: number;
   content: number;
+  /** Newest record with a real date, so that records from after a clock restart are only placed later than it. */
+  datedT: number | null;
+  /** Set when the chunk holds records whose time was corrected. */
+  restartOffsetS: number | null;
   spontaneous: { packet: Packet; raw: Uint8Array }[];
 }
 
-function emptyTally(): ChunkTally {
+interface FrameRules {
+  deviceId: number;
+  /** Null stores everything, whatever the band dates it. */
+  ownerFloor: number | null;
+  /** An earlier sync under this owner date read the band to its end, so no record of a previous owner is left on it. */
+  emptied: boolean;
+  restart: ClockRestart | null;
+  nowS: () => number;
+}
+
+function emptyTally(rules: Pick<FrameRules, 'restart'>): ChunkTally {
   return {
     chunk: new ChunkBuilder(),
     samples: [],
@@ -194,6 +212,8 @@ function emptyTally(): ChunkTally {
     unknownFrames: 0,
     discarded: 0,
     content: 0,
+    datedT: rules.restart?.datedT ?? null,
+    restartOffsetS: null,
     spontaneous: [],
   };
 }
@@ -206,27 +226,54 @@ function isMeta(packet: Packet, name: string): packet is Extract<Packet, { kind:
   return packet.kind === 'metadata' && packet.metaName === name;
 }
 
-function addFrame(tally: ChunkTally, deviceId: number, ownerFloor: number | null, packet: Packet, raw: Uint8Array): void {
+function addFrame(tally: ChunkTally, rules: FrameRules, packet: Packet, raw: Uint8Array): void {
   const before = tally.chunk.frames.length;
-  addFrameKind(tally, deviceId, ownerFloor, packet, raw);
+  addFrameKind(tally, rules, packet, raw);
   if (tally.chunk.frames.length === before) return;
   if (!isChunkMarker(packet)) tally.content += 1;
   if (packet.kind === 'event' || packet.kind === 'console') tally.spontaneous.push({ packet, raw });
 }
 
-function carryOver(damaged: ChunkTally, deviceId: number, ownerFloor: number | null): ChunkTally {
-  const next = emptyTally();
-  for (const { packet, raw } of damaged.spontaneous) addFrame(next, deviceId, ownerFloor, packet, raw);
+function carryOver(damaged: ChunkTally, rules: FrameRules): ChunkTally {
+  const next = emptyTally(rules);
+  for (const { packet, raw } of damaged.spontaneous) addFrame(next, rules, packet, raw);
   return next;
 }
 
-function addFrameKind(tally: ChunkTally, deviceId: number, ownerFloor: number | null, packet: Packet, raw: Uint8Array): void {
+/** The time to store a frame under, 'raw' to keep its bytes without a reading, or null to discard it. */
+function timeOf(tally: ChunkTally, rules: FrameRules, unixS: number): number | 'raw' | null {
+  const { ownerFloor, restart, emptied } = rules;
+  if (ownerFloor === null) return unixS;
+  const nowS = rules.nowS();
+  if (restart !== null && unixS < UNDATED_BEFORE_S) {
+    const t = emptied ? restartedTime(restart, unixS, tally.datedT, ownerFloor, nowS) : null;
+    if (t !== null) tally.restartOffsetS = restart.offsetS;
+    return t;
+  }
+  if (unixS < ownerFloor) return null;
+  // Nobody knows when a record from the future was made, so it may be a previous owner's until the band was read to its end.
+  if (!isBelievable(unixS, nowS)) return emptied ? 'raw' : null;
+  return unixS;
+}
+
+function addFrameKind(tally: ChunkTally, rules: FrameRules, received: Packet, raw: Uint8Array): void {
+  const { deviceId } = rules;
+  let packet = received;
+  if (packet.kind === 'record' || packet.kind === 'event' || packet.kind === 'packEvent' || packet.kind === 'console') {
+    const t = timeOf(tally, rules, packet.unixS);
+    if (t === null) {
+      if (packet.kind === 'record') tally.discarded += 1;
+      return;
+    }
+    if (t === 'raw') {
+      tally.chunk.addOwned(raw);
+      return;
+    }
+    if (rules.ownerFloor !== null && packet.kind === 'record' && t === packet.unixS && (tally.datedT === null || t > tally.datedT)) tally.datedT = t;
+    if (t !== packet.unixS) packet = { ...packet, unixS: t };
+  }
   switch (packet.kind) {
     case 'record': {
-      if (ownerFloor !== null && packet.unixS < ownerFloor) {
-        tally.discarded += 1;
-        return;
-      }
       tally.chunk.addOwned(raw);
       const recordType = packet.record.type;
       if (recordType === 'unknown') {
@@ -243,19 +290,16 @@ function addFrameKind(tally: ChunkTally, deviceId: number, ownerFloor: number | 
       return;
     }
     case 'event':
-      if (ownerFloor !== null && packet.unixS < ownerFloor) return;
       tally.chunk.addOwned(raw);
       tally.events.push(eventRowFromPacket(deviceId, packet));
       return;
     case 'packEvent': {
-      if (ownerFloor !== null && packet.unixS < ownerFloor) return;
       tally.chunk.addOwned(raw);
       const row = packEventFromPacket(deviceId, packet);
       if (row !== null) tally.packEvents.push(row);
       return;
     }
     case 'console':
-      if (ownerFloor !== null && packet.unixS < ownerFloor) return;
       tally.chunk.addOwned(raw);
       tally.console.push(consoleRowFromPacket(deviceId, packet));
       return;
@@ -305,7 +349,17 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
 
   const previous = await store.getSyncState(deviceId);
   let lastEndToken = previous?.lastEndToken ?? null;
-  let newestSampleT = previous?.newestSampleT ?? null;
+  const nowS = (): number => Math.floor(session.clock.now() / 1000);
+  const newestStored = previous?.newestSampleT ?? null;
+  let newestSampleT = newestStored !== null && ownerFloor !== null && !isBelievable(newestStored, nowS()) ? null : newestStored;
+  const rules: FrameRules = {
+    deviceId,
+    ownerFloor,
+    emptied: await historyEmptied(store, deviceId, device.ownerSince),
+    restart: await loadClockRestart(store, deviceId),
+    nowS,
+  };
+  const { ownerSince } = device;
   let range: DataRange | null = null;
 
   const progress = (): void =>
@@ -335,25 +389,34 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     const candidateNewest = newest(newestSampleT, tally.samples);
     const state = syncState(endToken);
     state.newestSampleT = candidateNewest;
-    await store.commitChunk(
-      {
-        deviceId,
-        endToken,
-        frames: tally.chunk.frames,
-        encoded: await tally.chunk.encodeWith(opts.compressChunk),
-        clockOffsetS: session.clockOffsetS(),
-        receivedAt: Math.floor(session.clock.now() / 1000),
-      },
-      tally.samples,
-      {
-        events: tally.events,
-        packEvents: tally.packEvents,
-        console: tally.console,
-        signals: tally.signals,
-        unknownFrames: tally.unknownFrames,
-        syncState: state,
-      },
-    );
+    const chunk = {
+      deviceId,
+      endToken,
+      frames: tally.chunk.frames,
+      encoded: await tally.chunk.encodeWith(opts.compressChunk),
+      clockOffsetS: session.clockOffsetS(),
+      restartOffsetS: tally.restartOffsetS,
+      receivedAt: nowS(),
+    };
+    const extras = {
+      events: tally.events,
+      packEvents: tally.packEvents,
+      console: tally.console,
+      signals: tally.signals,
+      unknownFrames: tally.unknownFrames,
+      syncState: state,
+    };
+    const { restart } = rules;
+    if (restart === null || restart.datedT === tally.datedT) await store.commitChunk(chunk, tally.samples, extras);
+    else {
+      const next = { ...restart, datedT: tally.datedT };
+      await store.driver.transaction(async (tx) => {
+        const inner = bindStore(tx);
+        await inner.commitChunk(chunk, tally.samples, extras);
+        await saveClockRestart(inner, deviceId, next);
+      });
+      rules.restart = next;
+    }
     newestSampleT = candidateNewest;
     if (endToken !== null) lastEndToken = endToken;
     totals.frames += tally.chunk.frames.length;
@@ -368,7 +431,12 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     if (error instanceof DisconnectedError) return finish('disconnect');
     if (!(error instanceof CommandFailedError)) throw error;
   }
-  if (range?.pagesBehind === 0) return finish('complete');
+  // An answer without any history proves nothing when the band said it still holds some.
+  const complete = async (nothingLeft: boolean): Promise<SyncResult> => {
+    if (nothingLeft && (range?.pagesBehind === 0 || totals.chunks > 0)) await noteHistoryEmptied(store, deviceId, ownerSince);
+    return finish('complete');
+  };
+  if (range?.pagesBehind === 0) return complete(true);
 
   const queue = new EventQueue(session, opts.signal);
   let requested = false;
@@ -411,15 +479,17 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     let chunkBaseline = 0;
     let sawFrame = false;
     let sawHistory = false;
+    /** Records seen since the last acknowledgement, which the band therefore still holds. */
+    let unacknowledged = false;
     let loneEnds = 0;
     let reacknowledged = false;
-    let tally = emptyTally();
+    let tally = emptyTally(rules);
 
     const restart = async (): Promise<SyncStop | null> => {
       await abortTransfer();
       open = false;
       // Events and console lines may be spontaneous rather than history, so a re-request might not bring them back.
-      tally = carryOver(tally, deviceId, ownerFloor);
+      tally = carryOver(tally, rules);
       if (reRequests >= MAX_HISTORY_REREQUESTS) return 'corrupt';
       reRequests += 1;
       const drained = await drainUntilQuiet();
@@ -467,17 +537,19 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       sawFrame = true;
       const { packet, raw, integrity } = event;
       if (packet.kind === 'record' || packet.kind === 'metadata') sawHistory = true;
+      if (packet.kind === 'record') unacknowledged = true;
 
       if (!open) {
         if (isMeta(packet, 'HISTORY_START')) {
           open = true;
+          unacknowledged = false;
           loneEnds = 0;
           chunkBaseline = integrity;
-          addFrame(tally, deviceId, ownerFloor, packet, raw);
+          addFrame(tally, rules, packet, raw);
         } else if (isMeta(packet, 'HISTORY_END')) {
           const token = endTokenOf(event.packet);
           if (held !== null && token !== undefined && sameBytes(token, held.endToken)) {
-            for (const frame of held.frames) addFrame(tally, deviceId, ownerFloor, frame.packet, frame.raw);
+            for (const frame of held.frames) addFrame(tally, rules, frame.packet, frame.raw);
             held = null;
             try {
               await commit(tally, token);
@@ -485,7 +557,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
               await abortTransfer();
               throw error;
             }
-            tally = emptyTally();
+            tally = emptyTally(rules);
             totals.chunks += 1;
             progress();
             try {
@@ -521,13 +593,13 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         } else if (isMeta(packet, 'HISTORY_COMPLETE')) {
           requested = false;
           if (tally.content > 0) {
-            addFrame(tally, deviceId, ownerFloor, packet, raw);
+            addFrame(tally, rules, packet, raw);
             await commit(tally, null);
             progress();
           }
-          return finish('complete');
+          return complete(!unacknowledged && held === null);
         } else if (packet.kind === 'event' || packet.kind === 'console') {
-          addFrame(tally, deviceId, ownerFloor, packet, raw);
+          addFrame(tally, rules, packet, raw);
         }
         continue;
       }
@@ -543,7 +615,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           if (stop !== null) return finish(stop);
           continue;
         }
-        addFrame(tally, deviceId, ownerFloor, packet, raw);
+        addFrame(tally, rules, packet, raw);
         const endToken = packet.endToken ?? null;
         try {
           await commit(tally, endToken);
@@ -551,13 +623,14 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           await abortTransfer();
           throw error;
         }
-        tally = emptyTally();
+        tally = emptyTally(rules);
         damagedAttempts = 0;
         chunkBaseline = integrity;
         totals.chunks += 1;
         progress();
         if (held !== null && endToken !== null && sameBytes(endToken, held.endToken)) held = null;
         if (endToken !== null) {
+          unacknowledged = false;
           try {
             await session.acknowledgeHistory(endToken);
           } catch (error) {
@@ -569,14 +642,15 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       }
       if (isMeta(packet, 'HISTORY_COMPLETE')) {
         requested = false;
-        if (tally.content > 0 && integrity === chunkBaseline) {
-          addFrame(tally, deviceId, ownerFloor, packet, raw);
+        const intact = integrity === chunkBaseline;
+        if (tally.content > 0 && intact) {
+          addFrame(tally, rules, packet, raw);
           await commit(tally, null);
           progress();
         }
-        return finish('complete');
+        return complete(intact && !unacknowledged && held === null);
       }
-      addFrame(tally, deviceId, ownerFloor, packet, raw);
+      addFrame(tally, rules, packet, raw);
     }
   } finally {
     queue.close();

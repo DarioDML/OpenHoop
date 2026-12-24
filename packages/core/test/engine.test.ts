@@ -74,6 +74,27 @@ describe('computeDays', () => {
     },
   );
 
+  it('leaves out readings dated after the phone time, like the pipeline', async () => {
+    const input = inputOf('nine days from nothing');
+    const first = input.samples[0]?.t ?? 0;
+    const nowS = first + 4 * 86_400 + 43_200;
+    const cut = computeDays({ ...input, samples: input.samples.filter((s) => s.t <= nowS + 120) });
+    const days = computeDays({ ...input, nowS });
+    expect(days).toEqual(cut);
+    expect(days.length).toBeLessThan(computeDays(input).length);
+    expect(computeDays({ ...input, nowS: first - 1_000 })).toEqual([]);
+    const store = await openStore(openStrictDriver());
+    try {
+      const { id } = await store.upsertDevice(DEVICE);
+      await store.insertSamples(scenario('nine days from nothing').stretches.flatMap((s) => s.rows));
+      const opts = { deviceId: id, from: 0, to: Number.MAX_SAFE_INTEGER, profile: SCENARIO_PROFILE, tzOffsetS: 7_200 };
+      expect(await recomputeDays(store, { ...opts, nowS })).toEqual(days.map((d) => d.record));
+      expect(await recomputeDays(store, { ...opts, nowS: first - 1_000 })).toEqual([]);
+    } finally {
+      await store.driver.close();
+    }
+  });
+
   it('gives nothing without readings', () => {
     expect(computeDays({ ...inputOf('two naps'), samples: [] })).toEqual([]);
   });

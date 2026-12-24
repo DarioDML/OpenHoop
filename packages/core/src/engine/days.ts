@@ -13,6 +13,8 @@ import type { WearChange } from './wear';
 export interface ComputeDaysInput extends EngineSettings {
   /** One reading per second; `samplesFromRows` makes them from stored rows. The newest one is the engine's "now". */
   samples: readonly Sample[];
+  /** The phone's time, when it is known. Readings dated later are left out: a clock was wrong when they were made. */
+  nowS?: number;
   /** Leave out the days that ended before this time. The days before the first computed one come from `history`. */
   from?: number;
   history?: readonly DayRecord[];
@@ -39,9 +41,11 @@ export function computeDays(input: ComputeDaysInput): ComputedDay[] {
   const newest = samples[samples.length - 1];
   if (first === undefined || newest === undefined) return [];
   const edits = input.edits ?? [];
+  const last = newestTime(newest.t, edits, input.nowS);
+  if (first.t > last) return [];
   const ctx = engineContext(input, {
     first: first.t,
-    last: newestTime(newest.t, edits),
+    last,
     edits,
     wear: input.wear ?? [],
     activities: input.activities ?? [],

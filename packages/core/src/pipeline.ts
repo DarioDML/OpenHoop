@@ -3,6 +3,8 @@ import type { Interval, Profile } from '@openhoop/analytics';
 import { FrameError, decodeFrame } from '@openhoop/protocol';
 import type { Packet } from '@openhoop/protocol';
 import { bindActivityStore } from './activities';
+import { isBelievable } from './clockDrift';
+import { placedPacket } from './clockRestart';
 import { finishedSessionSpans } from './strength';
 import { loadAlgoChoices } from './algoChoices';
 import { SLOTS } from './candidates/index';
@@ -47,6 +49,8 @@ const EARLIEST_DAY = '0000-01-01';
 const LATEST_DAY = '9999-12-31';
 
 export interface RecomputeOptions extends Omit<EngineSettings, 'zones'> {
+  /** The phone's time. Readings dated later are left out: a clock was wrong when they were made. */
+  nowS?: number;
   from: number;
   to: number;
   /** Used only while the device has no stored history of time zones. */
@@ -192,10 +196,11 @@ async function firstAffectedDay(run: Run, from: number): Promise<DayWindow | nul
   return null;
 }
 
-async function openRun(store: Store, opts: RecomputeOptions, first: number, lastSampleT: number, allVersions: boolean): Promise<Run> {
+async function openRun(store: Store, opts: RecomputeOptions, first: number, lastSampleT: number, allVersions: boolean): Promise<Run | null> {
   const { deviceId } = opts;
   const edits = await store.listSleepEdits(deviceId);
-  const last = newestTime(lastSampleT, edits);
+  const last = newestTime(lastSampleT, edits, opts.nowS);
+  if (first > last) return null;
   const skewedRows = await store.driver.all<{ id: number }>(
     'SELECT id FROM raw_chunks WHERE device_id = ? AND ABS(clock_offset_s) > ?',
     [deviceId, CLOCK_OFFSET_LIMIT_S],
@@ -239,6 +244,7 @@ async function runDays(store: Store, opts: RecomputeOptions, visitor: Visitor, o
   const range = await store.sampleBounds(deviceId);
   if (range === null) return;
   const run = await openRun(store, opts, range.first, range.last, visitor.shadow !== undefined);
+  if (run === null) return;
   const { engine } = run;
   const { last } = engine;
   const to = Math.min(opts.to, last + 1);
@@ -382,9 +388,13 @@ export async function rebuildFromRaw(
       const rows: SampleRow[] = [];
       const packRows: PackEventRow[] = [];
       const signals = emptySignals();
+      const meta = await inner.getChunkMeta(chunkId);
+      const readAt = meta === null ? null : meta.receivedAt + Math.max(0, meta.clockOffsetS ?? 0);
       for (const frame of await inner.readChunkFrames(chunkId)) {
-        const packet = tryDecode(frame);
-        if (packet === null) continue;
+        const decoded = tryDecode(frame);
+        if (decoded === null) continue;
+        const packet = placedPacket(decoded, meta?.restartOffsetS ?? null);
+        if (readAt !== null && 'unixS' in packet && !isBelievable(packet.unixS, readAt)) continue;
         const pack = packEventFromPacket(deviceId, packet);
         if (pack !== null && (ownerSince === null || pack.t >= ownerSince)) packRows.push(pack);
         if (packet.kind === 'record' && (ownerSince === null || packet.unixS >= ownerSince)) mergeSignals(signals, signalsFromPacket(deviceId, packet));
@@ -411,10 +421,11 @@ function tryDecode(frame: Uint8Array): Packet | null {
   }
 }
 
-export function newestFrameTime(frames: Uint8Array[]): number | null {
+export function newestFrameTime(frames: Uint8Array[], restartOffsetS: number | null = null): number | null {
   let newest: number | null = null;
   for (const frame of frames) {
-    const packet = tryDecode(frame);
+    const decoded = tryDecode(frame);
+    const packet = decoded === null ? null : placedPacket(decoded, restartOffsetS);
     if (packet === null || !('unixS' in packet)) continue;
     if (newest === null || packet.unixS > newest) newest = packet.unixS;
   }

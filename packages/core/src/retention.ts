@@ -66,7 +66,8 @@ export function startRawPrune(store: Store, deviceId: number, t: number, limits:
 
   const isOld = async (id: number): Promise<boolean> => {
     try {
-      const newest = newestFrameTime(await store.readChunkFrames(id));
+      const meta = await store.getChunkMeta(id);
+      const newest = newestFrameTime(await store.readChunkFrames(id), meta?.restartOffsetS ?? null);
       return newest !== null && newest < t;
     } catch (error) {
       if (error instanceof ChunkIntegrityError) return false;

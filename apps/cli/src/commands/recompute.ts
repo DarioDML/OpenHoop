@@ -36,7 +36,7 @@ async function run(ctx: Context): Promise<CommandResult> {
   const owed = await markRecomputeOwed(store, device.id, asked);
   const profile = await ctx.loadProfile();
   ctx.log('Recomputing days...');
-  const days = await recomputeDays(store, { deviceId: device.id, from: owed.from, to: range.last + 1, profile, tzOffsetS: ctx.tzOffsetS });
+  const days = await recomputeDays(store, { deviceId: device.id, from: owed.from, to: range.last + 1, profile, tzOffsetS: ctx.tzOffsetS, nowS: Math.floor(ctx.nowMs() / 1000) });
   await clearOwedRecompute(store, device.id, owed);
   const first = days[0]?.day ?? null;
   const last = days[days.length - 1]?.day ?? null;

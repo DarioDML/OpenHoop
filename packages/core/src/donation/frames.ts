@@ -1,5 +1,6 @@
 import { FrameError, PACK_SOC_EVENT, decodeFrame, type Packet } from '@openhoop/protocol';
 
+import { placedPacket } from '../clockRestart';
 import { consoleSpans, type ConsolePiece, type ConsoleSpan } from '../consoleLines';
 import type { DeviceRow } from '../store/types';
 
@@ -168,7 +169,7 @@ function decodeOrNull(frame: Uint8Array): Packet | null {
   }
 }
 
-export function timeChunkFrames(frames: readonly Uint8Array[], removed: RemovalCounts): TimedFrame[] {
+export function timeChunkFrames(frames: readonly Uint8Array[], removed: RemovalCounts, restartOffsetS: number | null = null): TimedFrame[] {
   const decoded: { frame: Uint8Array; packet: Packet; t: number | null }[] = [];
   for (const frame of frames) {
     const packet = decodeOrNull(frame);
@@ -176,7 +177,7 @@ export function timeChunkFrames(frames: readonly Uint8Array[], removed: RemovalC
       removed.invalid += 1;
       continue;
     }
-    decoded.push({ frame, packet, t: bandTime(packet) });
+    decoded.push({ frame, packet, t: bandTime(placedPacket(packet, restartOffsetS)) });
   }
   const firstTime = decoded.find((entry) => entry.t !== null)?.t ?? null;
   if (firstTime === null) {
