@@ -71,9 +71,12 @@ interface Run {
 }
 
 async function fetchBlocks({ store, engine }: Run, run: BlockRun): Promise<void> {
+  // Held locally: the loop runs for every stored second, and a lookup in another module costs more than the comparison.
+  const ranks = SOURCE_RANK;
+  const blockS = BLOCK_S;
   const rows = await store.driver.all<RawBlockRow>(
     'SELECT t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, aux_temp_dc, chunk_id FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? ORDER BY t, source',
-    [engine.deviceId, run.first * BLOCK_S, (run.last + 1) * BLOCK_S],
+    [engine.deviceId, run.first * blockS, (run.last + 1) * blockS],
   );
   const numBlocks = run.last - run.first + 1;
   const blockList = new Array<Block>(numBlocks);
@@ -86,14 +89,14 @@ async function fetchBlocks({ store, engine }: Run, run: BlockRun): Promise<void>
   const rowCount = rows.length;
   if (rowCount > 0) {
     let best = rows[0] as RawBlockRow;
-    let bestRank = SOURCE_RANK[toSampleSource(best.source)];
+    let bestRank = ranks[toSampleSource(best.source)];
     let bestState = toSampleState(best.state);
     let bestT = best.t;
     for (let i = 1; i < rowCount; i++) {
       const row = rows[i] as RawBlockRow;
       const source = toSampleSource(row.source);
       const state = toSampleState(row.state);
-      const rank = SOURCE_RANK[source];
+      const rank = ranks[source];
       const t = row.t;
       if (t === bestT) {
         if (rank < bestRank) {
@@ -103,7 +106,7 @@ async function fetchBlocks({ store, engine }: Run, run: BlockRun): Promise<void>
         }
         continue;
       }
-      const bIdx = Math.floor(bestT / BLOCK_S) - baseBlock;
+      const bIdx = Math.floor(bestT / blockS) - baseBlock;
       const curBlock = blockList[bIdx];
       if (curBlock !== undefined) {
         const hr = best.hr;
@@ -125,7 +128,7 @@ async function fetchBlocks({ store, engine }: Run, run: BlockRun): Promise<void>
       bestState = state;
       bestT = t;
     }
-    const bIdx = Math.floor(bestT / BLOCK_S) - baseBlock;
+    const bIdx = Math.floor(bestT / blockS) - baseBlock;
     const curBlock = blockList[bIdx];
     if (curBlock !== undefined) {
       const hr = best.hr;
