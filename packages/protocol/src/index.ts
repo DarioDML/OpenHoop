@@ -1,4 +1,5 @@
 export * from './bytes';
+export * from './crc';
 export * from './framing';
 export * from './commands';
 export * from './gatt';

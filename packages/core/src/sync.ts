@@ -146,16 +146,18 @@ class EventQueue {
   }
 
   next(timeoutMs: number): Promise<SyncEvent> {
-    if (this.priorityHead < this.priority.length) {
-      const queued = this.priority[this.priorityHead++] as SyncEvent;
+    const urgent = this.priority[this.priorityHead];
+    if (urgent !== undefined) {
+      this.priorityHead += 1;
       if (this.priorityHead === this.priority.length) {
         this.priority.length = 0;
         this.priorityHead = 0;
       }
-      return Promise.resolve(queued);
+      return Promise.resolve(urgent);
     }
-    if (this.itemsHead < this.items.length) {
-      const queued = this.items[this.itemsHead++] as SyncEvent;
+    const queued = this.items[this.itemsHead];
+    if (queued !== undefined) {
+      this.itemsHead += 1;
       if (this.itemsHead === this.items.length) {
         this.items.length = 0;
         this.itemsHead = 0;

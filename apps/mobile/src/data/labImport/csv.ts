@@ -1,3 +1,5 @@
+import { keysOf } from '@openhoop/protocol/guards';
+
 import { LAB_LIMITS } from '@/data/labs';
 
 import { matchBiomarker, nameKey } from './aliases';
@@ -16,7 +18,7 @@ const HEADERS: Readonly<Record<Column, RegExp>> = {
   date: /^(date|datum|collected|collection date|afname|afnamedatum|sample date)$/,
 };
 
-const COLUMNS = Object.keys(HEADERS) as Column[];
+const COLUMNS = keysOf(HEADERS);
 const DELIMITERS = [',', ';', '\t'] as const;
 const VALUE = /^(<=?|>=?)?\s*(\d{1,7}(?:[.,]\d{1,4})?)\s*(.*)$/;
 const THOUSANDS = /^\d{1,3},\d{3}$/;

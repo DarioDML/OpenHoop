@@ -293,7 +293,7 @@ export default function CycleScreen() {
           </AppText>
           <Segmented
             testID="cycle-flow"
-            value={`${draft.flow}` as `${FlowLevel}`}
+            value={`${draft.flow}` as const}
             onChange={(value) => {
               const level = FLOW_OPTIONS.find((candidate) => `${candidate}` === value);
               if (level !== undefined) patchDraft({ flow: level });

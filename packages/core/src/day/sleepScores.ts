@@ -12,6 +12,7 @@ import {
   sleepStateRuns,
 } from '@openhoop/analytics';
 import type { ConsistencyNight, Night, SleepBankBreakdown, SleepStateRun } from '@openhoop/analytics';
+import { itemAt } from '@openhoop/protocol/guards';
 import type { SleepDayBreakdown } from '../engine/breakdown';
 import { dayNumber } from '../engine/calendar';
 import { phaseAt } from '../engine/wear';
@@ -65,7 +66,7 @@ function bankOf(d: DayInputs, tonight: { needS: number | null; asleepS: number |
   const filled = new Uint8Array(BANK_NIGHTS);
   const history = d.history;
   for (let i = history.length - 1; i >= 0; i--) {
-    const h = history[i] as DayRecord;
+    const h = itemAt(history, i);
     const offset = todayNum - dayNumber(h.day);
     if (offset >= BANK_NIGHTS) break;
     if (offset >= 1 && filled[offset] === 0) {

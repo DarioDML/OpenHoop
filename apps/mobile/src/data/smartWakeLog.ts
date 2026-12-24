@@ -1,5 +1,6 @@
 import { SLEEP_STAGES, STAGE_EPOCH_S, type SleepStage } from '@openhoop/analytics';
 import type { StageEpochRow } from '@openhoop/core';
+import { isOneOf } from '@openhoop/protocol/guards';
 
 export const SMART_WAKE_LOG_KEY = 'smartWake.log';
 export const SMART_WAKE_LOG_MAX = 60;
@@ -23,11 +24,11 @@ export interface SmartWakeAudit {
 const REASONS: readonly SmartRingReason[] = ['light', 'goal', 'awake'];
 
 function isStage(value: unknown): value is SleepStage {
-  return typeof value === 'string' && (SLEEP_STAGES as readonly string[]).includes(value);
+  return isOneOf(SLEEP_STAGES, value);
 }
 
 function isReason(value: unknown): value is SmartRingReason {
-  return typeof value === 'string' && (REASONS as readonly string[]).includes(value);
+  return isOneOf(REASONS, value);
 }
 
 function isTime(value: unknown): value is number {

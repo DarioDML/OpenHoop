@@ -1,3 +1,13 @@
+import { uint16At } from './bytes';
+import { crc16ModbusRange, crc32Range } from './crc';
+import { uint16Unchecked, uint32Unchecked } from './uncheckedReads';
+
+// Bound here for the same reason as in records.ts; the unchecked reads are used only once a frame's whole length is known to be there.
+const u16 = uint16Unchecked;
+const u32 = uint32Unchecked;
+const crc16 = crc16ModbusRange;
+const crc32 = crc32Range;
+
 const SOF = 0xaa;
 const FORMAT1 = 0x01;
 const BODY_OFFSET = 8;
@@ -11,130 +21,30 @@ export class FrameError extends Error {
   }
 }
 
-const CRC16_TABLES: Uint16Array = (() => {
-  const tables = new Uint16Array(4 * 256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xa001 : c >>> 1;
-    tables[n] = c;
-  }
-  for (let n = 0; n < 256; n++) {
-    let c = tables[n] as number;
-    for (let k = 1; k < 4; k++) {
-      c = (tables[c & 0xff] as number) ^ (c >>> 8);
-      tables[k * 256 + n] = c;
-    }
-  }
-  return tables;
-})();
-
-function crc16ModbusRange(data: Uint8Array, start: number, end: number): number {
-  const t = CRC16_TABLES;
-  let crc = 0xffff;
-  let n = start;
-  const end4 = end - 3;
-  for (; n < end4; n += 4) {
-    const b0 = (crc ^ (data[n] as number)) & 0xff;
-    const b1 = ((crc >>> 8) ^ (data[n + 1] as number)) & 0xff;
-    crc =
-      (t[768 + b0] as number) ^
-      (t[512 + b1] as number) ^
-      (t[256 + (data[n + 2] as number)] as number) ^
-      (t[data[n + 3] as number] as number);
-  }
-  for (; n < end; n++) crc = (t[(crc ^ (data[n] as number)) & 0xff] as number) ^ (crc >>> 8);
-  return crc;
-}
-
-export function crc16Modbus(data: Uint8Array): number {
-  return crc16ModbusRange(data, 0, data.length);
-}
-
-const CRC32_TABLES: Uint32Array = (() => {
-  const tables = new Uint32Array(8 * 256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    tables[n] = c >>> 0;
-  }
-  for (let n = 0; n < 256; n++) {
-    let c = tables[n] as number;
-    for (let k = 1; k < 8; k++) {
-      c = (tables[c & 0xff] as number) ^ (c >>> 8);
-      tables[k * 256 + n] = c >>> 0;
-    }
-  }
-  return tables;
-})();
-
-// Slicing-by-8 using 32-bit DataView reads (far faster in both V8 JIT and --jitless/Hermes than 8 byte loads).
-function crc32Range(data: Uint8Array, start: number, end: number, previous = 0): number {
-  const t = CRC32_TABLES;
-  const len = end - start;
-  let crc = ~previous;
-  let n = 0;
-  if (len >= 8) {
-    const words = new DataView(data.buffer, data.byteOffset + start, len);
-    for (; n + 8 <= len; n += 8) {
-      const lo = crc ^ words.getInt32(n, true);
-      const hi = words.getInt32(n + 4, true);
-      crc =
-        (t[1792 + (lo & 0xff)] as number) ^
-        (t[1536 + ((lo >>> 8) & 0xff)] as number) ^
-        (t[1280 + ((lo >>> 16) & 0xff)] as number) ^
-        (t[1024 + (lo >>> 24)] as number) ^
-        (t[768 + (hi & 0xff)] as number) ^
-        (t[512 + ((hi >>> 8) & 0xff)] as number) ^
-        (t[256 + ((hi >>> 16) & 0xff)] as number) ^
-        (t[hi >>> 24] as number);
-    }
-  }
-  for (let i = start + n; i < end; i++) crc = (t[(crc ^ (data[i] as number)) & 0xff] as number) ^ (crc >>> 8);
-  return (crc ^ -1) >>> 0;
-}
-
-export function crc32(data: Uint8Array, previous = 0): number {
-  return crc32Range(data, 0, data.length, previous);
-}
-
-function u16leAt(buf: Uint8Array, offset: number): number {
-  return (buf[offset] as number) | ((buf[offset + 1] as number) << 8);
-}
-
-function u32leAt(buf: Uint8Array, offset: number): number {
-  return (
-    ((buf[offset] as number) |
-      ((buf[offset + 1] as number) << 8) |
-      ((buf[offset + 2] as number) << 16) |
-      ((buf[offset + 3] as number) << 24)) >>>
-    0
-  );
-}
-
 function isValidHeader(raw: Uint8Array, offset: number): boolean {
-  return crc16ModbusRange(raw, offset, offset + 6) === u16leAt(raw, offset + 6);
+  return crc16(raw, offset, offset + 6) === u16(raw, offset + 6);
 }
 
 function isValidFrameRange(raw: Uint8Array, offset: number, length: number): boolean {
-  if (length < MIN_FRAME) return false;
+  if (length < MIN_FRAME || offset + length > raw.length) return false;
   if (raw[offset] !== SOF || raw[offset + 1] !== FORMAT1) return false;
-  const declared = u16leAt(raw, offset + 2);
+  const declared = u16(raw, offset + 2);
   if (declared + 8 !== length) return false;
   if ((declared - 4) % 4 !== 0) return false;
   if (!isValidHeader(raw, offset)) return false;
-  return crc32Range(raw, offset + BODY_OFFSET, offset + length - 4) === u32leAt(raw, offset + length - 4);
+  return crc32(raw, offset + BODY_OFFSET, offset + length - 4) === u32(raw, offset + length - 4);
 }
 
 export function validateFrame(raw: Uint8Array): void {
   if (raw.length < MIN_FRAME) throw new FrameError('too short');
   if (raw[0] !== SOF || raw[1] !== FORMAT1) throw new FrameError('not a format-1 frame');
-  const declared = u16leAt(raw, 2);
+  const declared = u16(raw, 2);
   if (declared + 8 !== raw.length) {
     throw new FrameError(`length mismatch: declared ${declared}, got ${raw.length - 8}`);
   }
   if ((declared - 4) % 4 !== 0) throw new FrameError('body not 4-aligned');
-  if (crc16ModbusRange(raw, 0, 6) !== u16leAt(raw, 6)) throw new FrameError('header CRC16 mismatch');
-  if (crc32Range(raw, BODY_OFFSET, raw.length - 4) !== u32leAt(raw, raw.length - 4)) {
+  if (crc16(raw, 0, 6) !== u16(raw, 6)) throw new FrameError('header CRC16 mismatch');
+  if (crc32(raw, BODY_OFFSET, raw.length - 4) !== u32(raw, raw.length - 4)) {
     throw new FrameError('body CRC32 mismatch');
   }
 }
@@ -252,7 +162,7 @@ export class Reassembler {
         this.discarded += start - pos;
         pos = start;
         if (end - pos < 4) break;
-        const total = u16leAt(buf, pos + 2) + 8;
+        const total = uint16At(buf, pos + 2) + 8;
         if (total < MIN_FRAME || total > MAX_FRAME) {
           this.discarded += 1;
           pos += 1;

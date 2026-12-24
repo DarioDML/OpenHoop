@@ -1,3 +1,4 @@
+import { noItem } from './guards';
 import { sortedUnique } from './series';
 import type { Sample } from './types';
 import { zoneIndex } from './zones';
@@ -28,14 +29,20 @@ function rangeFloat(sums: Float64Array, from: number, to: number): number {
   const maxIdx = sums.length - 1;
   const a = from < 0 ? 0 : from > maxIdx ? maxIdx : from;
   const b = to < 0 ? 0 : to > maxIdx ? maxIdx : to;
-  return b > a ? (sums[b] as number) - (sums[a] as number) : 0;
+  const high = sums[b];
+  const low = sums[a];
+  if (high === undefined || low === undefined) throw noItem(b, sums.length);
+  return b > a ? high - low : 0;
 }
 
 function rangeInt(sums: Int32Array, from: number, to: number): number {
   const maxIdx = sums.length - 1;
   const a = from < 0 ? 0 : from > maxIdx ? maxIdx : from;
   const b = to < 0 ? 0 : to > maxIdx ? maxIdx : to;
-  return b > a ? (sums[b] as number) - (sums[a] as number) : 0;
+  const high = sums[b];
+  const low = sums[a];
+  if (high === undefined || low === undefined) throw noItem(b, sums.length);
+  return b > a ? high - low : 0;
 }
 
 interface Grid {
@@ -70,7 +77,8 @@ function grid(samples: readonly Sample[], rest: number, max: number, floors: Zon
   const hardFloor = monotonicFloors ? floors[3] : 0;
   let previousSteps: number | null = null;
   for (let k = 0; k < rows.length; k++) {
-    const s = rows[k] as Sample;
+    const s = rows[k];
+    if (s === undefined) throw noItem(k, rows.length);
     const idx = s.t - t0 + 1;
     if (s.hr !== null && Number.isFinite(s.hr)) {
       hr[idx] = s.hr;
@@ -101,19 +109,29 @@ function grid(samples: readonly Sample[], rest: number, max: number, floors: Zon
   let stepCountSum = 0;
   let stepChangeSum = 0;
   for (let i = 1; i <= length; i++) {
-    hrSum += hr[i] as number;
+    const beat = hr[i];
+    const beats = hrCount[i];
+    const isHard = hard[i];
+    const move = motion[i];
+    const moves = motionCount[i];
+    const steps = stepCount[i];
+    const changes = stepChange[i];
+    if (beat === undefined || beats === undefined || isHard === undefined || move === undefined || moves === undefined || steps === undefined || changes === undefined) {
+      throw noItem(i, length + 1);
+    }
+    hrSum += beat;
     hr[i] = hrSum;
-    hrCountSum += hrCount[i] as number;
+    hrCountSum += beats;
     hrCount[i] = hrCountSum;
-    hardSum += hard[i] as number;
+    hardSum += isHard;
     hard[i] = hardSum;
-    motionSum += motion[i] as number;
+    motionSum += move;
     motion[i] = motionSum;
-    motionCountSum += motionCount[i] as number;
+    motionCountSum += moves;
     motionCount[i] = motionCountSum;
-    stepCountSum += stepCount[i] as number;
+    stepCountSum += steps;
     stepCount[i] = stepCountSum;
-    stepChangeSum += stepChange[i] as number;
+    stepChangeSum += changes;
     stepChange[i] = stepChangeSum;
   }
   return { t0, length, hr, hrCount, hard, motion, motionCount, stepCount, stepChange };
@@ -133,10 +151,21 @@ function stillFlags(g: Grid): Uint8Array {
   const changes = g.stepChange;
   const motion = g.motion;
   for (let i = 0, end = HRR_STILL_S + 1; end <= g.length; i++, end++) {
-    if ((steps[end] as number) - (steps[i] as number) < STILL_NEED) continue;
-    const motionCount = (moved[end] as number) - (moved[i] as number);
-    if (motionCount < STILL_NEED || (changes[end] as number) - (changes[i] as number) > 0) continue;
-    if (((motion[end] as number) - (motion[i] as number)) / motionCount <= HRR_STILL_MOTION_G) flags[i] = 1;
+    const stepsTo = steps[end];
+    const stepsFrom = steps[i];
+    const movedTo = moved[end];
+    const movedFrom = moved[i];
+    if (stepsTo === undefined || stepsFrom === undefined || movedTo === undefined || movedFrom === undefined) throw noItem(end, steps.length);
+    if (stepsTo - stepsFrom < STILL_NEED) continue;
+    const motionCount = movedTo - movedFrom;
+    if (motionCount < STILL_NEED) continue;
+    const changesTo = changes[end];
+    const changesFrom = changes[i];
+    const motionTo = motion[end];
+    const motionFrom = motion[i];
+    if (changesTo === undefined || changesFrom === undefined || motionTo === undefined || motionFrom === undefined) throw noItem(end, changes.length);
+    if (changesTo - changesFrom > 0) continue;
+    if ((motionTo - motionFrom) / motionCount <= HRR_STILL_MOTION_G) flags[i] = 1;
   }
   return flags;
 }

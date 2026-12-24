@@ -1,3 +1,4 @@
+import { itemAt } from '@openhoop/protocol/guards';
 import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { parseNotificationState, parseSyncBattery, serializeNotificationState, serializeSyncBattery } from '@/data/notificationState';
 import { defaultUserData, parseUserData, type NotificationPrefs } from '@/data/userData';
@@ -377,7 +378,7 @@ describe('inbox', () => {
     const now = at(25, 12);
     const many: InboxEntry[] = Array.from({ length: INBOX_LIMIT + 10 }, (_, i) => ({ kind: 'syncFailed', id: `sync:${i + 1}`, at: now.getTime() - i * 60_000, read: true }));
     const old: InboxEntry = { kind: 'syncFailed', id: 'sync:9', at: now.getTime() - 31 * DAY_MS, read: false };
-    const trimmed = trimInbox([...many, many[0] as InboxEntry, old], now);
+    const trimmed = trimInbox([...many, itemAt(many, 0), old], now);
     expect(trimmed).toHaveLength(INBOX_LIMIT);
     expect(trimmed[0]?.id).toBe('sync:1');
     expect(trimmed.some((entry) => entry.id === old.id && !entry.read)).toBe(false);

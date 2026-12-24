@@ -1,4 +1,5 @@
 import type { DiscoveredDevice, Transport } from '@openhoop/core';
+import { isRecord } from '@openhoop/protocol/guards';
 
 import { knownRssi } from './onboarding';
 import type { SignalSeen } from './types';
@@ -9,10 +10,6 @@ export function signalKey(bleId: string): string {
 
 export function serializeSignal(seen: SignalSeen): string {
   return JSON.stringify(seen);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }
 
 export function parseSignal(raw: string | null): SignalSeen | null {

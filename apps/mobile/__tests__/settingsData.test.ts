@@ -1,6 +1,7 @@
 import type { WorkoutKind } from '@openhoop/analytics';
 import type { ActivityRow, DayRecord, RawPrune, VendorCycle, VendorSleep, WorkoutRecord } from '@openhoop/core';
 import { act, renderHook } from '@testing-library/react-native';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import { MIN_PAIRS, compareWithOfficial, pairedCycle, pairedSleep, summarise } from '@/data/accuracy';
 import { isoWeekNumber, weeklyCharges } from '@/data/charges';
@@ -337,7 +338,7 @@ describe('accuracy pairs nights by time, not by date label', () => {
     const decoys = starts.map((start) => cycle(start + 2 * 3_600 + 1_800, onsetDay(start), 5));
     const result = compareWithOfficial(days, { cycles: [...decoys, ...near], sleeps: [], workouts: [], journal: [] });
     expect(result.find((item) => item.metric === 'readiness')).toMatchObject({ pairs: 3, meanAbsError: 1 });
-    expect(pairedCycle(days[0] as DayRecord, [cycle((starts[0] ?? 0) + 4 * 3_600, 'x', 1)])).toBeNull();
+    expect(pairedCycle(itemAt(days, 0), [cycle((starts[0] ?? 0) + 4 * 3_600, 'x', 1)])).toBeNull();
   });
 
   it('pairs no official sleep that does not overlap our main sleep', () => {

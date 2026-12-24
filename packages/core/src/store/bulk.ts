@@ -1,3 +1,4 @@
+import { itemAt } from '@openhoop/protocol/guards';
 import type { SqlDriver, SqlValue } from './types';
 
 const MAX_PARAMS_PER_STATEMENT = 8000;
@@ -29,8 +30,12 @@ export async function bulkInsert(
     const params = new Array<SqlValue>(count * columnCount);
     let p = 0;
     for (let i = start; i < end; i++) {
-      const row = rows[i] as SqlValue[];
-      for (let c = 0; c < columnCount; c++) params[p++] = row[c] as SqlValue;
+      const row = itemAt(rows, i);
+      for (let c = 0; c < columnCount; c++) {
+        const value = row[c];
+        if (value === undefined) throw new RangeError(`a row for "${head}" has no value for column ${c + 1}`);
+        params[p++] = value;
+      }
     }
     const sql = count === rowsPerStatement ? fullSql : `${head} VALUES ${repeatPlaceholder(placeholder, count)}${tail}`;
     changes += (await driver.run(sql, params)).changes;

@@ -216,7 +216,9 @@ export async function buildDonation(input: BuildDonationInput): Promise<Donation
   }
   checkAbort();
   const resultDays = chosen.map((d) => d.day).filter((d) => withFrames.has(d));
-  if (resultDays.length === 0) throw new DonationEmptyError();
+  const firstDay = resultDays[0];
+  const lastDay = resultDays[resultDays.length - 1];
+  if (firstDay === undefined || lastDay === undefined) throw new DonationEmptyError();
   const skippedDays = unique(input.days).filter((d) => !withFrames.has(d)).sort();
 
   const slugCounts = new Map<string, number>();
@@ -248,8 +250,8 @@ export async function buildDonation(input: BuildDonationInput): Promise<Donation
         models: sets.map((s) => s.device.model),
         firmware: unique(sets.map((s) => s.device.firmware ?? 'unknown')),
         removed,
-        firstDay: resultDays[0] as string,
-        lastDay: resultDays[resultDays.length - 1] as string,
+        firstDay,
+        lastDay,
       };
     } catch (error) {
       await Promise.allSettled(opened.map((sink) => sink.discard()));
@@ -277,8 +279,7 @@ async function writeAll(
   const cache: DayCache = { day: null, frames: [] };
   const out: DonationPart[] = [];
   for (const { set, parts } of plans) {
-    for (let i = 0; i < parts.length; i += 1) {
-      const pieces = parts[i] as Piece[];
+    for (const [i, pieces] of parts.entries()) {
       const part = await writePart(input, set, pieces, i + 1, parts.length, known, removed, opened, checkAbort, progress, cache);
       if (part.bytes > limit) throw new PartOverLimit(part.bytes - limit);
       out.push(part);

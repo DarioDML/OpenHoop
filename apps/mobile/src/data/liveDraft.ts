@@ -1,4 +1,5 @@
 import type { Interval } from '@openhoop/analytics';
+import { isRecord } from '@openhoop/protocol/guards';
 
 import { ACTIVITY_TYPES, type ActivityType } from './activityDerived';
 import { IDLE_SESSION, type LiveSession } from './liveSession';
@@ -42,8 +43,8 @@ function intervalsFrom(value: unknown, startedAt: number, until: number): Interv
   const out: Interval[] = [];
   let floor = startedAt;
   for (const item of value) {
-    if (typeof item !== 'object' || item === null) return null;
-    const { start, end } = item as { start?: unknown; end?: unknown };
+    if (!isRecord(item)) return null;
+    const { start, end } = item;
     if (!isWholeSecond(start) || !isWholeSecond(end) || start < floor || end <= start || end > until) return null;
     out.push({ start, end });
     floor = end;
@@ -60,8 +61,8 @@ export function parseLiveDraft(raw: string | null | undefined, nowS: number): Li
   } catch {
     return null;
   }
-  if (typeof data !== 'object' || data === null) return null;
-  const { v, type, gps, startedAt, pausedAt, paused } = data as Record<string, unknown>;
+  if (!isRecord(data)) return null;
+  const { v, type, gps, startedAt, pausedAt, paused } = data;
   if (v !== 1) return null;
   const kind = ACTIVITY_TYPES.find((t) => t === type);
   if (kind === undefined || typeof gps !== 'boolean' || !isWholeSecond(startedAt)) return null;

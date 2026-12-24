@@ -1,3 +1,4 @@
+import { itemAt, noItem } from './guards';
 import { BEAT_TIMING_TILE_S, noisyBeatTiming } from './beatTiming';
 import { RR_MAX_MS, RR_MAX_STEP_MS, RR_MIN_MS, cleanRr, cleanRrRelative, rmssdAccepted } from './rr';
 import { isValidHr, median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
@@ -86,7 +87,8 @@ function windowRmssdRange(rr: readonly number[], from: number, to: number, meanH
   let sum = 0;
   let prev = Number.NaN;
   for (let i = from; i < to; i++) {
-    const x = rr[i] as number;
+    const x = rr[i];
+    if (x === undefined) throw noItem(i, rr.length);
     if (afterGap.has(i)) prev = Number.NaN;
     if (!(x >= minMs && x <= maxMs)) continue;
     if (Number.isNaN(prev)) {
@@ -209,27 +211,39 @@ function windowsV1(samples: readonly Sample[], night: Night): { log: WindowLog; 
     const firstBeat = new Int32Array(n + 1);
     const rrFlat: number[] = [];
     const afterGap = new Set<number>();
+    let validSeconds = 0;
+    let hrTotal = 0;
+    let lastT = Infinity;
     for (let i = 0; i < n; i++) {
-      const s = slice[i] as Sample;
+      const s = slice[i];
+      if (s === undefined) throw noItem(i, n);
       const hr = s.hr;
-      const valid = isValidHr(hr);
-      hrCount[i + 1] = (hrCount[i] as number) + (valid ? 1 : 0);
-      hrSum[i + 1] = (hrSum[i] as number) + (valid ? hr : 0);
+      if (isValidHr(hr)) {
+        validSeconds++;
+        hrTotal += hr;
+      }
+      hrCount[i + 1] = validSeconds;
+      hrSum[i + 1] = hrTotal;
       const srr = s.rr;
-      if (i > 0 && s.t - (slice[i - 1] as Sample).t > 1) afterGap.add(rrFlat.length);
-      for (let j = 0; j < srr.length; j++) rrFlat.push(srr[j] as number);
+      if (s.t - lastT > 1) afterGap.add(rrFlat.length);
+      lastT = s.t;
+      for (let j = 0; j < srr.length; j++) {
+        const x = srr[j];
+        if (x === undefined) throw noItem(j, srr.length);
+        rrFlat.push(x);
+      }
       firstBeat[i + 1] = rrFlat.length;
     }
     let lo = 0;
     let hi = 0;
     for (let start = period.onset; start + HRV_WINDOW_S <= period.offset + 1; start += HRV_STEP_S) {
       const end = start + HRV_WINDOW_S;
-      while (lo < n && (slice[lo] as Sample).t < start) lo++;
+      while (lo < n && (slice[lo]?.t ?? Infinity) < start) lo++;
       if (hi < lo) hi = lo;
-      while (hi < n && (slice[hi] as Sample).t < end) hi++;
-      const count = (hrCount[hi] as number) - (hrCount[lo] as number);
-      const meanHr = ((hrSum[hi] as number) - (hrSum[lo] as number)) / count;
-      const result = count === 0 ? 'no-heart-rate' : windowRmssdRange(rrFlat, firstBeat[lo] as number, firstBeat[hi] as number, meanHr, HRV_WINDOW_S, afterGap);
+      while (hi < n && (slice[hi]?.t ?? Infinity) < end) hi++;
+      const count = itemAt(hrCount, hi) - itemAt(hrCount, lo);
+      const meanHr = (itemAt(hrSum, hi) - itemAt(hrSum, lo)) / count;
+      const result = count === 0 ? 'no-heart-rate' : windowRmssdRange(rrFlat, itemAt(firstBeat, lo), itemAt(firstBeat, hi), meanHr, HRV_WINDOW_S, afterGap);
       log.add(period.onset, start, result, slice, lo, hi);
     }
     beats.push(rrFlat);

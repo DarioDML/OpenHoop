@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { itemAt } from '@openhoop/protocol/guards';
 import { SCHEMA_VERSION, exportJson, openStore, pruneRawBefore, rebuildFromRaw, startRawPrune, storageStats, wipeAllData } from '../src/index';
 import type { DeviceRow, SampleRow, SqlDriver, Store, SyncStateRow } from '../src/index';
 import { openStrictDriver } from './strictDriver';
@@ -35,7 +36,7 @@ describe('raw data retention', () => {
     await store.driver.close();
   });
 
-  const at = (index: number): number => (rows[index] as SampleRow).t;
+  const at = (index: number): number => itemAt(rows, index).t;
 
   it('counts the raw chunks and frames and reports a database size', async () => {
     const stats = await storageStats(store.driver);
@@ -146,7 +147,7 @@ describe('raw data retention', () => {
     await commit(0, 100, 10);
     await commit(50, 200, 20);
     const before = await fresh.sampleRange(id);
-    expect(await pruneRawBefore(fresh, id, (own[150] as SampleRow).t)).toEqual({ chunks: 1, frames: 100, signals: 0 });
+    expect(await pruneRawBefore(fresh, id, itemAt(own, 150).t)).toEqual({ chunks: 1, frames: 100, signals: 0 });
     await rebuildFromRaw(fresh, id);
     expect(await fresh.sampleRange(id)).toEqual(before);
     await fresh.driver.close();
@@ -159,7 +160,7 @@ describe('raw data retention', () => {
 
   it('empties every table and keeps the schema version', async () => {
     await store.setSetting('user.data', '{"name":"A"}');
-    await store.insertSamples([{ ...(rows[0] as SampleRow), source: 'live', chunkId: null }]);
+    await store.insertSamples([{ ...itemAt(rows, 0), source: 'live', chunkId: null }]);
     const result = await wipeAllData(store.driver);
     const tables = await store.driver.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
     expect(result.tables).toBe(tables.length);

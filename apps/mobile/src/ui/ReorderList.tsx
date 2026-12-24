@@ -141,7 +141,7 @@ export function ReorderList<T extends string>({ all, shown, label, minimum, onCh
 
   const handlers: Handlers = {
     begin: (item) => {
-      const from = shown.indexOf(item as T);
+      const from = shown.findIndex((candidate) => candidate === item);
       if (from < 0) return;
       dy.setValue(0);
       update({ from, to: from });

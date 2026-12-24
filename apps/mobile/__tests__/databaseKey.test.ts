@@ -56,6 +56,23 @@ describe('the database key', () => {
     expect(await loadOrCreateDatabaseKey(phone)).toEqual(FRESH);
     expect(phone.written).toEqual([keyToHex(FRESH)]);
   });
+
+  it('is used again when the database is gone', async () => {
+    const phone = host(STORED, false);
+    expect(keyToHex(await loadOrCreateDatabaseKey(phone))).toBe(STORED);
+    expect(phone.written).toEqual([]);
+  });
+
+  it.each([true, false])('is not replaced when the key store fails (database present: %s)', async (hasDatabase) => {
+    const phone = { ...host(STORED, hasDatabase), read: () => Promise.reject(new Error('key store busy')) };
+    await expect(loadOrCreateDatabaseKey(phone)).rejects.toThrow('key store busy');
+    expect(phone.written).toEqual([]);
+  });
+
+  it('is not used when it could not be stored', async () => {
+    const phone = { ...host(null, false), write: () => Promise.reject(new Error('key store full')) };
+    await expect(loadOrCreateDatabaseKey(phone)).rejects.toThrow('key store full');
+  });
 });
 
 describe('storing the key of a restored database', () => {

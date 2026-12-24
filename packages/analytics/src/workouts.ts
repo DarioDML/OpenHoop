@@ -1,3 +1,4 @@
+import { itemAt, noItem } from './guards';
 import { CADENCE_BRISK_SPM, minuteCadence } from './cadence';
 import { measuredNothing, median as seriesMedian, sortedUnique } from './series';
 import type { Sample } from './types';
@@ -86,7 +87,9 @@ function lowerBound(rows: readonly Sample[], t: number): number {
   let hi = rows.length;
   while (lo < hi) {
     const mid = (lo + hi) >>> 1;
-    if ((rows[mid] as Sample).t < t) lo = mid + 1;
+    const row = rows[mid];
+    if (row === undefined) throw noItem(mid, rows.length);
+    if (row.t < t) lo = mid + 1;
     else hi = mid;
   }
   return lo;
@@ -98,7 +101,8 @@ function heartRateRuns(rows: readonly Sample[], rest: number, max: number, sleep
   const hasSleep = sleepSpans.length > 0;
   let broken = false;
   for (let i = 0; i < rows.length; i++) {
-    const s = rows[i] as Sample;
+    const s = rows[i];
+    if (s === undefined) throw noItem(i, rows.length);
     if (hasSleep && inSleep(s.t, sleepSpans)) {
       broken = true;
       continue;
@@ -129,7 +133,7 @@ function sliceForCadence(rows: readonly Sample[], from: number, to: number): Sam
   const hi = lowerBound(rows, to);
   let start = lo;
   for (let j = lo - 1; j >= 0; j--) {
-    const s = rows[j] as Sample;
+    const s = itemAt(rows, j);
     if (s.steps !== null && Number.isFinite(s.steps)) {
       start = j;
       break;
@@ -174,7 +178,9 @@ function median(values: readonly number[]): number | null {
 function motionOf(rows: readonly Sample[]): number[] {
   const out: number[] = [];
   for (let i = 0; i < rows.length; i++) {
-    const m = (rows[i] as Sample).motionG;
+    const row = rows[i];
+    if (row === undefined) throw noItem(i, rows.length);
+    const m = row.motionG;
     if (m !== null && Number.isFinite(m)) out.push(m);
   }
   return out;
@@ -185,7 +191,8 @@ function awakeMotionMedian(rows: readonly Sample[], sleepSpans: readonly Span[])
   const out = new Float64Array(rows.length);
   let count = 0;
   for (let i = 0; i < rows.length; i++) {
-    const s = rows[i] as Sample;
+    const s = rows[i];
+    if (s === undefined) throw noItem(i, rows.length);
     const m = s.motionG;
     if (m === null || !Number.isFinite(m)) continue;
     if (hasSleep && inSleep(s.t, sleepSpans)) continue;
@@ -195,12 +202,13 @@ function awakeMotionMedian(rows: readonly Sample[], sleepSpans: readonly Span[])
   const view = out.subarray(0, count);
   view.sort();
   const mid = count >>> 1;
-  return (count & 1) === 1 ? (view[mid] as number) : ((view[mid - 1] as number) + (view[mid] as number)) / 2;
+  return (count & 1) === 1 ? itemAt(view, mid) : (itemAt(view, mid - 1) + itemAt(view, mid)) / 2;
 }
 
 function inSleep(t: number, sleepSpans: readonly Span[]): boolean {
   for (let i = 0; i < sleepSpans.length; i++) {
-    const s = sleepSpans[i] as Span;
+    const s = sleepSpans[i];
+    if (s === undefined) throw noItem(i, sleepSpans.length);
     if (t >= s.start && t <= s.end) return true;
   }
   return false;
@@ -208,7 +216,7 @@ function inSleep(t: number, sleepSpans: readonly Span[]): boolean {
 
 function sleepWithin(from: number, to: number, sleepSpans: readonly Span[]): boolean {
   for (let i = 0; i < sleepSpans.length; i++) {
-    const s = sleepSpans[i] as Span;
+    const s = itemAt(sleepSpans, i);
     if (s.start <= to && s.end >= from) return true;
   }
   return false;
@@ -268,11 +276,11 @@ function cadenceRuns(rows: readonly Sample[], sleepSpans: readonly Span[]): Span
   }
   const out: Span[] = [];
   for (let i = 0; i < runs.length; i++) {
-    const run = runs[i] as Span;
+    const run = itemAt(runs, i);
     const lo = lowerBound(rows, run.start);
     const hi = lowerBound(rows, run.end + MINUTE_S);
     if (lo < hi) {
-      out.push({ start: (rows[lo] as Sample).t, end: (rows[hi - 1] as Sample).t });
+      out.push({ start: itemAt(rows, lo).t, end: itemAt(rows, hi - 1).t });
     }
   }
   return out;

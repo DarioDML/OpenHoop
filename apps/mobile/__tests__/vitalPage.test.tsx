@@ -3,6 +3,7 @@ import type { DayRecord } from '@openhoop/core';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import { mainPeriod } from '@/data/dailyDerived';
 import { createFixtureDays, createFixtureSettings } from '@/data/fixtureSource';
@@ -58,7 +59,7 @@ jest.mock('@/ui/LineChart', () => ({
 import VitalScreen from '@/app/health/vital/[vital]';
 
 const days = createFixtureDays(FIXTURE_NOW);
-const latest = days[days.length - 1] as DayRecord;
+const latest = itemAt(days, days.length - 1);
 const night = mainPeriod(latest);
 
 function curve(value: number): { t: number; value: number }[] {

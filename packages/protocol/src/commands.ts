@@ -1,5 +1,6 @@
 import { concat } from './bytes';
 import { wrapFrame } from './framing';
+import { keysOf } from './guards';
 import { schema } from './schema';
 
 export type CommandClass = 'read' | 'session' | 'write' | 'dangerous' | 'forbidden';
@@ -105,7 +106,7 @@ const CLASS_LISTS: Readonly<Record<Exclude<CommandClass, 'forbidden'>, readonly 
 };
 
 const CLASS_BY_COMMAND: ReadonlyMap<number, CommandClass> = new Map(
-  (Object.keys(CLASS_LISTS) as (keyof typeof CLASS_LISTS)[]).flatMap((cls) =>
+  keysOf(CLASS_LISTS).flatMap((cls) =>
     CLASS_LISTS[cls].map((n): [number, CommandClass] => [n, cls]),
   ),
 );

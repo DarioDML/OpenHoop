@@ -1,6 +1,6 @@
 import { ByteReader } from './bytes';
 import type { FirmwareVersion } from './firmware';
-import { readValue, schema, spec } from './schema';
+import { offsetOf, readValue, schema, spec } from './schema';
 
 export interface PackInfo {
   serial: string;
@@ -34,7 +34,7 @@ function decodeInfo(r: ByteReader, payload: Uint8Array): PackInfo | null {
   const { fields: f, serialOffset, serialLength } = schema.pack.info;
   const serial = printable(payload.subarray(serialOffset, serialOffset + serialLength));
   if (serial === null) return null;
-  const u8 = (name: string): number => r.u8(spec(f, name).offset ?? 0);
+  const u8 = (name: string): number => r.u8(offsetOf(f, name));
   return {
     serial,
     hwFamily: u8('hw_family'),

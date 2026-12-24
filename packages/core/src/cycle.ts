@@ -1,3 +1,4 @@
+import { isOneOf } from '@openhoop/protocol/guards';
 import type { SqlDriver, SqlValue } from './store/types';
 
 export const SYMPTOMS = ['cramps', 'headache', 'bloating', 'mood', 'fatigue', 'breastTenderness', 'nausea', 'backPain'] as const;
@@ -10,15 +11,15 @@ export const INTENSITY_LEVELS = [1, 2, 3] as const;
 export type Intensity = (typeof INTENSITY_LEVELS)[number];
 
 export function isSymptom(value: unknown): value is Symptom {
-  return typeof value === 'string' && (SYMPTOMS as readonly string[]).includes(value);
+  return isOneOf(SYMPTOMS, value);
 }
 
 export function isFlowLevel(value: unknown): value is FlowLevel {
-  return typeof value === 'number' && (FLOW_LEVELS as readonly number[]).includes(value);
+  return isOneOf(FLOW_LEVELS, value);
 }
 
 export function isIntensity(value: unknown): value is Intensity {
-  return typeof value === 'number' && (INTENSITY_LEVELS as readonly number[]).includes(value);
+  return isOneOf(INTENSITY_LEVELS, value);
 }
 
 export interface PeriodInput {

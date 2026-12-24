@@ -81,10 +81,10 @@ export class SampleBlocks {
       if (block === undefined || block.samples.length === 0) continue;
       const bs = block.samples;
       const bc = block.chunks;
-      const whole = (bs[0] as Sample).t >= start && (bs[bs.length - 1] as Sample).t < end;
+      const whole = (bs[0]?.t ?? -Infinity) >= start && (bs[bs.length - 1]?.t ?? Infinity) < end;
       for (let i = 0; i < bs.length; i++) {
-        const sample = bs[i] as Sample;
-        if (!whole && (sample.t < start || sample.t >= end)) continue;
+        const sample = bs[i];
+        if (sample === undefined || (!whole && (sample.t < start || sample.t >= end))) continue;
         samples.push(sample);
         if (chunkIds === null) continue;
         const chunk = bc[i];

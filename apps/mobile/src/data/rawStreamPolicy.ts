@@ -1,4 +1,5 @@
 import type { StreamKind } from '@openhoop/core';
+import { isRecord } from '@openhoop/protocol/guards';
 
 export type StreamOwner = 'developer' | 'workout';
 
@@ -15,10 +16,6 @@ export interface StreamFlags {
 }
 
 const NO_FLAGS: StreamFlags = { imu: false, optical: false, band: false };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 export function parseFlags(text: string | null): StreamFlags {
   if (text === null) return NO_FLAGS;

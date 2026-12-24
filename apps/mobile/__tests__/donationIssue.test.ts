@@ -1,4 +1,5 @@
 import type { BandModel, DonationResult, RemovalCounts } from '@openhoop/core';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import { donationIssueSummary, donationIssueTitle, donationIssueUrl } from '@/data/donation/issue';
 
@@ -21,8 +22,8 @@ function result(opts: { models: (BandModel | null)[]; days: number; official?: n
     models: opts.models,
     firmware: ['50.43.2.0'],
     removed: {} as RemovalCounts,
-    firstDay: days[0] as string,
-    lastDay: days[days.length - 1] as string,
+    firstDay: itemAt(days, 0),
+    lastDay: itemAt(days, days.length - 1),
   };
 }
 

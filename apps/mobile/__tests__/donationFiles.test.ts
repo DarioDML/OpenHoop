@@ -1,5 +1,6 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import {
   ANDROID_DOWNLOADS_URI,
@@ -194,7 +195,7 @@ describe('donation files', () => {
   });
 
   it('shares one part with the share sheet', async () => {
-    await sharePartFile(workspaceWithParts(), NAMES[0] as string);
+    await sharePartFile(workspaceWithParts(), itemAt(NAMES, 0));
     expect(shareAsync).toHaveBeenCalledWith(`${WORKSPACE}/${NAMES[0]}`, expect.objectContaining({ mimeType: 'application/zip' }));
   });
 

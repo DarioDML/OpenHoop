@@ -1,3 +1,5 @@
+import { isOneOf, isRecord } from '@openhoop/protocol/guards';
+
 export const FLAG_KEYS = [
   'enable_r22_packets',
   'enable_r22_v2_packets',
@@ -68,15 +70,11 @@ const MAX_KEY_LENGTH = 32;
 const MAX_VALUE_LENGTH = 8192;
 
 export function isFlagKey(key: string): key is FlagKey {
-  return (FLAG_KEYS as readonly string[]).includes(key);
+  return isOneOf(FLAG_KEYS, key);
 }
 
 export function isConfigKey(key: string): key is ConfigKey {
-  return (CONFIG_KEYS as readonly string[]).includes(key);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return isOneOf(CONFIG_KEYS, key);
 }
 
 function isNullableString(value: unknown): value is string | null {

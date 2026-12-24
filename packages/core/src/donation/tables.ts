@@ -1,3 +1,4 @@
+import { recordOf } from '@openhoop/protocol/guards';
 import { csvText } from '../export';
 import type { SqlDriver, SqlValue } from '../store/types';
 
@@ -127,7 +128,7 @@ export async function donationTables(
   deviceId: number,
   windows: readonly DonationWindow[],
 ): Promise<Record<DonationTableFile, string>> {
-  const out = {} as Record<DonationTableFile, string>;
+  const out: Record<DonationTableFile, string> = recordOf(DONATION_TABLE_FILES, () => '');
   for (const file of DONATION_TABLE_FILES) {
     const spec = SPECS[file];
     const rows = windows.length === 0 ? [] : await rowsFor(driver, spec, deviceId, windows);

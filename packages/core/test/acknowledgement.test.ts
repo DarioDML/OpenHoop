@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GATT, decodeFrame, encodeBiometric, encodeImu } from '@openhoop/protocol';
+import { itemAt } from '@openhoop/protocol/guards';
 import { Session, openStore, probeLock, syncHistory } from '../src/index';
 import type { SqlDriver, SqlValue, Store, SyncResult } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
@@ -17,9 +18,15 @@ const DAY_S = 86_400;
 const ALL = [0, 1, 2, 3];
 const NOTHING_LEFT = [historyComplete(NOW_S)];
 
-const [S, r0, r1, r2, r3, E] = biometricChunk(0, { firstT: T0, count: 4 }) as [Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array];
+/** Its start, its four records and its end. */
+function chunkOfFour(n: number, opts: { firstT: number; firstIndex?: number }): [Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array] {
+  const frames = biometricChunk(n, { ...opts, count: 4 });
+  return [itemAt(frames, 0), itemAt(frames, 1), itemAt(frames, 2), itemAt(frames, 3), itemAt(frames, 4), itemAt(frames, 5)];
+}
+
+const [S, r0, r1, r2, r3, E] = chunkOfFour(0, { firstT: T0 });
 const whole = [S, r0, r1, r2, r3, E];
-const [nextS, q0, q1, q2, q3, nextE] = biometricChunk(1, { firstT: T0 + 100, count: 4, firstIndex: 4 }) as [Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array];
+const [nextS, q0, q1, q2, q3, nextE] = chunkOfFour(1, { firstT: T0 + 100, firstIndex: 4 });
 const BOTH = [...ALL, 100, 101, 102, 103];
 
 function bad(frame: Uint8Array): Uint8Array {
@@ -267,14 +274,14 @@ describe('a chunk is acknowledged only when every record that arrived is stored'
   });
 
   it('is not held up by a late record of an erased chunk when the band skipped a number after that', async () => {
-    const [later, ...records] = biometricChunk(1, { firstT: T0 + 100, count: 4, firstIndex: 6 }) as [Uint8Array, ...Uint8Array[]];
+    const [later, ...records] = chunkOfFour(1, { firstT: T0 + 100, firstIndex: 6 });
     const onAck = (_: FakeTransport, acknowledgement: number): readonly Uint8Array[] => (acknowledgement === 1 ? [r1, later, bad(q0), ...records] : NOTHING_LEFT);
     const link = await connect([[S, r0, r2, r3, E], [later, ...records], [later, ...records]], { onAck });
     expect(link).toMatchObject({ storedAtAck: [[0, 2, 3], BOTH], results: [{ stoppedBy: 'complete', chunks: 2 }] });
   });
 
   it('does not take the records of this chunk for older ones when the band started counting again', async () => {
-    const [later, n0, n1, ...others] = biometricChunk(1, { firstT: T0 + 100, count: 4, firstIndex: 0 }) as [Uint8Array, Uint8Array, Uint8Array, ...Uint8Array[]];
+    const [later, n0, n1, ...others] = chunkOfFour(1, { firstT: T0 + 100, firstIndex: 0 });
     const onAck = (_: FakeTransport, acknowledgement: number): readonly Uint8Array[] => (acknowledgement === 1 ? [later, n0, bad(n1), ...others] : NOTHING_LEFT);
     const short = [later, n0, nextE];
     expect(await connect([whole, short, short, short], { onAck })).toMatchObject({ storedAtAck: [ALL], results: [{ stoppedBy: 'corrupt' }] });
@@ -375,7 +382,8 @@ describe('a chunk is acknowledged only when every record that arrived is stored'
 
 describe('a chunk that is stored in parts because it is long', () => {
   const long = biometricChunk(0, { firstT: T0, count: RECORDS_PER_WRITE + 5 });
-  const [start, ...rest] = long as [Uint8Array, ...Uint8Array[]];
+  const start = itemAt(long, 0);
+  const rest = long.slice(1);
   const stored = async (): Promise<number> => (await store.driver.all<{ n: number }>('SELECT COUNT(*) AS n FROM samples_1hz'))[0]?.n ?? 0;
   const counts = async (link: Link): Promise<Record<string, unknown>> => ({ stops: link.results.map((result) => result.stoppedBy), acknowledged: link.storedAtAck.length, requests: link.requests, stored: await stored(), missing: await loadMissingRecords(store, deviceId) });
   const complete = { stops: ['complete'], acknowledged: 1, stored: RECORDS_PER_WRITE + 5, missing: 0 };
@@ -418,7 +426,7 @@ describe('a chunk that is stored in parts because it is long', () => {
   });
 
   it('reports the raw signals of the first part', async () => {
-    const still = [[0], [0], [0]] as [number[], number[], number[]];
+    const still: [number[], number[], number[]] = [[0], [0], [0]];
     const motion = encodeImu({ recordIndex: 0, unixS: T0, accel: still, gyro: still });
     expect((await connect([[start, motion, ...rest.slice(1)]])).results[0]?.signalRange).toEqual({ from: T0, to: T0 });
   });
@@ -488,7 +496,7 @@ describe('a chunk that is stored in parts because it is long', () => {
   it('waits for the rest when a record comes while the last part is being stored', async () => {
     const onRequest = (transport: FakeTransport): void => {
       afterCommit = () => {
-        afterCommit = () => transport.notify(GATT.dataFromStrap, long.at(-2) as Uint8Array);
+        afterCommit = () => transport.notify(GATT.dataFromStrap, itemAt(long, long.length - 2));
       };
     };
     const link = await connect([[...long.slice(0, -2), ...long.slice(-1)]], { onRequest });

@@ -1,4 +1,5 @@
 import type { DayRecord } from '@openhoop/core';
+import { isOneOf } from '@openhoop/protocol/guards';
 
 import type { StealthMetric } from '@/data/stealth';
 import { isRecord, parseJson, type Json } from '@/lib/json';
@@ -100,7 +101,7 @@ export function parseStoredChips(raw: string): ChipRef[] {
 export function resolveChips(chips: readonly ChipRef[], days: readonly DayRecord[], hidden: readonly StealthMetric[] = []): ResolvedChip[] {
   const out: ResolvedChip[] = [];
   for (const chip of chips) {
-    if ((hidden as readonly string[]).includes(chip.metric)) continue;
+    if (isOneOf(hidden, chip.metric)) continue;
     const day = days.find((d) => d.day === chip.day);
     const value = day ? coachMetricValue(day, chip.metric) : null;
     if (value !== null) out.push({ ...chip, value });

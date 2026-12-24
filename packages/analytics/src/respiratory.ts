@@ -1,3 +1,4 @@
+import { noItem } from './guards';
 import { RR_MAX_STEP_MS, cleanRrRelative, inRrRange } from './rr';
 import { dftPowers } from './spectrum';
 import { beatRuns, median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
@@ -99,23 +100,40 @@ function spectralPeak(
   let k = from;
   for (let m = 0; m < n; m++) {
     let q = start + m / fs;
-    while (k < lastIdx && (times[k + 1] as number) < q) k++;
-    const t0 = times[k] as number;
-    const t1 = times[k + 1] as number;
-    const v0 = values[k] as number;
-    const v1 = values[k + 1] as number;
+    while (k < lastIdx) {
+      const time = times[k + 1];
+      if (time === undefined) throw noItem(k + 1, times.length);
+      if (!(time < q)) break;
+      k++;
+    }
+    const t0 = times[k];
+    const t1 = times[k + 1];
+    const v0 = values[k];
+    const v1 = values[k + 1];
+    if (t0 === undefined || t1 === undefined || v0 === undefined || v1 === undefined) throw noItem(k + 1, times.length);
     q = q < t0 ? t0 : q > t1 ? t1 : q;
     ys[m] = t1 > t0 ? v0 + ((v1 - v0) * (q - t0)) / (t1 - t0) : v0;
   }
   let sum = 0;
-  for (let m = 0; m < n; m++) sum += ys[m] as number;
+  for (let m = 0; m < n; m++) {
+    const y = ys[m];
+    if (y === undefined) throw noItem(m, n);
+    sum += y;
+  }
   const mean = sum / n;
   const xm = (n - 1) / 2;
   let num = 0;
-  for (let m = 0; m < n; m++) num += (m - xm) * ((ys[m] as number) - mean);
+  for (let m = 0; m < n; m++) {
+    const y = ys[m];
+    if (y === undefined) throw noItem(m, n);
+    num += (m - xm) * (y - mean);
+  }
   const slope = num / tab.den;
   for (let m = 0; m < n; m++) {
-    ys[m] = ((ys[m] as number) - mean - slope * (m - xm)) * (hann[m] as number);
+    const y = ys[m];
+    const w = hann[m];
+    if (y === undefined || w === undefined) throw noItem(m, n);
+    ys[m] = (y - mean - slope * (m - xm)) * w;
   }
   const top = Math.min(hiHz, (0.5 * len) / windowS);
   let bestF: number | null = null;
@@ -124,11 +142,18 @@ function spectralPeak(
   let bins = 0;
   const freqs = tab.freqs;
   const power = tab.power;
-  while (bins < tab.count && (freqs[bins] as number) <= top + 1e-9) bins++;
+  while (bins < tab.count) {
+    const f = freqs[bins];
+    if (f === undefined) throw noItem(bins, freqs.length);
+    if (!(f <= top + 1e-9)) break;
+    bins++;
+  }
   dftPowers(ys, tab.cos, tab.sin, bins, power);
   for (let s = 0; s < bins; s++) {
-    const f = freqs[s] as number;
-    const p = (power[s] as number) * f * f;
+    const f = freqs[s];
+    const raw = power[s];
+    if (f === undefined || raw === undefined) throw noItem(s, power.length);
+    const p = raw * f * f;
     total += p;
     if (p > bestP) {
       bestF = f;
@@ -137,6 +162,17 @@ function spectralPeak(
   }
   if (bestF === null || !(total > 0)) return null;
   return { f: bestF, fraction: bestP / total };
+}
+
+/** The index of the first time at or after `limit`, looking from `from` on. */
+function firstFrom(times: readonly number[], from: number, limit: number): number {
+  let i = from;
+  for (; i < times.length; i++) {
+    const time = times[i];
+    if (time === undefined) throw noItem(i, times.length);
+    if (!(time < limit)) break;
+  }
+  return i;
 }
 
 export function respiratoryWindows(rrMs: number[], options: RespiratoryOptions = {}): RespiratoryWindow[] {
@@ -172,9 +208,8 @@ export function respiratoryWindows(rrMs: number[], options: RespiratoryOptions =
   let i = 0;
   while (lastTime !== undefined && start + windowS <= lastTime) {
     const end = start + windowS;
-    while (i < n && (times[i] as number) < start) i++;
-    let j = i;
-    while (j < n && (times[j] as number) < end) j++;
+    i = firstFrom(times, i, start);
+    const j = firstFrom(times, i, end);
     const beats = j - i;
     const row: RespiratoryWindow = { startS: start, endS: end, beats, breathsPerMin: null, peakFraction: null };
     if (beats >= minBeats) {
@@ -229,7 +264,8 @@ export function respiratoryWindowsV2(
   const values: number[] = [];
   let acc = 0;
   for (let k = 0; k < rrMs.length; k++) {
-    const x = rrMs[k] as number;
+    const x = rrMs[k];
+    if (x === undefined) throw noItem(k, rrMs.length);
     acc += options.gaps?.get(k) ?? 0;
     if (Number.isFinite(x) && x > 0) acc += x / 1000;
     if (accepted[k] === true) {
@@ -240,14 +276,12 @@ export function respiratoryWindowsV2(
   const out: RespiratoryWindow[] = [];
   const tab = spectralTables(windowS, fs, loHz, hiHz, stepHz);
   const minBeats = Math.max(4, windowS / 3);
-  const len = times.length;
   let start = 0;
   let i = 0;
   while (rrMs.length > 0 && start + windowS <= acc) {
     const end = start + windowS;
-    while (i < len && (times[i] as number) < start) i++;
-    let j = i;
-    while (j < len && (times[j] as number) < end) j++;
+    i = firstFrom(times, i, start);
+    const j = firstFrom(times, i, end);
     const beats = j - i;
     const row: RespiratoryWindow = { startS: start, endS: end, beats, breathsPerMin: null, peakFraction: null };
     if (beats >= minBeats) {

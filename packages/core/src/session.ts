@@ -323,8 +323,7 @@ export class Session {
     }
     if (packet.kind === 'commandResponse') this.handleResponse(packet);
     this.history.note(packet, raw);
-    const listeners = this.packetListenerSnapshot;
-    for (let i = 0; i < listeners.length; i++) (listeners[i] as (packet: Packet, raw: Uint8Array) => void)(packet, raw);
+    for (const listener of this.packetListenerSnapshot) listener(packet, raw);
   }
 
   private handleResponse(response: CommandResponse): void {
@@ -345,8 +344,7 @@ export class Session {
     this.disconnected = true;
     this.releasing = this.release();
     this.rejectAll(new DisconnectedError());
-    const listeners = this.disconnectListenerSnapshot;
-    for (let i = 0; i < listeners.length; i++) (listeners[i] as () => void)();
+    for (const listener of this.disconnectListenerSnapshot) listener();
   }
 
   private rejectAll(error: Error): void {
