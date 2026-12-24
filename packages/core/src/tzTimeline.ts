@@ -1,3 +1,4 @@
+import { UNDATED_BEFORE_S } from './clockDrift';
 import { MAIN_NIGHT_LATEST_TOD_S } from './thresholds';
 import type { DayRecord, Store } from './store/types';
 
@@ -132,16 +133,26 @@ function changedAt(last: TzChange, nowS: number, offsetAt: OffsetAt): number {
   return nowS;
 }
 
+/** A change noted under a wrong phone date lies in the future and would hide every later one. It only goes when all stored days lie before now; otherwise the date of today may be the wrong one. */
+function withoutFutureChanges(timeline: TzChange[], days: readonly Pick<DayRecord, 'start'>[], nowS: number): TzChange[] {
+  const newest = days.reduce<number | null>((latest, day) => Math.max(latest ?? day.start, day.start), null);
+  return newest === null || newest > nowS ? timeline : timeline.filter((change) => change.from <= nowS);
+}
+
 /**
  * Remembers the phone's offset when it changed. Without a history yet, the stored days give it first, so this has to run
  * before those days are calculated again.
  */
 export async function noteTzOffset(store: Pick<Store, 'getSetting' | 'setSetting' | 'listDays'>, deviceId: number, nowS: number, offsetAt: OffsetAt): Promise<void> {
   const stored = await loadTzTimeline(store, deviceId);
-  const timeline = stored ?? tzTimelineOfDays((await store.listDays(deviceId, EARLIEST_DAY, LATEST_DAY)).filter((day) => day.start <= nowS));
+  const known = stored?.at(-1);
+  const days = known === undefined || known.from > nowS ? await store.listDays(deviceId, EARLIEST_DAY, LATEST_DAY) : [];
+  const timeline =
+    stored === null ? tzTimelineOfDays(days.filter((day) => day.start <= nowS || nowS < UNDATED_BEFORE_S)) : withoutFutureChanges(stored, days, nowS);
+  const removed = stored !== null && timeline.length < stored.length;
   const last = timeline[timeline.length - 1];
   const offsetS = offsetAt(nowS);
   const changed = last === undefined || (last.offsetS !== offsetS && nowS > last.from);
   if (changed) timeline.push({ from: last === undefined ? nowS : changedAt(last, nowS, offsetAt), offsetS });
-  if (changed || stored === null) await store.setSetting(tzTimelineKey(deviceId), serializeTzTimeline(timeline));
+  if (changed || removed || stored === null) await store.setSetting(tzTimelineKey(deviceId), serializeTzTimeline(timeline));
 }
