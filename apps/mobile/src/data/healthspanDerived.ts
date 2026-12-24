@@ -18,6 +18,7 @@ import {
 } from '@openhoop/analytics';
 import type { ActivityDayInput, ActivityPillar, BaselineComparison, NormComparison, SleepPillar, Vo2Result } from '@openhoop/analytics';
 import type { DayRecord } from '@openhoop/core';
+import { isOneOf } from '@openhoop/protocol/guards';
 
 import { addDays } from './derived';
 import { ageOn } from './profile';
@@ -31,7 +32,7 @@ export const PILLAR_IDS = ['sleep', 'recovery', 'activity', 'fitness'] as const;
 export type PillarId = (typeof PILLAR_IDS)[number];
 
 export function isPillarId(value: unknown): value is PillarId {
-  return typeof value === 'string' && (PILLAR_IDS as readonly string[]).includes(value);
+  return isOneOf(PILLAR_IDS, value);
 }
 
 export type NormReason = 'no-sex' | 'other-sex' | 'no-age' | 'age-out-of-range';

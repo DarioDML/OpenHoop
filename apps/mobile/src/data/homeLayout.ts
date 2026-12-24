@@ -1,4 +1,4 @@
-import { isRecord, type Json } from '@/lib/json';
+import { isRecord, parseJson, type Json } from '@/lib/json';
 
 import type { AppStore } from './appStore';
 import { USER_DATA_KEY, layoutVersionOf, parseUserData, serializeUserData } from './userData';
@@ -6,13 +6,8 @@ import { USER_DATA_KEY, layoutVersionOf, parseUserData, serializeUserData } from
 type Settings = Pick<AppStore['store'], 'getSetting' | 'setSetting'>;
 
 function readRecord(raw: string | null): Readonly<Record<string, Json>> | null {
-  if (raw === null || raw === '') return null;
-  try {
-    const parsed = JSON.parse(raw) as Json;
-    return isRecord(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
+  const parsed = raw === null ? undefined : parseJson(raw);
+  return isRecord(parsed) ? parsed : null;
 }
 
 export async function persistHomeLayoutVersion(store: Settings, preloadedRaw?: string | null): Promise<boolean> {

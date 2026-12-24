@@ -1,4 +1,5 @@
 import { ADVERTISING_NAME_MAX_BYTES, utf8Bytes } from '@openhoop/protocol';
+import { isOneOf, isRecord } from '@openhoop/protocol/guards';
 export { CLOCK_MAX_DRIFT_S } from '@openhoop/core/clock-drift';
 
 export type ClockSyncOutcome = 'set' | 'in-sync' | 'failed';
@@ -21,7 +22,7 @@ function isOffset(value: unknown): value is number | null {
 }
 
 function isOutcome(value: unknown): value is ClockSyncOutcome {
-  return typeof value === 'string' && (OUTCOMES as readonly string[]).includes(value);
+  return isOneOf(OUTCOMES, value);
 }
 
 export function parseClockSync(raw: string | null): ClockSyncRecord | null {
@@ -32,8 +33,8 @@ export function parseClockSync(raw: string | null): ClockSyncRecord | null {
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
-  const { at, outcome, beforeS, afterS } = parsed as Record<string, unknown>;
+  if (!isRecord(parsed)) return null;
+  const { at, outcome, beforeS, afterS } = parsed;
   if (typeof at !== 'number' || !Number.isFinite(at) || at <= 0 || !isOutcome(outcome)) return null;
   return { at, outcome, beforeS: isOffset(beforeS) ? beforeS : null, afterS: isOffset(afterS) ? afterS : null };
 }
@@ -122,8 +123,8 @@ export function parseBandName(raw: string | null): BandNameRecord | null {
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
-  const { name, at } = parsed as Record<string, unknown>;
+  if (!isRecord(parsed)) return null;
+  const { name, at } = parsed;
   if (typeof name !== 'string' || !checkBandName(name).valid) return null;
   if (typeof at !== 'number' || !Number.isFinite(at) || at <= 0) return null;
   return { name, at };

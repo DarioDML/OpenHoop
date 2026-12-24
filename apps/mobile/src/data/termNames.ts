@@ -1,3 +1,5 @@
+import { isOneOf } from '@openhoop/protocol/guards';
+
 import type { TranslationKey } from '@/i18n';
 import type { TFunction } from '@/i18n/useT';
 
@@ -124,7 +126,7 @@ export const TERM_NAMES: Readonly<Record<TermId, TermNameKeys>> = {
 };
 
 export function isTermId(value: string | null | undefined): value is TermId {
-  return value !== null && value !== undefined && (TERM_IDS as readonly string[]).includes(value);
+  return isOneOf(TERM_IDS, value);
 }
 
 export function termName(id: TermId, t: TFunction, short = false): string {

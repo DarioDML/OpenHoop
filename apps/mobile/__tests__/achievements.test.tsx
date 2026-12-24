@@ -1,6 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import { achievements, levelOf, lifetimeStats, longestRun, longestStreak, type Achievement } from '@/data/activityDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
@@ -37,7 +38,7 @@ describe('achievement model', () => {
   });
 
   it('counts runs of consecutive days only', () => {
-    const at = (day: string, steps: number | null): DayRecord => ({ ...(days[0] as DayRecord), day, steps });
+    const at = (day: string, steps: number | null): DayRecord => ({ ...itemAt(days, 0), day, steps });
     const run = [at('2026-11-01', 5), at('2026-11-02', 5), at('2026-11-04', 5), at('2026-11-05', 5), at('2026-11-06', 5), at('2026-11-07', null)];
     expect(longestRun(run, (d) => d.steps !== null)).toBe(3);
     expect(longestStreak(days)).toBeGreaterThan(0);

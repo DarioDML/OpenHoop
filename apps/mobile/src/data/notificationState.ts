@@ -1,3 +1,4 @@
+import { isRecord, parseJson, type Json } from '@/lib/json';
 import { GOAL_KINDS, INBOX_LIMIT, goalAlertId, trimSent, yearStoryAlertId, type Alert, type NotificationLedger } from '@/lib/notificationPlan';
 
 import type { UserData } from './userData';
@@ -6,12 +7,6 @@ export const NOTIFICATION_STATE_KEY = 'notifications.state';
 const MAX_PENDING = 20;
 
 export type NotificationState = NotificationLedger;
-
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-
-function isRecord(value: Json | undefined): value is { [key: string]: Json } {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ALERT_ID = /^(digest:\d{4}-\d{2}-\d{2}|risk:\d{1,15}|battery:\d{1,15}|sync:\d{1,15}|goal:(load|sleep|strength):\d{4}-\d{2}-\d{2}|wind:\d{1,15}|steps:\d{4}-\d{2}-\d{2}|coach:\d{4}-\d{2}-\d{2}|copy:\d{1,15}:\d{1,4}|year-story:\d{4})$/;
@@ -107,12 +102,7 @@ export function emptyNotificationState(): NotificationState {
 
 export function parseNotificationState(raw: string | null): NotificationState {
   if (raw === null || raw === '') return emptyNotificationState();
-  let parsed: Json;
-  try {
-    parsed = JSON.parse(raw) as Json;
-  } catch {
-    return emptyNotificationState();
-  }
+  const parsed = parseJson(raw);
   if (!isRecord(parsed)) return emptyNotificationState();
   return {
     pending: parseList(parsed.pending, MAX_PENDING, parseAlert),
@@ -142,12 +132,7 @@ export function syncBatteryKey(deviceId: number): string {
 
 export function parseSyncBattery(raw: string | null): SyncBattery | null {
   if (raw === null || raw === '') return null;
-  let parsed: Json;
-  try {
-    parsed = JSON.parse(raw) as Json;
-  } catch {
-    return null;
-  }
+  const parsed = parseJson(raw);
   if (!isRecord(parsed)) return null;
   const { percent, syncAt } = parsed;
   if (typeof percent !== 'number' || !Number.isFinite(percent) || percent < 0 || percent > 100) return null;

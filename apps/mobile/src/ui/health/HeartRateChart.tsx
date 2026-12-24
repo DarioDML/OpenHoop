@@ -60,8 +60,7 @@ export const HeartRateChart = memo(function HeartRateChart({ points, startS, end
     if (points.length === 0) return null;
     let minHr = Infinity;
     let maxHr = -Infinity;
-    for (let i = 0; i < points.length; i++) {
-      const hr = (points[i] as HeartRatePoint).hr;
+    for (const { hr } of points) {
       if (hr < minHr) minHr = hr;
       if (hr > maxHr) maxHr = hr;
     }
@@ -79,8 +78,7 @@ export const HeartRateChart = memo(function HeartRateChart({ points, startS, end
       const closeRun = (): void => {
         if (runStart !== null && previous !== null) fill += `L${x(previous).toFixed(1)} ${height}L${x(runStart).toFixed(1)} ${height}Z`;
       };
-      for (let i = 0; i < points.length; i++) {
-        const point = points[i] as HeartRatePoint;
+      for (const point of points) {
         const connected = previous !== null && point.t - previous <= bucketS * 3;
         const px = `${x(point.t).toFixed(1)} ${y(point.hr).toFixed(1)}`;
         path += `${connected ? 'L' : 'M'}${px}`;

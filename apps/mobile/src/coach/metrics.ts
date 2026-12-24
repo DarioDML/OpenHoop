@@ -1,4 +1,5 @@
 import type { DayRecord } from '@openhoop/core';
+import { isOneOf } from '@openhoop/protocol/guards';
 
 import { metricValue } from '@/data/derived';
 import type { StealthMetric } from '@/data/stealth';
@@ -29,11 +30,11 @@ export const COACH_METRIC_SPECS: Readonly<Record<CoachMetric, CoachMetricSpec>> 
 
 /** The coach columns Stealth mode leaves in: hidden scores never reach the prompt or the reply chips. */
 export function shownCoachMetrics(hidden: readonly StealthMetric[]): CoachMetric[] {
-  return COACH_METRICS.filter((metric) => !(hidden as readonly string[]).includes(metric));
+  return COACH_METRICS.filter((metric) => !isOneOf(hidden, metric));
 }
 
 export function isCoachMetric(value: string): value is CoachMetric {
-  return (COACH_METRICS as readonly string[]).includes(value);
+  return isOneOf(COACH_METRICS, value);
 }
 
 export function coachMetricValue(day: DayRecord, metric: CoachMetric): number | null {

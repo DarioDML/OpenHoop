@@ -2,6 +2,7 @@ import type { DayRecord } from '@openhoop/core';
 import { render, screen } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
 import { Platform } from 'react-native';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import { NO_FEELING_LOGS } from '@/data/feelingFirst';
 import { createFixtureDays } from '@/data/fixtureSource';
@@ -63,7 +64,7 @@ afterEach(() => {
 
 describe.each([80, 20])('one Load target at readiness %d', (readiness) => {
   const days = daysAt(readiness);
-  const latest = days[index] as DayRecord;
+  const latest = itemAt(days, index);
   const aim = aimAt(days, index, NO_FEELING_LOGS);
   const usual = loadBandAt(days, index);
   if (aim === null || usual === null) throw new Error('the fixture has no load target');
@@ -126,7 +127,7 @@ describe.each([80, 20])('one Load target at readiness %d', (readiness) => {
     const pastAim = aimAt(past, at, NO_FEELING_LOGS);
     if (pastAim === null) throw new Error('the fixture has no load target');
     const shown = displayLoadRange(pastAim.low, pastAim.high);
-    mockParams = { day: (past[at] as DayRecord).day, range: 'day' };
+    mockParams = { day: itemAt(past, at).day, range: 'day' };
     await show(<ReadinessScreen />, past);
     expect(screen.getByTestId('card-load-target-range')).toHaveTextContent(`${shown.low}–${shown.high}`);
   });

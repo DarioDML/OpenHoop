@@ -686,8 +686,7 @@ export class AppController {
     const change = this.quietRun?.hidesProgress === true && wanted.syncProgress !== undefined ? { ...wanted, syncProgress: null } : wanted;
     this.snapshot = { ...this.snapshot, ...change };
     if (changesAppData(change)) this.appDataCache = null;
-    const listeners = this.listenerSnapshot;
-    for (let i = 0; i < listeners.length; i++) (listeners[i] as () => void)();
+    for (const listener of this.listenerSnapshot) listener();
   }
 
   private patchDevice(): void {

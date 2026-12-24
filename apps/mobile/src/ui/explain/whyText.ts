@@ -2,7 +2,7 @@ import { LOAD_MIN_VALID_MINUTES } from '@openhoop/analytics';
 
 import { formatWeekday } from '@/data/activityDerived';
 import { setAsideText, type MissingExplanation } from '@/data/explainMissing';
-import { remaining, type BuildingTerm, type Progress } from '@/data/progress';
+import { isBuildingTerm, remaining, type Progress } from '@/data/progress';
 import { TERMS } from '@/data/terms';
 import type { Language } from '@/data/types';
 import { countKey, reasonText } from '@/i18n';
@@ -67,13 +67,13 @@ function expectedBody(t: TFunction, progress: Progress): string {
 
 function needsNightsRows(t: TFunction, language: Language, expl: MissingExplanation): WhyRow[] {
   const { progress, term } = expl;
-  if (progress === null) return [row('cause', 'target', 'pink', t('why.nights.title'), t('why.need.generic'))];
+  if (progress === null || !isBuildingTerm(term)) return [row('cause', 'target', 'pink', t('why.nights.title'), t('why.need.generic'))];
   const cause = row(
     'cause',
     'target',
     'pink',
     t(progress.unit === 'nights' ? 'why.nights.title' : 'why.days.title'),
-    t(`why.need.${term as BuildingTerm}`, { need: progress.need, have: progress.have }),
+    t(`why.need.${term}`, { need: progress.need, have: progress.have }),
     { dots: progress },
   );
   if (expl.expectedDay === null) return [cause];

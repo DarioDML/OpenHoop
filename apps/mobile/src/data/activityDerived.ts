@@ -1,5 +1,6 @@
 import { zoneIndex, type ZoneFloors } from '@openhoop/analytics';
 import type { ActivityRow, DayRecord, WorkoutRecord } from '@openhoop/core';
+import { isOneOf, keysOf } from '@openhoop/protocol/guards';
 
 import type { HcStepsDay } from '@/lib/healthConnectMapping';
 
@@ -275,7 +276,7 @@ export function achievements(days: readonly DayRecord[], activities: readonly Ac
     }),
   };
   const out: Achievement[] = [];
-  (Object.keys(TIERS) as AchievementGroup[]).forEach((group) => {
+  keysOf(TIERS).forEach((group) => {
     TIERS[group].forEach((target, index) => {
       out.push({ id: `${group}-${target}`, group, tier: index + 1, target, current: currents[group], unlocked: currents[group] >= target });
     });
@@ -287,7 +288,7 @@ export const ACTIVITY_TYPES = ['running', 'walking', 'cycling', 'swimming', 'str
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
 export function parseActivityType(value: string | string[] | undefined): ActivityType {
-  return typeof value === 'string' && (ACTIVITY_TYPES as readonly string[]).includes(value) ? (value as ActivityType) : 'other';
+  return isOneOf(ACTIVITY_TYPES, value) ? value : 'other';
 }
 
 export function formatElapsed(totalSeconds: number): string {

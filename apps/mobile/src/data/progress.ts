@@ -12,6 +12,7 @@ import {
 import type { SkinNight } from '@openhoop/analytics';
 import { SKIN_BASELINE_MIN_DAYS, STRESS_HISTORY_DAYS } from '@openhoop/core/thresholds';
 import type { DayRecord } from '@openhoop/core';
+import { isOneOf } from '@openhoop/protocol/guards';
 
 import type { TermId } from './terms';
 import { MIN_BASELINE_NIGHTS, addDays, metricValue } from './derived';
@@ -28,7 +29,7 @@ export const BUILDING_TERMS = ['readiness', 'consistency', 'normalRange', 'skinT
 export type BuildingTerm = (typeof BUILDING_TERMS)[number];
 
 export function isBuildingTerm(term: TermId): term is BuildingTerm {
-  return (BUILDING_TERMS as readonly string[]).includes(term);
+  return isOneOf(BUILDING_TERMS, term);
 }
 
 function earlier(days: readonly DayRecord[], index: number): DayRecord[] {
