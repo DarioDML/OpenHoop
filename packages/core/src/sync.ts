@@ -670,12 +670,11 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       headMissed = false;
     };
     /** After the end of a chunk that is stored already. The first time the records before it are its own, later they belong to the next chunk. */
-    const keepHeadOfNext = (): void => {
+    const keepHeadOfNext = (integrity: number): void => {
       if (storedKeys === null) {
         storedKeys = new Set(head.map(({ packet }) => recordKey(packet)));
-        head = [];
-      }
-      headMissed = head.length > 0;
+        forgetHead();
+      } else headMissed ||= head.length > 0 || integrity !== chunkBaseline;
     };
 
     const restart = async (): Promise<SyncStop | null> => {
@@ -688,6 +687,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       reRequests += 1;
       const drained = await drainUntilQuiet();
       if (drained !== 'quiet') return drained;
+      chunkBaseline = session.integrityErrors;
       request();
       return null;
     };
@@ -782,7 +782,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           if (!reacknowledged && token !== undefined && lastEndToken !== null && sameBytes(token, lastEndToken)) {
             // Already committed by a sync that lost its acknowledgement, so acknowledging it trims nothing unread.
             reacknowledged = true;
-            keepHeadOfNext();
+            keepHeadOfNext(integrity);
             try {
               await session.acknowledgeHistory(token);
             } catch (error) {
@@ -875,8 +875,10 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         try {
           if (!damaged) await commit(tally, endToken);
           else if (!stored) await commitSkipped(tally, endToken);
-          if (!forgotDamage) await forgetDamagedPart(store, deviceId);
-          forgotDamage = true;
+          if (!stored && !forgotDamage) {
+            await forgetDamagedPart(store, deviceId);
+            forgotDamage = true;
+          }
         } catch (error) {
           await abortTransfer();
           throw error;
@@ -885,11 +887,14 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         if (stored) {
           open = false;
           head = [...head, ...historyFrames(tally)].filter((frame) => !isStored(frame));
-          keepHeadOfNext();
-        } else forgetHead();
-        tally = stored ? carryOver(tally, rules) : emptyTally(rules);
-        broken = null;
-        damagedAttempts = 0;
+          keepHeadOfNext(integrity);
+          tally = carryOver(tally, rules);
+        } else {
+          forgetHead();
+          tally = emptyTally(rules);
+          broken = null;
+          damagedAttempts = 0;
+        }
         chunkBaseline = integrity;
         totals.chunks += 1;
         progress();

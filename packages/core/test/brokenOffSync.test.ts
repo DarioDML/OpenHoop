@@ -44,7 +44,8 @@ interface Run {
   acknowledged: string[];
 }
 
-async function sync(script: (command: number, emit: Emit, transport: FakeTransport) => void, opts: Partial<SyncOptions> = {}): Promise<Run> {
+/** `script` answers a request for history. Once a chunk is acknowledged there is nothing left. */
+async function sync(script: (emit: Emit, transport: FakeTransport) => void, opts: Partial<SyncOptions> = {}): Promise<Run> {
   const transport = new FakeTransport();
   const acknowledged: string[] = [];
   scriptBand(transport, {
@@ -52,8 +53,11 @@ async function sync(script: (command: number, emit: Emit, transport: FakeTranspo
     onCommand: (out, emit) => {
       if (out.command !== 22 && out.command !== 23) return false;
       emit(GATT.cmdFromStrap, reply(out));
-      if (out.command === 23) acknowledged.push(toHex(out.args.slice(1, 9)));
-      script(out.command, emit, transport);
+      if (out.command === 22) script(emit, transport);
+      else {
+        acknowledged.push(toHex(out.args.slice(1, 9)));
+        send(emit, [historyComplete(NOW_S)]);
+      }
       return true;
     },
   });
@@ -65,19 +69,19 @@ async function sync(script: (command: number, emit: Emit, transport: FakeTranspo
 const send = (emit: Emit, frames: readonly Uint8Array[]): void => {
   for (const frame of frames) emit(GATT.dataFromStrap, frame);
 };
-const healthy = (command: number, emit: Emit): void => send(emit, command === 22 ? withEvent : [historyComplete(NOW_S)]);
+const healthy = (emit: Emit): void => send(emit, withEvent);
 const eventTimes = async (): Promise<number[]> => (await store.eventsOf(deviceId, [EVENT])).map((row) => row.t);
 const count = async (table: 'events' | 'battery_pack_events' | 'console_log' | 'samples_1hz' | 'raw_chunks'): Promise<number> => (await store.driver.all<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))[0]?.n ?? 0;
 
 describe('a sync that breaks off in the middle of a chunk', () => {
   const abort = new AbortController();
   it.each([
-    { stop: 'disconnect', script: (_: number, emit: Emit, transport: FakeTransport): void => { send(emit, withEvent.slice(0, 8)); transport.dropLink(); } },
-    { stop: 'disconnect', script: (_: number, emit: Emit, transport: FakeTransport): void => { send(emit, withEvent.slice(0, 8)); clock.schedule(2_000, () => transport.dropLink()); } },
-    { stop: 'abort', script: (_: number, emit: Emit): void => { send(emit, withEvent.slice(0, 8)); abort.abort(); }, signal: abort.signal },
-    { stop: 'idle', script: (_: number, emit: Emit): void => send(emit, withEvent.slice(0, 8)) },
-    { stop: 'corrupt', script: (_: number, emit: Emit): void => send(emit, withEvent.map((frame, i) => (i === 1 ? damaged(frame) : frame))) },
-    { stop: 'pending', script: (_: number, emit: Emit): void => send(emit, withEvent.slice(1)) },
+    { stop: 'disconnect', script: (emit: Emit, transport: FakeTransport): void => { send(emit, withEvent.slice(0, 8)); transport.dropLink(); } },
+    { stop: 'disconnect', script: (emit: Emit, transport: FakeTransport): void => { send(emit, withEvent.slice(0, 8)); clock.schedule(2_000, () => transport.dropLink()); } },
+    { stop: 'abort', script: (emit: Emit): void => { send(emit, withEvent.slice(0, 8)); abort.abort(); }, signal: abort.signal },
+    { stop: 'idle', script: (emit: Emit): void => send(emit, withEvent.slice(0, 8)) },
+    { stop: 'corrupt', script: (emit: Emit): void => send(emit, withEvent.map((frame, i) => (i === 1 ? damaged(frame) : frame))) },
+    { stop: 'pending', script: (emit: Emit): void => send(emit, withEvent.slice(1)) },
   ])('keeps the band events that arrived intact and acknowledges nothing: $stop', async ({ stop, script, signal }) => {
     const { result, acknowledged } = await sync(script, signal === undefined ? {} : { signal });
     expect(result.stoppedBy).toBe(stop);
@@ -95,30 +99,31 @@ describe('a sync that breaks off in the middle of a chunk', () => {
     expect(await count('battery_pack_events')).toBe(1);
   });
 
+  const frames = async (): Promise<number> => (await store.driver.all<{ n: number }>('SELECT COALESCE(SUM(frame_count), 0) AS n FROM raw_chunks'))[0]?.n ?? 0;
+
   it('does not store the same events again each time it breaks off', async () => {
-    const cut = (_: number, emit: Emit): void => send(emit, withEvent.slice(0, 8));
+    const cut = (emit: Emit): void => send(emit, withEvent.slice(0, 8));
     await sync(cut);
-    const chunks = await count('raw_chunks');
-    await sync((_, emit) => send(emit, [event(T0 + 50), ...withEvent.slice(0, 8)]));
+    expect(await frames()).toBe(3);
+    await sync((emit) => send(emit, [event(T0 + 50), ...withEvent.slice(0, 8)]));
     expect(await eventTimes()).toEqual([T0 + 3, T0 + 50]);
     await sync(cut);
-    expect(chunks).toBe(1);
-    expect(await count('raw_chunks')).toBe(2);
+    expect(await frames()).toBe(4);
   });
 
   it('does not pass for a sync that brought history', async () => {
-    await sync((command, emit) => send(emit, command === 22 ? chunk : [historyComplete(NOW_S)]));
+    await sync((emit) => send(emit, chunk));
     const before = await store.getSyncState(deviceId);
     const missing = await loadMissingRecords(store, deviceId);
     clock.advance(3_600_000);
-    await sync((_, emit) => send(emit, [...biometricChunk(1, { firstT: T0 + 100, count: 10 }).slice(0, 4), event(T0 + 102)]));
+    await sync((emit) => send(emit, [...biometricChunk(1, { firstT: T0 + 100, count: 10 }).slice(0, 4), event(T0 + 102)]));
     expect(await eventTimes()).toEqual([T0 + 102]);
     expect(await store.getSyncState(deviceId)).toEqual(before);
     expect(await loadMissingRecords(store, deviceId)).toBe(missing);
   });
 
   it('keeps no event from before the owner date', async () => {
-    await sync((_, emit) => send(emit, [...chunk.slice(0, 3), event(T0 - 5_000)]));
+    await sync((emit) => send(emit, [...chunk.slice(0, 3), event(T0 - 5_000)]));
     expect(await count('events')).toBe(0);
     expect(await count('raw_chunks')).toBe(0);
   });
@@ -132,7 +137,7 @@ describe('a chunk that holds only events for a while', () => {
 
   it('is waited for when a slow band is still sending it', async () => {
     const events = Array.from({ length: 40 }, (_, i) => event(T0 - 100 + i));
-    const { result, acknowledged } = await sync((command, emit) => (command === 22 ? slowly(emit, [...(start === undefined ? [] : [start]), ...events, ...records], 900) : send(emit, [historyComplete(NOW_S)])));
+    const { result, acknowledged } = await sync((emit) => slowly(emit, [...(start === undefined ? [] : [start]), ...events, ...records], 900));
     expect(result).toMatchObject({ stoppedBy: 'complete', chunks: 1, samples: 10 });
     expect(acknowledged).toEqual([toHex(token(0))]);
     expect(await count('events')).toBe(40);
@@ -140,7 +145,7 @@ describe('a chunk that holds only events for a while', () => {
 
   it('is given up in the end when only events keep coming', async () => {
     const started = clock.now();
-    const { result } = await sync((_, emit) => slowly(emit, [...chunk.slice(0, 5), ...Array.from({ length: 400 }, (__, i) => event(T0 + 20 + i))], 2_000));
+    const { result } = await sync((emit) => slowly(emit, [...chunk.slice(0, 5), ...Array.from({ length: 400 }, (_, i) => event(T0 + 20 + i))], 2_000));
     expect(result.stoppedBy).toBe('idle');
     expect(clock.now() - started).toBeLessThan(180_000);
   });
