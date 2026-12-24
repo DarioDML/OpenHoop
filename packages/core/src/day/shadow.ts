@@ -29,18 +29,37 @@ export function activeAlgos(versions: ActiveVersions): ActiveAlgos {
   };
 }
 
-export function runSlot<I, O>(
-  slot: AlgoSlot<I, O>,
-  active: AlgoVersion<I, O>,
+export interface SlotResult<O, B> {
+  output: O;
+  /** Null when the version in use has no `explain`. */
+  breakdown: B | null;
+}
+
+export function runSlot<I, O, B>(
+  slot: AlgoSlot<I, O, B>,
+  active: AlgoVersion<I, O, B>,
+  input: I,
+  metric: CandidateMetric,
+  sink: ShadowSink | null,
+  valueOf?: (output: O) => ShadowNumber,
+): O {
+  return explainSlot(slot, active, input, metric, sink, valueOf).output;
+}
+
+export function explainSlot<I, O, B>(
+  slot: AlgoSlot<I, O, B>,
+  active: AlgoVersion<I, O, B>,
   input: I,
   metric: CandidateMetric,
   sink: ShadowSink | null,
   valueOf: (output: O) => ShadowNumber = (output) => slot.valueOf(output),
-): O {
-  const output = active.run(input);
-  if (sink === null || !sink.wants(metric)) return output;
-  const report = (algo: string, probe: string | null, result: O): void => {
-    const { value, reason, features } = valueOf(result);
+): SlotResult<O, B> {
+  const breakdown = active.explain?.(input) ?? null;
+  const output = breakdown === null ? active.run(input) : breakdown.outcome;
+  const result: SlotResult<O, B> = { output, breakdown };
+  if (sink === null || !sink.wants(metric)) return result;
+  const report = (algo: string, probe: string | null, reported: O): void => {
+    const { value, reason, features } = valueOf(reported);
     sink.add(metric, { algo, probe, value, reason, features });
   };
   for (const version of [slot.current, ...slot.candidates]) {
@@ -50,7 +69,7 @@ export function runSlot<I, O>(
   for (const fitted of slot.fitted) {
     sink.add(metric, { algo: fitted.algo, probe: null, value: null, reason: null, features: fitted.features(input) });
   }
-  return output;
+  return result;
 }
 
 export function shadowCollector(only: CandidateMetric | null = null): { sink: ShadowSink; values: () => ShadowValues } {
