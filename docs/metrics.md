@@ -52,6 +52,7 @@ The last 28 nights means something a little different for each value. Readiness:
 | Heart-rate recovery | C | Drop 60 and 120 seconds after a hard effort; the trend compares the mean of the first three with the last three of up to eight efforts, and less than 8 bpm apart is the same | `hrr.ts`, `apps/mobile/src/data/trainingTrends.ts` | Fecchio 2019, Mongin 2023, Buchheit 2014; Cole 1999 for one minute |
 | [Calories](metrics/calories.md) | C | Heart rate equation in active minutes, else resting energy plus walking or other wrist movement | `energy.ts`, `motion.ts` | Keytel 2005, Mifflin 1990, Moore 2021, Wei 2025 (open data) |
 | Brisk minutes | C | Minutes at 100 steps a minute or more | `cadence.ts` | Tudor-Locke 2018 |
+| Moving minutes | C | Awake minutes with a mean wrist motion of 0.30 g over 3 minutes, or 70 steps or more | `motion.ts` | own design, chosen on Capture-24 (Chan Chang 2021) |
 | [Strength](metrics/strength.md) | C/D | Volume, estimated 1RM, session rating, rep suggestion from motion | `strengthMotion.ts` (motion), `apps/mobile/src/data/strength.ts` | Epley 1985, Reynolds 2006, Mayhew 2008, Zourdos 2016, Haddad 2017 |
 | [VO₂ max, healthspan, body age](metrics/healthspan.md) | C | Heart rate ratio; pillars; effective age; fitness age and Phenotypic Age | `healthspan.ts`, `effectiveAge.ts`, `bodyAge.ts` | Uth 2004, Loe 2016, Castagna 2022, Molina-Garcia 2022, Loe 2013, Levine 2018, Spiegelhalter 2016, Yin 2017, Windred 2024, Paluch 2022, Arem 2015, Momma 2022, Zhang 2016 |
 

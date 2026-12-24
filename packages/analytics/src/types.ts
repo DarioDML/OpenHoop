@@ -65,6 +65,7 @@ export const ALGO = {
   loadTrend: 'load.trend-ewma@2',
   hrRecovery: 'hrr.post-effort@1',
   cadence: 'cadence.minute@1',
+  moving: 'moving.motion3m@1',
   maxHr: 'hrmax.profile@1',
   vo2max: 'vo2max.uth@3',
   sessionLoad: 'strength.session-rpe@1',

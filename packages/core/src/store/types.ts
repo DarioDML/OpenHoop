@@ -182,6 +182,12 @@ export interface CadenceRecord {
   measuredMin: number;
 }
 
+export interface MovingRecord {
+  algo: string;
+  minutes: number;
+  measuredMin: number;
+}
+
 export interface StageEpochRow {
   t: number;
   stage: SleepStage;
@@ -272,6 +278,7 @@ export interface DayRecord {
   loadTrend?: LoadTrendRecord;
   hrRecovery?: HrRecoveryRecord;
   cadence?: CadenceRecord | null;
+  moving?: MovingRecord | null;
   activeMinutes?: ActiveMinutes | null;
   stress?: StressDay | null;
   worn?: Derived;

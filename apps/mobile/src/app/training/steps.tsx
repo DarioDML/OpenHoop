@@ -208,6 +208,22 @@ export default function StepsScreen() {
         </Card>
       ) : null}
 
+      {record?.moving ? (
+        <Card testID="steps-moving" style={{ gap: spacing.md }}>
+          <MetricName
+            target={{ term: 'movingMinutes', index: days.indexOf(record), shown: { value: fmt(record.moving.minutes), unit: t('cadence.minutes'), reason: null } }}
+            variant="cardTitle"
+            testID="steps-moving-name"
+          />
+          <Num size={40} unit={t('cadence.minutes')} testID="steps-moving-minutes">
+            {fmt(record.moving.minutes)}
+          </Num>
+          <AppText variant="caption" muted testID="steps-moving-measured">
+            {t('moving.measured', { count: fmt(record.moving.measuredMin) })}
+          </AppText>
+        </Card>
+      ) : null}
+
       <Card testID="steps-days-card" style={{ gap: spacing.md }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <AppText variant="cardTitle" testID="steps-days-title">

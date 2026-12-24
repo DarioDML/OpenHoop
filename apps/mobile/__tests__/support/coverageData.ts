@@ -60,6 +60,7 @@ function demoDays(): DayRecord[] {
       heartRate: { ...day.heartRate, awakeAvg: 80 },
       hrRecovery: { algo: 'hrr.post-effort@1', events: [{ stopT: workout.end, peakHr: 170, hrr60: 20, hrr120: 40 }] },
       cadence: { algo: 'cadence.minute@1', briskMin: 30, vigorousMin: 10, measuredMin: 600 },
+      moving: { algo: 'moving.motion3m@1', minutes: 85, measuredMin: 900 },
       sleep: { ...day.sleep, periods, hrDip: measured(12), regularity: measured(80), bank: measured(1800) },
     };
   });

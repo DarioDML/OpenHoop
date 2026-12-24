@@ -424,6 +424,20 @@ describe('training trend rows', () => {
     expect(screen.queryByTestId('steps-cadence')).toBeNull();
   });
 
+  it('the steps screen shows moving minutes and says how they are counted', async () => {
+    const last = lastDay();
+    const list = [...days.slice(0, -1), { ...last, moving: { algo: 'moving.motion3m@1', minutes: 85, measuredMin: 910 } }];
+    await render(withAppData(<StepsScreen />, 'en', { days: list }));
+    expect(screen.getByTestId('steps-moving-minutes')).toHaveTextContent(/^85\s*min$/);
+    expect(screen.getByTestId('steps-moving-measured')).toHaveTextContent('Out of 910 awake minutes with movement data');
+    await fireEvent.press(screen.getByTestId('steps-moving-name'));
+    expect(screen.getByText('Walking, housework, cycling and other movement, not only brisk steps.')).toBeTruthy();
+    await render(withAppData(<StepsScreen />, 'nl', { days: list }));
+    expect(screen.getByText('Beweegminuten')).toBeTruthy();
+    await render(withAppData(<StepsScreen />, 'en', { days }));
+    expect(screen.queryByTestId('steps-moving')).toBeNull();
+  });
+
   it('confirming a possible workout twice saves it once', async () => {
     const last = lastDay();
     const start = last.start + 10 * 3_600;

@@ -67,6 +67,7 @@
   "find.kw.term.zones": "heart-rate zones zone 1 zone 5 time per zone",
   "find.kw.term.hrRecovery": "heart-rate recovery after effort 1 minute 2 minutes",
   "find.kw.term.cadence": "brisk minutes cadence steps a minute",
+  "find.kw.term.movingMinutes": "moving minutes active movement housework walking cycling",
   "find.kw.term.calories": "calories energy kcal burned active calories resting calories calorie split",
   "find.kw.term.wearTime": "time worn wear time on wrist",
   "find.kw.term.heartRate": "pulse bpm 24 hours movement motion",

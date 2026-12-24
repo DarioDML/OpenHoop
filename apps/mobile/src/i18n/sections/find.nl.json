@@ -67,6 +67,7 @@
   "find.kw.term.zones": "hartslagzones zone 1 zone 5 tijd per zone",
   "find.kw.term.hrRecovery": "hartslagherstel na inspanning 1 minuut 2 minuten",
   "find.kw.term.cadence": "stevige minuten cadans stappen per minuut",
+  "find.kw.term.movingMinutes": "beweegminuten bewegen beweging huishouden wandelen fietsen",
   "find.kw.term.calories": "calorieën energie kcal verbrand actieve calorieën calorieën in rust calorieverdeling",
   "find.kw.term.wearTime": "gedragen tijd draagtijd om de pols",
   "find.kw.term.heartRate": "pols bpm 24 uur beweging",
