@@ -1,4 +1,4 @@
-import { ByteBoundsError, ByteReader, attempt, readSlice, uint16At, uint32At } from './bytes';
+import { ByteBoundsError, ByteReader, attempt, readSlice } from './bytes';
 import { commandName } from './commands';
 import type { FirmwareVersion, SigprocVersion } from './firmware';
 import { validateFrame } from './framing';
@@ -10,6 +10,7 @@ import type { RecordBody } from './records';
 import { decodeRecord, rrList } from './records';
 import type { FieldIndex } from './schema';
 import { lengthOf, offsetOf, readValue, schema, spec } from './schema';
+import { uint16Unchecked } from './uncheckedReads';
 
 export const HELLO_LOCK_BIT = 0x40;
 export const HELLO_LOCK_UNINIT_BIT = 0x80;
@@ -358,11 +359,22 @@ const REC_SUBSEC_END = REC_SUBSEC_OFF + 2;
 
 function decodeDataRecordDirect(raw: Uint8Array, packetType: 43 | 47): Packet {
   const bodyEnd = raw.length - 4;
+  if (bodyEnd < REC_REQUIRED_END) return unknownPacket(packetType);
+  // Read in place: a helper call for each number costs about 5% of decoding a second of history without a JIT.
   const layout = raw[REC_LAYOUT_OFF];
-  if (bodyEnd < REC_REQUIRED_END || layout === undefined) return unknownPacket(packetType);
-  const recordIndex = uint32At(raw, REC_INDEX_OFF);
-  const unixS = uint32At(raw, REC_UNIX_S_OFF);
-  const subsec = bodyEnd >= REC_SUBSEC_END ? uint16At(raw, REC_SUBSEC_OFF) : 0;
+  const i0 = raw[REC_INDEX_OFF];
+  const i1 = raw[REC_INDEX_OFF + 1];
+  const i2 = raw[REC_INDEX_OFF + 2];
+  const i3 = raw[REC_INDEX_OFF + 3];
+  const s0 = raw[REC_UNIX_S_OFF];
+  const s1 = raw[REC_UNIX_S_OFF + 1];
+  const s2 = raw[REC_UNIX_S_OFF + 2];
+  const s3 = raw[REC_UNIX_S_OFF + 3];
+  if (layout === undefined || i0 === undefined || i1 === undefined || i2 === undefined || i3 === undefined) return unknownPacket(packetType);
+  if (s0 === undefined || s1 === undefined || s2 === undefined || s3 === undefined) return unknownPacket(packetType);
+  const recordIndex = (i0 | (i1 << 8) | (i2 << 16) | (i3 << 24)) >>> 0;
+  const unixS = (s0 | (s1 << 8) | (s2 << 16) | (s3 << 24)) >>> 0;
+  const subsec = bodyEnd >= REC_SUBSEC_END ? uint16Unchecked(raw, REC_SUBSEC_OFF) : 0;
   return {
     kind: 'record',
     packetType,
@@ -374,7 +386,6 @@ function decodeDataRecordDirect(raw: Uint8Array, packetType: 43 | 47): Packet {
   };
 }
 
-const PACKET_TYPE_AT = 8;
 const SHORTEST_FRAME = 13;
 
 export function decodeFrame(raw: Uint8Array): Packet {
@@ -384,7 +395,7 @@ export function decodeFrame(raw: Uint8Array): Packet {
 
 // Only for frames that already passed validateFrame, such as the ones Reassembler hands out; anything else must go through decodeFrame.
 export function decodeValidatedFrame(raw: Uint8Array): Packet {
-  const packetType = raw[PACKET_TYPE_AT];
+  const packetType = raw[8];
   if (raw.length < SHORTEST_FRAME || packetType === undefined) throw new ByteBoundsError(0, SHORTEST_FRAME, raw.length);
   if (packetType === 47 || packetType === 43) {
     return decodeDataRecordDirect(raw, packetType);

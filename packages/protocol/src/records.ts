@@ -1,5 +1,11 @@
-import { ByteReader, float32At, int16At, uint16At } from './bytes';
+import { ByteReader, viewOf } from './bytes';
 import { maxOf, offsetOf, readValue, relOf, schema, spec } from './schema';
+import { float32Unchecked, int16Unchecked, uint16Unchecked } from './uncheckedReads';
+
+// Bound here because a call through an import is a property read each time once the modules are bundled for the phone.
+const u16 = uint16Unchecked;
+const i16 = int16Unchecked;
+const f32 = float32Unchecked;
 
 export type BandState = 'WAKE' | 'STILL' | 'SLEEP' | 'UP';
 
@@ -106,6 +112,7 @@ const BIO_SPO2_82_OFF = offsetOf(BIO_F, 'spo2_byte_82');
 const BIO_ACTIVITY = spec(BIO_F, 'activity_class');
 const BIO_ACTIVITY_OFF = offsetOf(BIO_F, 'activity_class');
 const BIO_ACTIVITY_ENUM = BIO_ACTIVITY.enum ?? {};
+const BIO_ACTIVITY_NAMES: readonly string[] = Array.from({ length: 256 }, (_, raw) => BIO_ACTIVITY_ENUM[String(raw)] ?? `raw_${raw}`);
 const BIO_HR_OFF = offsetOf(BIO_F, 'heart_rate');
 const BIO_HR_QUALITY_OFF = offsetOf(BIO_F, 'hr_quality');
 const BIO_RR_COUNT_OFF = offsetOf(BIO_F, 'rr_count');
@@ -131,6 +138,22 @@ const BIO_RR_MAX = schema.biometric.rrMax;
 const BIO_SPO2_MIN = schema.biometric.spo2Min;
 const BIO_SPO2_MAX = schema.biometric.spo2Max;
 
+const BIO_END = Math.max(
+  BIO_STATE_BITS_OFF + 1,
+  BIO_SPO2_82_OFF + 1,
+  BIO_ACTIVITY_OFF + 1,
+  BIO_HR_OFF + 1,
+  BIO_HR_QUALITY_OFF + 1,
+  BIO_RR_COUNT_OFF + 1,
+  BIO_STEPS_OFF + 2,
+  BIO_SKIN_TEMP_OFF + 2,
+  BIO_TEMP_AUX1_OFF + 2,
+  BIO_DYN_ACCEL_OFF + 4,
+  BIO_GRAV_X_OFF + 4,
+  BIO_GRAV_Y_OFF + 4,
+  BIO_GRAV_Z_OFF + 4,
+);
+
 const OPT_F = schema.optical.blockFields;
 const OPT_COUNT_REL = relOf(OPT_F, 'count');
 const OPT_COUNT_MAX = maxOf(OPT_F, 'count');
@@ -145,6 +168,20 @@ const OPT_DET_B_REL = relOf(OPT_F, 'detector_b');
 const OPT_RNG_B_REL = relOf(OPT_F, 'range_b');
 const OPT_OFF_B_REL = relOf(OPT_F, 'offset_b');
 
+const OPT_HEADERS_END = Math.max(...schema.optical.blockBases) + Math.max(
+  OPT_COUNT_REL + 1,
+  OPT_SRC_A_REL + 1,
+  OPT_DRV_A_REL + 2,
+  OPT_SRC_B_REL + 1,
+  OPT_DRV_B_REL + 2,
+  OPT_DET_A_REL + 1,
+  OPT_RNG_A_REL + 4,
+  OPT_OFF_A_REL + 2,
+  OPT_DET_B_REL + 1,
+  OPT_RNG_B_REL + 4,
+  OPT_OFF_B_REL + 2,
+);
+
 const COMPACT_F = schema.compactOptical.fields;
 const COMPACT_BASE = spec(COMPACT_F, 'base');
 const COMPACT_ACC = spec(COMPACT_F, 'acceptance_raw');
@@ -155,24 +192,27 @@ const ECG_QUALITY_OFF = offsetOf(schema.ecgRaw.status, 'quality');
 const ECG_COUNT_OFF = offsetOf(schema.ecgRaw.status, 'sample_count');
 
 function decodeBiometricRaw(raw: Uint8Array, bodyEnd: number): RecordBody {
+  if (bodyEnd < BIO_END) return LENGTH_ERROR;
   const stateBits = raw[BIO_STATE_BITS_OFF];
   const byte82 = raw[BIO_SPO2_82_OFF];
   const activityRaw = raw[BIO_ACTIVITY_OFF];
   const rrCount = raw[BIO_RR_COUNT_OFF];
   const heartRate = raw[BIO_HR_OFF];
   const hrQuality = raw[BIO_HR_QUALITY_OFF];
-  if (stateBits === undefined || byte82 === undefined || activityRaw === undefined || rrCount === undefined || heartRate === undefined || hrQuality === undefined) {
+  if (activityRaw === undefined) return LENGTH_ERROR;
+  const activityClass = BIO_ACTIVITY_NAMES[activityRaw];
+  if (activityClass === undefined || stateBits === undefined || byte82 === undefined || rrCount === undefined || heartRate === undefined || hrQuality === undefined) {
     return LENGTH_ERROR;
   }
   const bandIndex = (stateBits >> BIO_BAND_SHIFT) & BIO_BAND_MASK;
-  const skinSensorC = round4(uint16At(raw, BIO_SKIN_TEMP_OFF) * BIO_SKIN_TEMP_SCALE);
+  const skinSensorC = round4(u16(raw, BIO_SKIN_TEMP_OFF) * BIO_SKIN_TEMP_SCALE);
   const skinTempC =
     BIO_SKIN_VALID_LO !== undefined &&
     BIO_SKIN_VALID_HI !== undefined &&
     (skinSensorC < BIO_SKIN_VALID_LO || skinSensorC > BIO_SKIN_VALID_HI)
       ? null
       : skinSensorC;
-  const tempAux1Scaled = round4(int16At(raw, BIO_TEMP_AUX1_OFF) * BIO_TEMP_AUX1_SCALE);
+  const tempAux1Scaled = round4(i16(raw, BIO_TEMP_AUX1_OFF) * BIO_TEMP_AUX1_SCALE);
   const tempAux1C =
     BIO_TEMP_AUX1_LO !== undefined &&
     BIO_TEMP_AUX1_HI !== undefined &&
@@ -184,17 +224,17 @@ function decodeBiometricRaw(raw: Uint8Array, bodyEnd: number): RecordBody {
   for (let i = 0; i < rrLimit; i++) {
     const o = BIO_RR_OFFSET + 2 * i;
     if (o + 2 > bodyEnd) break;
-    const t = uint16At(raw, o);
+    const t = u16(raw, o);
     if (t !== 0) rrMs.push(t);
   }
   return {
     type: 'biometric',
     heartRate,
     rrMs,
-    stepCounter: uint16At(raw, BIO_STEPS_OFF),
-    activityClass: BIO_ACTIVITY_ENUM[String(activityRaw)] ?? `raw_${activityRaw}`,
-    dynamicAccelG: float32At(raw, BIO_DYN_ACCEL_OFF),
-    gravityG: [float32At(raw, BIO_GRAV_X_OFF), float32At(raw, BIO_GRAV_Y_OFF), float32At(raw, BIO_GRAV_Z_OFF)],
+    stepCounter: u16(raw, BIO_STEPS_OFF),
+    activityClass,
+    dynamicAccelG: f32(raw, BIO_DYN_ACCEL_OFF),
+    gravityG: [f32(raw, BIO_GRAV_X_OFF), f32(raw, BIO_GRAV_Y_OFF), f32(raw, BIO_GRAV_Z_OFF)],
     skinTempC,
     skinSensorC,
     spo2Byte82: byte82,
@@ -206,26 +246,29 @@ function decodeBiometricRaw(raw: Uint8Array, bodyEnd: number): RecordBody {
   };
 }
 
-function decodeOptical(r: ByteReader): RecordBody {
+function decodeOptical(raw: Uint8Array): RecordBody {
+  const r = new ByteReader(raw, raw.length - 4);
+  const view = viewOf(raw);
+  r.require(0, OPT_HEADERS_END);
   const { slotARel, slotBRel } = schema.optical;
   const blocks: OpticalBlock[] = [];
   let rateHz = 0;
   for (const base of schema.optical.blockBases) {
-    const count = r.u8(base + OPT_COUNT_REL);
+    const count = view.getUint8(base + OPT_COUNT_REL);
     if (count > OPT_COUNT_MAX) return LENGTH_ERROR;
     if (count > rateHz) rateHz = count;
     blocks.push({
       count,
-      sourceA: r.u8(base + OPT_SRC_A_REL),
-      driveA: r.u16(base + OPT_DRV_A_REL),
-      sourceB: r.u8(base + OPT_SRC_B_REL),
-      driveB: r.u16(base + OPT_DRV_B_REL),
-      detectorA: r.u8(base + OPT_DET_A_REL),
-      rangeA: r.u32(base + OPT_RNG_A_REL),
-      offsetA: r.i16(base + OPT_OFF_A_REL),
-      detectorB: r.u8(base + OPT_DET_B_REL),
-      rangeB: r.u32(base + OPT_RNG_B_REL),
-      offsetB: r.i16(base + OPT_OFF_B_REL),
+      sourceA: view.getUint8(base + OPT_SRC_A_REL),
+      driveA: view.getUint16(base + OPT_DRV_A_REL, true),
+      sourceB: view.getUint8(base + OPT_SRC_B_REL),
+      driveB: view.getUint16(base + OPT_DRV_B_REL, true),
+      detectorA: view.getUint8(base + OPT_DET_A_REL),
+      rangeA: view.getUint32(base + OPT_RNG_A_REL, true),
+      offsetA: view.getInt16(base + OPT_OFF_A_REL, true),
+      detectorB: view.getUint8(base + OPT_DET_B_REL),
+      rangeB: view.getUint32(base + OPT_RNG_B_REL, true),
+      offsetB: view.getInt16(base + OPT_OFF_B_REL, true),
       slotA: r.i32Array(base + slotARel, count),
       slotB: r.i32Array(base + slotBRel, count),
     });
@@ -310,7 +353,7 @@ export function decodeRecord(raw: Uint8Array, layout: number): RecordBody {
       case 18:
         return decodeBiometricRaw(raw, raw.length - 4);
       case 20:
-        return decodeOptical(new ByteReader(raw, raw.length - 4));
+        return decodeOptical(raw);
       case 16:
       case 17:
         return decodeEcg(new ByteReader(raw, raw.length - 4), layout);

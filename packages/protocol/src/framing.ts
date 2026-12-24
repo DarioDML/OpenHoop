@@ -1,7 +1,12 @@
-import { uint16At, uint32At } from './bytes';
+import { uint16At } from './bytes';
 import { crc16ModbusRange, crc32Range } from './crc';
+import { uint16Unchecked, uint32Unchecked } from './uncheckedReads';
 
 export { crc16Modbus, crc32 } from './crc';
+
+// Bound here for the same reason as in records.ts; used only once a frame's whole length is known to be there.
+const u16 = uint16Unchecked;
+const u32 = uint32Unchecked;
 
 const SOF = 0xaa;
 const FORMAT1 = 0x01;
@@ -17,25 +22,25 @@ export class FrameError extends Error {
 }
 
 function isValidFrameRange(raw: Uint8Array, offset: number, length: number): boolean {
-  if (length < MIN_FRAME) return false;
+  if (length < MIN_FRAME || offset + length > raw.length) return false;
   if (raw[offset] !== SOF || raw[offset + 1] !== FORMAT1) return false;
-  const declared = uint16At(raw, offset + 2);
+  const declared = u16(raw, offset + 2);
   if (declared + 8 !== length) return false;
   if ((declared - 4) % 4 !== 0) return false;
-  if (crc16ModbusRange(raw, offset, offset + 6) !== uint16At(raw, offset + 6)) return false;
-  return crc32Range(raw, offset + BODY_OFFSET, offset + length - 4) === uint32At(raw, offset + length - 4);
+  if (crc16ModbusRange(raw, offset, offset + 6) !== u16(raw, offset + 6)) return false;
+  return crc32Range(raw, offset + BODY_OFFSET, offset + length - 4) === u32(raw, offset + length - 4);
 }
 
 export function validateFrame(raw: Uint8Array): void {
   if (raw.length < MIN_FRAME) throw new FrameError('too short');
   if (raw[0] !== SOF || raw[1] !== FORMAT1) throw new FrameError('not a format-1 frame');
-  const declared = uint16At(raw, 2);
+  const declared = u16(raw, 2);
   if (declared + 8 !== raw.length) {
     throw new FrameError(`length mismatch: declared ${declared}, got ${raw.length - 8}`);
   }
   if ((declared - 4) % 4 !== 0) throw new FrameError('body not 4-aligned');
-  if (crc16ModbusRange(raw, 0, 6) !== uint16At(raw, 6)) throw new FrameError('header CRC16 mismatch');
-  if (crc32Range(raw, BODY_OFFSET, raw.length - 4) !== uint32At(raw, raw.length - 4)) {
+  if (crc16ModbusRange(raw, 0, 6) !== u16(raw, 6)) throw new FrameError('header CRC16 mismatch');
+  if (crc32Range(raw, BODY_OFFSET, raw.length - 4) !== u32(raw, raw.length - 4)) {
     throw new FrameError('body CRC32 mismatch');
   }
 }

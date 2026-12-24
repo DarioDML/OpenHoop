@@ -1,16 +1,11 @@
+import { ByteBoundsError } from './bytes';
 import { itemAt } from './guards';
 
 /*
  * The checksum loops run over every byte the band sends, on a phone engine without a JIT. Checking each table read made
- * them about 20% slower, so this file, and only this file, asserts that a read is in range instead of checking it.
+ * them about 20% slower, so they assert that a read is in range, as uncheckedReads.ts does, instead of checking it.
  * It is in range because the range is checked once before the loop and every table index is masked to the table's size.
  */
-
-function requireRange(data: Uint8Array, start: number, end: number): void {
-  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || start > end || end > data.length) {
-    throw new RangeError(`cannot take a checksum of bytes ${start} to ${end} of ${data.length}`);
-  }
-}
 
 const CRC16_TABLES: Uint16Array = (() => {
   const tables = new Uint16Array(4 * 256);
@@ -30,7 +25,7 @@ const CRC16_TABLES: Uint16Array = (() => {
 })();
 
 export function crc16ModbusRange(data: Uint8Array, start: number, end: number): number {
-  requireRange(data, start, end);
+  if ((start | 0) !== start || (end | 0) !== end || start < 0 || start > end || end > data.length) throw new ByteBoundsError(start, end - start, data.length);
   const t = CRC16_TABLES;
   let crc = 0xffff;
   let n = start;
@@ -71,7 +66,7 @@ const CRC32_TABLES: Uint32Array = (() => {
 
 // Slicing-by-8 using 32-bit DataView reads (far faster in both V8 JIT and --jitless/Hermes than 8 byte loads).
 export function crc32Range(data: Uint8Array, start: number, end: number, previous = 0): number {
-  requireRange(data, start, end);
+  if ((start | 0) !== start || (end | 0) !== end || start < 0 || start > end || end > data.length) throw new ByteBoundsError(start, end - start, data.length);
   const t = CRC32_TABLES;
   const len = end - start;
   let crc = ~previous;

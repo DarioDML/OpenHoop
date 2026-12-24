@@ -1,3 +1,5 @@
+import { int18ArrayUnchecked } from './uncheckedReads';
+
 export function toHex(b: Uint8Array): string {
   let out = '';
   for (const v of b) out += v.toString(16).padStart(2, '0');
@@ -46,8 +48,9 @@ export class ByteBoundsError extends RangeError implements ReadError {
   }
 }
 
+/** (x | 0) === x holds for whole numbers only, and costs far less than Number.isInteger without a JIT. */
 function fits(offset: number, wanted: number, available: number): boolean {
-  return Number.isInteger(offset) && Number.isInteger(wanted) && offset >= 0 && wanted >= 0 && offset + wanted <= available;
+  return (offset | 0) === offset && (wanted | 0) === wanted && offset >= 0 && wanted >= 0 && offset + wanted <= available;
 }
 
 export function viewOf(bytes: Uint8Array): DataView {
@@ -171,12 +174,13 @@ export class ByteReader {
     return this.view.getFloat32(o, true);
   }
 
-  private require(o: number, wanted: number): void {
+  require(o: number, wanted: number): void {
     if (!fits(o, wanted, this.length)) throw new ByteBoundsError(o, wanted, this.length);
   }
 
   private requireArray(o: number, count: number, size: number): void {
-    this.require(o, Number.isInteger(count) ? size * count : Number.NaN);
+    const wanted = (count | 0) === count ? size * count : Number.NaN;
+    if (!fits(o, wanted, this.length)) throw new ByteBoundsError(o, wanted, this.length);
   }
 
   i16Array(o: number, count: number): number[] {
@@ -190,16 +194,7 @@ export class ByteReader {
   /** Signed 18-bit samples, each in the low bits of three big-endian bytes. */
   i18Array(o: number, count: number): number[] {
     this.requireArray(o, count, 3);
-    const raw = this.raw;
-    const out = new Array<number>(count);
-    for (let i = 0, at = o; i < count; i++, at += 3) {
-      const high = raw[at];
-      const middle = raw[at + 1];
-      const low = raw[at + 2];
-      if (high === undefined || middle === undefined || low === undefined) throw new ByteBoundsError(at, 3, this.length);
-      out[i] = (((high << 16) | (middle << 8) | low) << 14) >> 14;
-    }
-    return out;
+    return int18ArrayUnchecked(this.raw, o, count);
   }
 
   i32Array(o: number, count: number): number[] {
