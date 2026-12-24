@@ -82,7 +82,7 @@ export async function phoneBoundSettings(read: (key: string) => Promise<string |
   if (!otherPhone) return { set, clearPrefixes: [] };
   set[NOTIFICATION_STATE_KEY] = '';
   const userData = await read(USER_DATA_KEY);
-  if (userData !== null) set[USER_DATA_KEY] = serializeUserData({ ...parseUserData(userData), backgroundSync: false });
+  if (recordOf(userData) !== null) set[USER_DATA_KEY] = serializeUserData({ ...parseUserData(userData), backgroundSync: false });
   const health = await read(HEALTH_CONNECT_STATE_KEY);
   if (health !== null) {
     set[HEALTH_CONNECT_STATE_KEY] = serializeHealthConnectState({ ...parseHealthConnectState(health), heartRateCursorS: null, heartRateRewrite: false, lastSync: null });
