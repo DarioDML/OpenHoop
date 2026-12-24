@@ -1,5 +1,5 @@
 import type { BondResult, Clock, DiscoveredDevice, GattService, Transport } from '@openhoop/core';
-import { GATT, concat, encodeEvent } from '@openhoop/protocol';
+import { GATT, concat, encodeBiometric, encodeEvent, toHex } from '@openhoop/protocol';
 import { DAMAGE_KINDS, damage, garbage, split, strangeFrame } from './mutate';
 import type { DamageKind, Splitter } from './mutate';
 import type { SeededRandom } from './random';
@@ -27,7 +27,24 @@ export interface ChaosPlan {
   failWrite: number;
   /** Drops the link once this many frames were passed on. */
   cutAfterFrames: number | null;
+  /** What happens to single frames of the history channel, counted from 0. */
+  faults?: ReadonlyMap<number, FrameFault>;
 }
+
+/**
+ * `repeat` sends a second copy after so many more frames, however long that takes. `early` lets a marker overtake the frames
+ * right before it, in the same moment. `live` puts a live record in front of the frame.
+ *
+ * Nobody can notice a record that never arrives, or one that comes long after the end of its chunk. So `lose` only takes
+ * a record that this connection brought before, and `delay` only moves markers.
+ */
+export type FrameFault =
+  | { kind: 'damage' }
+  | { kind: 'repeat'; after: number }
+  | { kind: 'early'; before: number }
+  | { kind: 'lose' }
+  | { kind: 'delay'; after: number }
+  | { kind: 'live'; unixS: number };
 
 export const CALM: ChaosPlan = {
   damage: { truncate: 0, flipBits: 0, headerCrc: 0, bodyCrc: 0, length: 0 },
@@ -81,6 +98,8 @@ const LATE_COPY_LIFE_MS = 1_000;
 const TYPE_OFFSET = 8;
 const RECORD_TYPE = 47;
 const MAX_RECORDS_LATE = 5;
+const LIVE_RECORD_TYPE = 43;
+const OVERTAKEN_MS = 100;
 
 /** Sits between a band that sends one whole frame per notification and the code under test, and spoils the link. */
 export class ChaosTransport implements Transport {
@@ -95,6 +114,9 @@ export class ChaosTransport implements Transport {
   private readonly listeners = new Map<string, Set<(data: Uint8Array) => void>>();
   private cancelFlush: (() => void) | null = null;
   private spontaneous = 0;
+  private historyFrames = 0;
+  private overtaken: Uint8Array[] = [];
+  private brought = new Set<string>();
 
   constructor(
     private readonly inner: Transport,
@@ -106,6 +128,8 @@ export class ChaosTransport implements Transport {
       this.held.clear();
       this.late = [];
       this.overdue = null;
+      this.overtaken = [];
+      this.brought.clear();
       this.listeners.clear();
       this.cancelFlush?.();
       this.cancelFlush = null;
@@ -115,6 +139,7 @@ export class ChaosTransport implements Transport {
   use(plan: ChaosPlan): void {
     this.plan = plan;
     this.framesLeft = plan.cutAfterFrames;
+    this.historyFrames = 0;
   }
 
   scan(timeoutMs: number): Promise<DiscoveredDevice[]> {
@@ -186,6 +211,10 @@ export class ChaosTransport implements Transport {
       this.relay(channel, strange);
     }
     const isRecord = frame[TYPE_OFFSET] === RECORD_TYPE;
+    if (this.plan.faults !== undefined) {
+      this.sendWithFault(this.plan.faults, channel, frame, isRecord);
+      return;
+    }
     const { overdue } = this;
     if (overdue !== null) {
       overdue.after -= 1;
@@ -199,6 +228,40 @@ export class ChaosTransport implements Transport {
       this.stats.reordered += 1;
       this.overdue = { frame, after: this.random.int(1, MAX_RECORDS_LATE) };
     } else {
+      this.relay(channel, frame);
+    }
+  }
+
+  private sendWithFault(faults: ReadonlyMap<number, FrameFault>, channel: string, frame: Uint8Array, isRecord: boolean): void {
+    const at = this.historyFrames;
+    this.historyFrames += 1;
+    if (isRecord && [...faults].some(([marker, fault]) => fault.kind === 'early' && at < marker && at >= marker - fault.before)) {
+      this.overtaken.push(frame);
+      this.clock.schedule(OVERTAKEN_MS, () => this.passOvertaken(channel));
+      return;
+    }
+    const fault = faults.get(at);
+    const known = toHex(frame);
+    if (fault?.kind === 'damage') {
+      this.stats.damaged += 1;
+      this.relay(channel, damage(frame, 'bodyCrc', this.random));
+    } else if (fault?.kind === 'delay' && !isRecord) {
+      this.late.push({ channel, frame, after: fault.after, expiresMs: Number.POSITIVE_INFINITY });
+    } else if (fault?.kind !== 'lose' || (isRecord && !this.brought.has(known))) {
+      if (fault?.kind === 'live') this.relay(channel, encodeBiometric({ packetType: LIVE_RECORD_TYPE, recordIndex: at, unixS: fault.unixS, heartRate: 60 }));
+      this.brought.add(known);
+      this.relay(channel, frame);
+      if (fault?.kind === 'repeat') {
+        this.stats.duplicated += 1;
+        this.late.push({ channel, frame, after: fault.after, expiresMs: Number.POSITIVE_INFINITY });
+      }
+    }
+    this.passOvertaken(channel);
+  }
+
+  private passOvertaken(channel: string): void {
+    for (const frame of this.overtaken.splice(0)) {
+      this.brought.add(toHex(frame));
       this.relay(channel, frame);
     }
   }
