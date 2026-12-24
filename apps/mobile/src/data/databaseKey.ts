@@ -18,6 +18,14 @@ export class DatabaseKeyError extends Error {
   }
 }
 
+/** The data in use still opens, but nothing shows that the phone holds its key for the next start. */
+export class DatabaseKeyNotKeptError extends DatabaseKeyError {
+  constructor() {
+    super();
+    this.name = 'DatabaseKeyNotKeptError';
+  }
+}
+
 export async function loadOrCreateDatabaseKey(host: DatabaseKeyHost): Promise<Uint8Array> {
   const existing = parseKeyHex(await host.read());
   if (existing !== null) return existing;
