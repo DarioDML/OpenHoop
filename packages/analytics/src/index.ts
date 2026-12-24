@@ -4,8 +4,8 @@ export { RR_ARTEFACT_BPM, RR_MEDIAN_SPAN, RR_NORMAL_NEIGHBOURS, cleanRr, cleanRr
 export type { RrCleaning } from './rr';
 export { beatTiming, noisyBeatTiming, relativeRuns, stepRuns } from './beatTiming';
 export type { BeatRun, BeatRuns, BeatTiming } from './beatTiming';
-export { HRV_BEAT_SHARE_PROBES, HRV_V2_MIN_BEAT_FRACTION, HRV_WINDOW_S, RHR_LOW_BLOCKS, nightlyHrv, nightlyHrvV1WithShare, nightlyHrvV2, restingHr, restingHrLow3, rmssdSeries, rmssdSeriesV2 } from './hrv';
-export type { HrvNight, RmssdPoint } from './hrv';
+export { HRV_BEAT_SHARE_PROBES, HRV_V2_MIN_BEAT_FRACTION, HRV_WINDOW_S, RHR_LOW_BLOCKS, explainHrvV1, explainHrvV2, nightlyHrv, nightlyHrvV1WithShare, nightlyHrvV2, restingHr, restingHrLow3, rmssdSeries, rmssdSeriesV2 } from './hrv';
+export type { HrvBreakdown, HrvNight, HrvWindow, HrvWindowRejection, RmssdPoint } from './hrv';
 export { RESP_CLEAR_SHARE, RESP_MIN_PEAK_FRACTION, respiratoryRate, respiratoryRateV2, respiratoryWindows, respiratoryWindowsV2 } from './respiratory';
 export type { RespiratoryNight, RespiratoryOptions, RespiratoryWindow } from './respiratory';
 export { nightlySpo2, spo2Percent, spo2Windows } from './spo2';
@@ -37,7 +37,12 @@ export {
   SLEEP_EFFICIENCY_GOOD,
   awakeMeanHr,
   debtMs,
+  explainSleepBank,
+  explainSleepConsistency,
+  explainSleepNeed,
+  explainSleepScore,
   heartRateDip,
+  ratioForScore,
   sleepBankS,
   sleepConsistency,
   sleepEfficiencyPct,
@@ -47,7 +52,7 @@ export {
   sleepScoreRaw,
   strainNeedMs,
 } from './sleepNeed';
-export type { ConsistencyNight } from './sleepNeed';
+export type { ConsistencyNight, SleepBankBreakdown, SleepBankNight, SleepConsistencyBreakdown, SleepNeedBreakdown, SleepScoreBreakdown, SleepScoreParts } from './sleepNeed';
 export {
   SRI_MAX_PAIRS,
   SRI_MIN_PAIRS,
@@ -60,11 +65,11 @@ export {
 } from './regularity';
 export type { SleepStateRun, StateInputs } from './regularity';
 export { awakeRestingHr } from './stress';
-export { READINESS_CALIBRATING_NIGHTS, READINESS_NIGHTS, READINESS_ONE_SD, READINESS_USUAL, READINESS_WEIGHTS, readiness, readinessNightsNeeded, readinessOwnRange } from './readiness';
-export type { ReadinessNight, ReadinessResult } from './readiness';
+export { READINESS_CALIBRATING_NIGHTS, READINESS_NIGHTS, READINESS_ONE_SD, READINESS_USUAL, READINESS_WEIGHTS, explainReadinessOwnRange, readiness, readinessNightsNeeded, readinessOwnRange } from './readiness';
+export type { ReadinessBreakdown, ReadinessComponent, ReadinessNight, ReadinessNightsCounted, ReadinessResult } from './readiness';
 export { COMPARISON_MIN_HELD_OUT, LOA_Z, agreement, chronologicalSplit, concordance, noWorse } from './agreement';
 export type { Agreement, Series } from './agreement';
-export { READINESS_V2_NIGHTS, readinessV2 } from './readiness';
+export { READINESS_V2_NIGHTS, explainReadinessV1, explainReadinessV2, readinessV2 } from './readiness';
 export {
   SKIN_V2_MIN_NIGHTS,
   SKIN_V2_NIGHTS,
@@ -88,8 +93,8 @@ export {
 export type { OffNightCheck, OffNightHistory, OffNightLevel, OffNightResult, OffNightSignal, OffNightValues } from './offNight';
 export { STAND_OUT_DAY_ALPHA, STAND_OUT_MAX, perValueAlpha, standOuts, studentTwoSided } from './standOut';
 export type { StandOutFinding, StandOutReading, StandOutResult } from './standOut';
-export { HRV_TREND_BAND_SD, HRV_TREND_LOOKBACK, HRV_TREND_MIN_NIGHTS, HRV_TREND_REFERENCE, HRV_TREND_WINDOW, hrvTrend, hrvTrendBand, hrvTrendInputs } from './hrvTrend';
-export type { HrvTrend, HrvTrendNight, HrvTrendStatus } from './hrvTrend';
+export { HRV_TREND_BAND_SD, HRV_TREND_LOOKBACK, HRV_TREND_MIN_NIGHTS, HRV_TREND_REFERENCE, HRV_TREND_WINDOW, explainHrvTrend, hrvTrend, hrvTrendBand, hrvTrendInputs } from './hrvTrend';
+export type { HrvTrend, HrvTrendBreakdown, HrvTrendNight, HrvTrendStatus } from './hrvTrend';
 export { CADENCE_BRISK_SPM, CADENCE_VIGOROUS_SPM, STEP_MODULUS, STEP_WRAP_MAX, cadenceMinutes, minuteCadence, stepDelta } from './cadence';
 export type { StepSample } from './cadence';
 export { MOVING_MEAN_G, MOVING_STEPS_PER_MIN, minuteMotion, movingMinutes } from './motion';
@@ -137,9 +142,12 @@ export {
   dayDose,
   dayLoad,
   defaultScaleDose,
+  doseByZone,
   doseFromSigmoidLoad,
+  explainDayDose,
   loadFromSum,
   loadModelFor,
+  loadOutcome,
   loadSum,
   minuteLoadTerm,
   sigmoidLoadFromDose,
@@ -148,17 +156,18 @@ export {
   sigmoidReserve,
   sumFromLoad,
 } from './load';
-export type { LoadModel, LoadSum } from './load';
+export type { DoseBreakdown, LoadModel, LoadSum, ZoneDose } from './load';
 export {
   LOAD_TREND_BAND,
   LOAD_TREND_FATIGUE_DAYS,
   LOAD_TREND_FITNESS_DAYS,
   LOAD_TREND_MIN_DOSES,
   LOAD_TREND_SEED_DAYS,
+  explainLoadTrend,
   loadTrend,
   loadTrendSeries,
 } from './loadTrend';
-export type { LoadTrend, LoadTrendPoint, LoadTrendState } from './loadTrend';
+export type { LoadTrend, LoadTrendBreakdown, LoadTrendPoint, LoadTrendState } from './loadTrend';
 export {
   HRR_EFFORT_RESERVE,
   HRR_HARD_WINDOW_S,

@@ -1,13 +1,14 @@
 import { ALGO, nightlySpo2 } from '@openhoop/analytics';
-import type { HrvNight, Outcome } from '@openhoop/analytics';
+import type { HrvBreakdown, HrvNight, Outcome } from '@openhoop/analytics';
 import type { DayRecord, Derived } from '../store/types';
 import { derive, mapOutcome, missing, unmeasuredAsMissing } from './derive';
 import type { DayInputs } from './inputs';
-import { runSlot } from './shadow';
+import { explainSlot, runSlot } from './shadow';
 
 export interface NightValues {
   part: Pick<DayRecord, 'hrv' | 'hrvBeatsRejected' | 'restingHr' | 'respiratoryRate' | 'respiratoryClearShare' | 'spo2'>;
   restingHrTonight: number | null;
+  hrv: HrvBreakdown | null;
 }
 
 function beatsRejected(hrv: Outcome<HrvNight>, algo: string): Derived {
@@ -29,11 +30,14 @@ export function nightValues(d: DayInputs): NightValues {
         spo2: missing('no-sleep', ALGO.spo2),
       },
       restingHrTonight: null,
+      hrv: null,
     };
   }
   const input = { samples, night: measured };
   const guarded = <T>(outcome: Outcome<T>): Outcome<T> => unmeasuredAsMissing(outcome, measured);
-  const hrv = guarded(runSlot(slots.hrv, versions.hrv, input, 'hrv', shadow, (o) => slots.hrv.valueOf(guarded(o))));
+  const explainedHrv = explainSlot(slots.hrv, versions.hrv, input, 'hrv', shadow, (o) => slots.hrv.valueOf(guarded(o)));
+  const hrv = guarded(explainedHrv.output);
+  const { breakdown } = explainedHrv;
   const rhr = guarded(runSlot(slots.restingHr, versions.restingHr, input, 'restingHr', shadow, (o) => slots.restingHr.valueOf(guarded(o))));
   const respiratory = guarded(
     runSlot(slots.respiratory, versions.respiratory, input, 'respiratory', shadow, (o) => slots.respiratory.valueOf(guarded(o))),
@@ -48,5 +52,6 @@ export function nightValues(d: DayInputs): NightValues {
       spo2: derive(unmeasuredAsMissing(nightlySpo2(samples, measured), measured)),
     },
     restingHrTonight: rhr.ok ? rhr.value : null,
+    hrv: breakdown === null ? null : { ...breakdown, outcome: guarded(breakdown.outcome) },
   };
 }

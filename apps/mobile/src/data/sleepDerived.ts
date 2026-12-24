@@ -1,7 +1,6 @@
-import { DEFAULT_CALIBRATION, STAGE_EPOCH_S, STRESS_HIGH_FROM, STRESS_MIN_DAY_WINDOWS, STRESS_WINDOW_S, sleepNeedMs, strainNeedMs, type Calibration, type SleepStage, type StageTotals } from '@openhoop/analytics';
+import { STAGE_EPOCH_S, STRESS_HIGH_FROM, STRESS_MIN_DAY_WINDOWS, STRESS_WINDOW_S, ratioForScore, type SleepStage, type StageTotals } from '@openhoop/analytics';
 import type { DayRecord, SleepPeriodRecord, StageEpochRow } from '@openhoop/core';
-import { carryOverDay, nextNightNeedInputs } from '@openhoop/core/night-need';
-import { MAIN_NIGHT_LATEST_TOD_S, ONGOING_GAP_S } from '@openhoop/core/thresholds';
+import { tonightNeedS, type NeedBreakdown } from '@openhoop/core/night-need';
 
 import { comingAlarmWake, shiftMinutes, type AlarmPlan, type WakeOverride } from './alarm';
 import { localMinutes, mainNightSpan, planBedtime, sleepEfficiency, type BedtimePlan } from './dailyDerived';
@@ -9,6 +8,9 @@ import { mean } from './derived';
 import type { HeartRatePoint } from './types';
 import type { SleepGoal, UserData } from './userData';
 import type { WeeklyPlan } from './weeklyPlan';
+
+export { ratioForScore };
+export { needBreakdown, tonightNeed, tonightNeedS, tonightSourceIndex, type NeedBreakdown } from '@openhoop/core/night-need';
 
 export type ContributorStatus = 'optimal' | 'sufficient' | 'poor';
 export type ContributorId = 'hoursVsNeed' | 'consistency' | 'efficiency' | 'sleepStress';
@@ -231,89 +233,6 @@ export function fallAsleepS(periods: readonly SleepPeriodRecord[]): number | nul
   return first.sleepOnset - first.bedOnset;
 }
 
-export interface NeedBreakdown {
-  totalS: number;
-  baselineS: number;
-  loadS: number;
-  debtS: number;
-  debtKnown: boolean;
-  napsS: number;
-  otherS: number;
-  load: number | null;
-  napCount: number;
-}
-
-const OTHER_TOLERANCE_S = 60;
-
-/** Rebuilds the stored need, which is for the night that ended this day: baseline + the previous day's debt + its load need - its naps. A day before a longer break adds nothing. */
-export function needBreakdown(days: readonly DayRecord[], index: number, calibration: Calibration = DEFAULT_CALIBRATION): NeedBreakdown | null {
-  const day = days[index];
-  const total = day?.sleep.need.value ?? null;
-  if (day === undefined || total === null) return null;
-  const previous = carryOverDay(days[index - 1] ?? null, day.day);
-  const baselineS = calibration.sleepBaselineMs / 1000;
-  const debtS = previous?.sleep.debt.value ?? 0;
-  const load = previous?.load.value ?? null;
-  const loadS = strainNeedMs(load ?? 0, calibration) / 1000;
-  const naps = previous?.sleep.periods.filter((p) => p.nap) ?? [];
-  const napsS = naps.reduce((sum, p) => sum + p.asleepS, 0);
-  const modelled = Math.max(0, baselineS + debtS + loadS - napsS);
-  const other = total - modelled;
-  return {
-    totalS: total,
-    baselineS,
-    loadS,
-    debtS,
-    debtKnown: previous !== null && previous.sleep.debt.value !== null,
-    napsS,
-    otherS: Math.abs(other) < OTHER_TOLERANCE_S ? 0 : other,
-    load,
-    napCount: naps.length,
-  };
-}
-
-export function tonightSourceIndex(days: readonly DayRecord[], index: number): number | null {
-  const day = days[index];
-  if (day === undefined) return null;
-  const ownNight = day.sleep.periods.some((p) => !p.nap);
-  const beforeCutoff = localMinutes(day.end - 1, day.tzOffsetS) * 60 < MAIN_NIGHT_LATEST_TOD_S;
-  if (index === days.length - 1 && !ownNight && beforeCutoff) return index > 0 ? index - 1 : null;
-  return index;
-}
-
-function startsTonight(period: SleepPeriodRecord, day: DayRecord): boolean {
-  return period.offset >= day.end - ONGOING_GAP_S && localMinutes(period.onset, day.tzOffsetS) * 60 >= MAIN_NIGHT_LATEST_TOD_S;
-}
-
-export function tonightNeed(days: readonly DayRecord[], index: number, calibration: Calibration = DEFAULT_CALIBRATION): NeedBreakdown | null {
-  const at = tonightSourceIndex(days, index);
-  const found = at === null ? undefined : days[at];
-  if (found === undefined || (found.sleep.need.value === null && found.sleep.need.reason !== 'no-sleep')) return null;
-  if (carryOverDay(found, days[index]?.day ?? found.day) === null) {
-    const baselineS = calibration.sleepBaselineMs / 1000;
-    return { totalS: baselineS, baselineS, loadS: 0, debtS: 0, debtKnown: false, napsS: 0, otherS: 0, load: null, napCount: 0 };
-  }
-  const newest = at === days.length - 1;
-  const day = newest ? { ...found, sleep: { ...found.sleep, periods: found.sleep.periods.filter((p) => !(p.nap && startsTonight(p, found))) } } : found;
-  const carried = nextNightNeedInputs(day);
-  const load = day.load.value ?? (index === days.length - 1 ? (day.loadSoFar ?? null) : null);
-  return {
-    totalS: sleepNeedMs({ ...carried, load: load ?? 0 }, calibration) / 1000,
-    baselineS: calibration.sleepBaselineMs / 1000,
-    loadS: strainNeedMs(load ?? 0, calibration) / 1000,
-    debtS: carried.debtMs / 1000,
-    debtKnown: day.sleep.debt.value !== null,
-    napsS: carried.napMs / 1000,
-    otherS: 0,
-    load,
-    napCount: day.sleep.periods.filter((p) => p.nap).length,
-  };
-}
-
-export function tonightNeedS(days: readonly DayRecord[], index: number, calibration: Calibration = DEFAULT_CALIBRATION): number | null {
-  return tonightNeed(days, index, calibration)?.totalS ?? null;
-}
-
 export interface NeedSegment {
   id: 'baseline' | 'load' | 'debt' | 'other';
   seconds: number;
@@ -401,18 +320,6 @@ export function sleepTrendStats(slice: readonly DayRecord[]): TrendStats {
 export const PEAK_FRACTION = 1;
 export const GET_BY_FRACTION = 0.7;
 export const MAX_PLAN_FRACTION = 1.25;
-
-/**
- * The share of tonight's need that the calibrated Sleep score model turns into `score`, at the given consistency:
- * the inverse of score = intercept - weight * ratio^exponent + consistencyWeight * (consistency - neutral).
- * Null when the score sits above what any amount of sleep can reach at that consistency.
- */
-export function ratioForScore(score: number, consistency: number | null, c: Calibration = DEFAULT_CALIBRATION): number | null {
-  const ceiling = c.sleepScoreIntercept + c.sleepScoreConsistencyWeight * ((consistency ?? c.sleepScoreConsistencyNeutral) - c.sleepScoreConsistencyNeutral);
-  const gap = ceiling - score;
-  if (!Number.isFinite(gap) || gap <= 0) return null;
-  return (gap / c.sleepScoreRatioWeight) ** (1 / c.sleepScoreRatioExponent);
-}
 
 export function planScoreOf(plan: WeeklyPlan | null): number | null {
   return plan !== null && plan.goals.includes('sleepScore') ? plan.sleepScoreMin : null;
