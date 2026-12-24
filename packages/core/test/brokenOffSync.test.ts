@@ -123,3 +123,25 @@ describe('a sync that breaks off in the middle of a chunk', () => {
     expect(await count('raw_chunks')).toBe(0);
   });
 });
+
+describe('a chunk that holds only events for a while', () => {
+  const [start, ...records] = chunk;
+  const slowly = (emit: Emit, frames: readonly Uint8Array[], everyMs: number): void => {
+    frames.forEach((frame, i) => clock.schedule(i * everyMs, () => emit(GATT.dataFromStrap, frame)));
+  };
+
+  it('is waited for when a slow band is still sending it', async () => {
+    const events = Array.from({ length: 40 }, (_, i) => event(T0 - 100 + i));
+    const { result, acknowledged } = await sync((command, emit) => (command === 22 ? slowly(emit, [...(start === undefined ? [] : [start]), ...events, ...records], 900) : send(emit, [historyComplete(NOW_S)])));
+    expect(result).toMatchObject({ stoppedBy: 'complete', chunks: 1, samples: 10 });
+    expect(acknowledged).toEqual([toHex(token(0))]);
+    expect(await count('events')).toBe(40);
+  });
+
+  it('is given up in the end when only events keep coming', async () => {
+    const started = clock.now();
+    const { result } = await sync((_, emit) => slowly(emit, [...chunk.slice(0, 5), ...Array.from({ length: 400 }, (__, i) => event(T0 + 20 + i))], 2_000));
+    expect(result.stoppedBy).toBe('idle');
+    expect(clock.now() - started).toBeLessThan(180_000);
+  });
+});

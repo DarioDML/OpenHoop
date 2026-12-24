@@ -36,6 +36,9 @@ export type SyncStop = 'complete' | 'disconnect' | 'abort' | 'idle' | 'locked' |
 // The band answers every request with only the HISTORY_END of a chunk it still holds; after this many, stop asking.
 export const MAX_LONE_HISTORY_ENDS = 3;
 
+// A chunk can hold only events for a while, so in the middle of one they put off giving up, but not for ever.
+const CHATTER_PATIENCE = 8;
+
 // A band that still counts the lock probe's transfer as active ends it on the next request and sends nothing.
 // It answers within a second, so a short wait and one more request get the history.
 export const RELEASED_FIRST_FRAME_WAIT_MS = 5_000;
@@ -693,11 +696,13 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     // Events the band sends on its own must not put off giving up on history that never comes.
     let waitingSince = session.clock.now();
     let onlyChatter = false;
+    let midChunk = false;
     for (;;) {
       if (!onlyChatter) waitingSince = session.clock.now();
       onlyChatter = false;
       const patienceMs = askAgain && !sawHistory ? Math.min(idleTimeoutMs, RELEASED_FIRST_FRAME_WAIT_MS) : idleTimeoutMs;
-      const event = await queue.next(patienceMs - Math.max(0, session.clock.now() - waitingSince));
+      const leftMs = waitingSince + (midChunk ? CHATTER_PATIENCE : 1) * patienceMs - session.clock.now();
+      const event = await queue.next(Math.min(patienceMs, leftMs));
       if (event.type === 'disconnect') return breakOff('disconnect');
       if (event.type === 'abort') {
         await abortTransfer();
@@ -735,8 +740,10 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       }
       sawFrame = true;
       const { packet, raw, integrity } = event;
-      if (packet.kind === 'record' || packet.kind === 'metadata') sawHistory = true;
-      else onlyChatter = true;
+      if (packet.kind === 'record' || packet.kind === 'metadata') {
+        sawHistory = true;
+        midChunk = !isMeta(packet, 'HISTORY_END');
+      } else onlyChatter = true;
       if (packet.kind === 'record') unacknowledged = true;
 
       if (!open) {
