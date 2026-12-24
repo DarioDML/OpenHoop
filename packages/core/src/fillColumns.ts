@@ -1,4 +1,5 @@
 import { FrameError, RECORD_LENGTHS, decodeFrame } from '@openhoop/protocol';
+import { placedPacket } from './clockRestart';
 import { sampleFromPacket } from './mapping';
 import { SAMPLE_DECODER_VERSION_KEY, storedVersion } from './redecode';
 import { bulkInsert } from './store/bulk';
@@ -38,14 +39,14 @@ export function fillSampleColumns(store: Store, maxBytes: number = FILL_BYTES_PE
     let cursor = storedVersion(await inner.getSetting(FILL_CURSOR_KEY));
     let read = 0;
     for (;;) {
-      const chunks = await tx.all<{ id: number; device_id: number }>('SELECT id, device_id FROM raw_chunks WHERE id > ? ORDER BY id LIMIT ?', [cursor, CHUNKS_PER_QUERY]);
+      const chunks = await tx.all<{ id: number; device_id: number; restart_offset_s: number | null }>('SELECT id, device_id, restart_offset_s FROM raw_chunks WHERE id > ? ORDER BY id LIMIT ?', [cursor, CHUNKS_PER_QUERY]);
       if (chunks.length === 0) {
         await inner.setSetting(SAMPLE_DECODER_VERSION_KEY, String(SAMPLE_DECODER_VERSION));
         await inner.setSetting(FILL_CURSOR_KEY, '0');
         return true;
       }
       for (const chunk of chunks) {
-        read += Math.max(MIN_BYTES_PER_CHUNK, await fillChunk(tx, inner, chunk.device_id, chunk.id));
+        read += Math.max(MIN_BYTES_PER_CHUNK, await fillChunk(tx, inner, chunk.device_id, chunk.id, chunk.restart_offset_s));
         cursor = chunk.id;
         if (read >= maxBytes) {
           await inner.setSetting(FILL_CURSOR_KEY, String(cursor));
@@ -57,7 +58,7 @@ export function fillSampleColumns(store: Store, maxBytes: number = FILL_BYTES_PE
 }
 
 /** Returns how many bytes of raw data it read. */
-async function fillChunk(tx: SqlDriver, inner: Store, deviceId: number, chunkId: number): Promise<number> {
+async function fillChunk(tx: SqlDriver, inner: Store, deviceId: number, chunkId: number, restartOffsetS: number | null): Promise<number> {
   let frames: Uint8Array[];
   try {
     frames = await inner.readChunkFrames(chunkId);
@@ -71,7 +72,7 @@ async function fillChunk(tx: SqlDriver, inner: Store, deviceId: number, chunkId:
   let last = -Infinity;
   for (const frame of frames) {
     if (frame.length !== BIOMETRIC_LENGTH) continue;
-    const row = decodedSample(deviceId, frame);
+    const row = decodedSample(deviceId, frame, restartOffsetS);
     if (row === null || values.has(row.t)) continue;
     values.set(row.t, row);
     if (row.t < first) first = row.t;
@@ -95,9 +96,9 @@ async function fillChunk(tx: SqlDriver, inner: Store, deviceId: number, chunkId:
   return bytes;
 }
 
-function decodedSample(deviceId: number, frame: Uint8Array): SampleRow | null {
+function decodedSample(deviceId: number, frame: Uint8Array, restartOffsetS: number | null): SampleRow | null {
   try {
-    return sampleFromPacket(deviceId, decodeFrame(frame));
+    return sampleFromPacket(deviceId, placedPacket(decodeFrame(frame), restartOffsetS));
   } catch (error) {
     if (error instanceof FrameError) return null;
     throw error;

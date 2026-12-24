@@ -1,12 +1,12 @@
 import type { WorkoutKind } from '@openhoop/analytics';
-import type { ActivityRow, DayRecord, VendorCycle, VendorSleep, WorkoutRecord } from '@openhoop/core';
+import type { ActivityRow, DayRecord, RawPrune, VendorCycle, VendorSleep, WorkoutRecord } from '@openhoop/core';
 import { act, renderHook } from '@testing-library/react-native';
 
 import { MIN_PAIRS, compareWithOfficial, pairedCycle, pairedSleep, summarise } from '@/data/accuracy';
 import { isoWeekNumber, weeklyCharges } from '@/data/charges';
 import { dayEntries } from '@/data/activities';
 import { createFixtureDays } from '@/data/fixtureSource';
-import { applyRawRetention, retentionChanged, retentionCutoff } from '@/data/rawRetention';
+import { RawPruneRun, applyRawRetention, retentionChanged, retentionCutoff } from '@/data/rawRetention';
 import { previewCounts, vendorFrom } from '@/data/vendorExport/preview';
 import { autoShareCandidates, defaultAutoSharePrefs, parseAutoSharePrefs, sharesType, toggleType, withMode, type CandidateInput } from '@/strava/autoShare';
 
@@ -358,6 +358,39 @@ describe('raw retention wiring', () => {
     expect(await applyRawRetention(prune, null, 30, nowS)).toBe(false);
     expect(prune).toHaveBeenCalledTimes(1);
     expect(retentionCutoff(30, nowS)).toBe(nowS - 30 * 86_400);
+  });
+
+  it('lets waiting work go first between the steps of a long prune, and stops an older prune', async () => {
+    const order: string[] = [];
+    let chain: Promise<unknown> = Promise.resolve();
+    const exclusive = (task: () => Promise<void>): Promise<void> => {
+      const run = chain.then(task);
+      chain = run.catch(() => undefined);
+      return run;
+    };
+    const prune = (name: string, steps: number): RawPrune => {
+      let left = steps;
+      return {
+        removed: { chunks: 0, frames: 0, signals: 0 },
+        step: async () => {
+          order.push(name);
+          left -= 1;
+          return left === 0;
+        },
+      };
+    };
+    const run = new RawPruneRun(exclusive);
+    const first = exclusive(() => run.start(prune('old', 3)));
+    void exclusive(async () => void order.push('sync'));
+    await first;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(order).toEqual(['old', 'sync', 'old', 'old']);
+
+    order.length = 0;
+    await exclusive(() => run.start(prune('old', 5)));
+    await exclusive(() => run.start(prune('new', 2)));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(order).toEqual(['old', 'old', 'new', 'new']);
   });
 
   it('runs again when the period changes and not for other settings', () => {

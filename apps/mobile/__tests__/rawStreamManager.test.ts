@@ -66,6 +66,7 @@ function setup(opts: Partial<SimOptions> = {}, settings = new Map<string, string
       settings.set(key, value);
     },
     busy: () => busy,
+    matchLinkSpeed: async () => undefined,
     storeImu: (_deviceId, second) => {
       stored.push(second);
     },
@@ -253,6 +254,15 @@ describe('raw stream manager', () => {
     const before = h.reports.length;
     expect(await h.manager.reassert('workout')).toBe(false);
     expect(h.reports.length).toBe(before);
+  });
+
+  it('hands the reason of a failed start to the caller that asked for it', async () => {
+    const h = setup();
+    h.failConnect(true);
+    const own: unknown[] = [];
+    expect(await h.manager.start('workout', ['imu'], (error) => own.push(error))).toBe(false);
+    expect(own).toHaveLength(1);
+    expect(h.reports).toHaveLength(0);
   });
 
   it('releaseAll switches every stream off', async () => {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deflateSync } from 'fflate';
 import { HR_SIGNAL_CLEAR } from '@openhoop/analytics';
-import { encodeChunk, exportCsv, exportCsvParts, exportJson, exportJsonParts, openStore } from '../src/index';
+import { encodeChunk, exportCsv, exportCsvParts, exportFiles, exportJson, exportJsonParts, openStore } from '../src/index';
 import type { DayRecord, Derived, DeviceRow, SampleRow, SleepEditInput, Store, SyncStateRow } from '../src/index';
 import { MIGRATIONS } from '../src/store/migrations';
 import { openStrictDriver } from './strictDriver';
@@ -230,7 +230,7 @@ describe('store', () => {
     );
     expect(await store.readChunkFrames(id)).toEqual(frames);
     expect(await store.listChunkIds(device.id)).toEqual([id]);
-    expect(await store.getChunkMeta(id)).toEqual({ deviceId: device.id, clockOffsetS: 10_800, receivedAt: 123 });
+    expect(await store.getChunkMeta(id)).toEqual({ deviceId: device.id, clockOffsetS: 10_800, restartOffsetS: null, receivedAt: 123 });
     expect(await store.getChunkMeta(id + 1)).toBeNull();
     const stored = await store.samplesBetween(device.id, 0, 5_000);
     expect(stored.map((s) => s.chunkId)).toEqual([id, id]);
@@ -671,6 +671,44 @@ describe('store', () => {
     const rows: unknown = JSON.parse(await exportJson(store, 'samples_1hz'));
     expect(Array.isArray(rows) && rows.length).toBe(5);
     expect(await exportJson(store, 'events')).toBe('[]\n');
+  });
+
+  it('exports the samples of each month in UTC as a file of its own, with every band and no second lost or repeated', async () => {
+    const other = await store.upsertDevice({ ...DEVICE, bleId: 'sim:other', serial: 'SIM-OTHER' });
+    const march = Date.UTC(2027, 2, 1) / 1000;
+    const january = Date.UTC(2029, 0, 31) / 1000;
+    for (const id of [device.id, other.id]) {
+      for (const t of [march - 1, march, march + 1, january]) {
+        for (const source of ['live', 'history']) await store.driver.run('INSERT INTO samples_1hz (device_id, t, source, hr, rr) VALUES (?, ?, ?, 61, ?)', [id, t, source, '']);
+      }
+    }
+    const files = await exportFiles(store, 'samples_1hz');
+    expect(files.map((file) => file.name)).toEqual(['samples_1hz_2027-02', 'samples_1hz_2027-03', 'samples_1hz_2029-01']);
+    const lines: string[][] = [];
+    const objects: unknown[] = [];
+    for (const { month } of files) {
+      for (const pageRows of [1, 3, 100]) {
+        const csv: string[] = [];
+        await exportCsvParts(store, 'samples_1hz', async (text) => void csv.push(text), pageRows, undefined, month);
+        const body = csv.join('').trimEnd().split('\r\n').slice(1);
+        if (pageRows === 1) lines.push(body);
+        expect(body).toEqual(lines.at(-1));
+      }
+      const json: string[] = [];
+      await exportJsonParts(store, 'samples_1hz', async (text) => void json.push(text), 3, undefined, month);
+      const parsed: unknown = JSON.parse(json.join(''));
+      if (Array.isArray(parsed)) objects.push(...parsed);
+    }
+    expect(lines.map((body) => body.length)).toEqual([4, 8, 4]);
+    expect(lines.flat().sort()).toEqual((await exportCsv(store, 'samples_1hz')).trimEnd().split('\r\n').slice(1).sort());
+    expect(objects).toHaveLength(16);
+  });
+
+  it('exports every other table, and samples when there are none, as one file', async () => {
+    expect(await exportFiles(store, 'events')).toEqual([{ name: 'events', month: null }]);
+    expect(await exportFiles(store, 'samples_1hz')).toEqual([{ name: 'samples_1hz', month: null }]);
+    const month = { month: '2027-02', from: 0, to: 1 };
+    await expect(exportCsvParts(store, 'events', async () => undefined, 10, undefined, month)).rejects.toThrow('events');
   });
 
   it('pages samples after the last key when seconds repeat across sources and bands', async () => {

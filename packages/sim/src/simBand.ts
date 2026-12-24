@@ -991,6 +991,7 @@ export class SimBand implements Transport {
       return;
     }
     this.clockSets.push(unixS);
+    this.ring.setClock(this.bandNow(), unixS);
     this.clockOffsetS = unixS - Math.floor(this.now());
     this.reply(command, seq, SUCCESS);
   }
@@ -1133,7 +1134,7 @@ export class SimBand implements Transport {
 
   /** The unread history older than the newest `keepRecords` seconds, as whole pages, without serving it. */
   historyBacklog(keepRecords: number): HistoryBacklog | null {
-    if (this.locked || this.serving) return null;
+    if (this.locked || this.serving || this.ring.clockWasSet) return null;
     const now = this.bandNow();
     const fromAbs = this.ring.clampTrim(now);
     const toAbs = this.ring.writeAbs(now) - Math.ceil(Math.max(0, keepRecords) / PAGE_RECORDS);

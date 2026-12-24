@@ -213,6 +213,17 @@ export class Reassembler {
     this.tail += len;
   }
 
+  /** Stops waiting for the rest of a frame that was cut off and hands over the intact frames behind it. False when nothing was cut. */
+  skipCut(onFrame: (frame: Uint8Array) => void): boolean {
+    if (this.head === this.tail) return false;
+    while (this.head < this.tail) {
+      this.discarded += 1;
+      this.head += 1;
+      this.feedEach(new Uint8Array(0), onFrame);
+    }
+    return true;
+  }
+
   // onFrame runs as each frame is found, so discardedBytes read inside it counts only the bytes before that frame.
   feedEach(chunk: Uint8Array, onFrame: (frame: Uint8Array) => void): void {
     const empty = this.head === this.tail;

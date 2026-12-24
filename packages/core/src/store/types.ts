@@ -9,6 +9,11 @@ export interface SqlRunResult {
   lastInsertRowid: number;
 }
 
+export interface TransactionOptions {
+  /** False skips the foreign key checks: only for work that has itself removed every link to the rows it deletes. */
+  foreignKeys?: boolean;
+}
+
 export interface SqlDriver {
   exec(sql: string): Promise<void>;
   run(sql: string, params?: SqlValue[]): Promise<SqlRunResult>;
@@ -18,7 +23,7 @@ export interface SqlDriver {
    * Inside `fn` every statement must go through `tx`; calling the top-level driver there deadlocks.
    * `tx.transaction(inner)` joins the open transaction, and `tx.close()` throws.
    */
-  transaction<T>(fn: (tx: SqlDriver) => Promise<T>): Promise<T>;
+  transaction<T>(fn: (tx: SqlDriver) => Promise<T>, options?: TransactionOptions): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -78,6 +83,15 @@ export interface ChunkInput {
   frames: readonly Uint8Array[];
   encoded?: EncodedChunk;
   clockOffsetS: number | null;
+  /** How far off the band clock was after it restarted, when frames in this chunk were stored under a corrected time. */
+  restartOffsetS?: number | null;
+  receivedAt: number;
+}
+
+export interface ChunkMeta {
+  deviceId: number;
+  clockOffsetS: number | null;
+  restartOffsetS: number | null;
   receivedAt: number;
 }
 
@@ -341,7 +355,7 @@ export interface Store {
   latestEventsOf(deviceId: number, events: readonly number[], limit: number): Promise<EventRow[]>;
   listPackEvents(deviceId: number, limit: number): Promise<PackEventRow[]>;
   readChunkFrames(chunkId: number): Promise<Uint8Array[]>;
-  getChunkMeta(chunkId: number): Promise<{ deviceId: number; clockOffsetS: number | null; receivedAt: number } | null>;
+  getChunkMeta(chunkId: number): Promise<ChunkMeta | null>;
   skewedChunkIds(deviceId: number, firstId: number, lastId: number, limitS: number): Promise<number[]>;
   listChunkIds(deviceId: number): Promise<number[]>;
   insertSamples(samples: SampleRow[]): Promise<number>;
@@ -372,7 +386,7 @@ export interface Store {
   deleteBefore(
     deviceId: number,
     t: number,
-    newestInChunk: (frames: Uint8Array[]) => number | null,
+    newestInChunk: (frames: Uint8Array[], restartOffsetS: number | null) => number | null,
   ): Promise<DeleteBeforeResult>;
   deleteRecordings(deviceId: number): Promise<number>;
 }
