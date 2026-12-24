@@ -29,6 +29,7 @@ export const PARITY = {
   hrRecovery: 'C',
   maxHrObserved: 'C',
   cadence: 'C',
+  movingMinutes: 'C',
   calories: 'C',
   stress: 'C',
   stages: 'C',

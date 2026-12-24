@@ -113,6 +113,7 @@ The dataset itself is not in this repository. Derived from it:
 
 - The count of false sets during real walking and housework in `docs/evidence.md`.
 - The check of the calorie estimate over whole days in `docs/evidence.md`.
+- The two limits of moving minutes in `packages/analytics/src/motion.ts`, chosen on half of its people, and the check on the other half in `docs/evidence.md`.
 
 ## Wrist-Based Energy Expenditure Estimation In-lab Dataset
 

@@ -16,6 +16,7 @@ import {
   minuteCadence,
   minuteMeans,
   minuteMotion,
+  movingMinutes,
   parseStressDay,
   recoveryEvents,
   sleepProblem,
@@ -25,7 +26,7 @@ import {
 import type { Outcome, Sample, StressWindow, ZoneFloors } from '@openhoop/analytics';
 import { dayNumber } from '../previewSummary';
 import { STRESS_HISTORY_DAYS } from '../thresholds';
-import type { CadenceRecord, DayRecord, Derived, LoadTrendRecord, WorkoutRecord } from '../store/types';
+import type { CadenceRecord, DayRecord, Derived, LoadTrendRecord, MovingRecord, WorkoutRecord } from '../store/types';
 import { derive, mean } from './derive';
 import type { DayInputs } from './inputs';
 import { runSlot } from './shadow';
@@ -47,6 +48,7 @@ export type EffortPart = Pick<
   | 'loadTrend'
   | 'hrRecovery'
   | 'cadence'
+  | 'moving'
 >;
 
 function restingHrFor(d: DayInputs, restingHrTonight: number | null): number {
@@ -150,6 +152,11 @@ function cadenceRecord(cadence: readonly (number | null)[]): CadenceRecord | nul
   return { algo: ALGO.cadence, briskMin: counted.brisk, vigorousMin: counted.vigorous, measuredMin: counted.measured };
 }
 
+function movingRecord(motion: readonly (number | null)[], cadence: readonly (number | null)[]): MovingRecord | null {
+  const { moving, measured } = movingMinutes(motion, cadence);
+  return measured === 0 ? null : { algo: ALGO.moving, minutes: moving, measuredMin: measured };
+}
+
 export function effortValues(d: DayInputs, restingHrTonight: number | null): EffortPart {
   const { samples, start, end, calibration } = d;
   const rest = restingHrFor(d, restingHrTonight);
@@ -218,5 +225,6 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
     loadTrend: trendRecord(loadTrend(dailyDoses(d.history, d.key, loadDose.value), d.running)),
     hrRecovery: { algo: ALGO.hrRecovery, events: recoveryEvents(samples, rest, maxHr, floors) },
     cadence: cadenceRecord(cadence),
+    moving: movingRecord(motion, cadence),
   };
 }

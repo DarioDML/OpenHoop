@@ -56,6 +56,7 @@ const LABELS: Readonly<Record<keyof typeof PARITY, TranslationKey>> = {
   hrRecovery: 'metric.hrRecovery',
   maxHrObserved: 'metric.maxHrObserved',
   cadence: 'metric.cadence',
+  movingMinutes: 'metric.movingMinutes',
   calories: 'calories.title',
   stress: 'health.stress.title',
   stages: 'stage.title',

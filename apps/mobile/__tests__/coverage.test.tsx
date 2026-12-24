@@ -315,7 +315,7 @@ const DATA: Readonly<Record<number, Places>> = {
   54: { '/activity/details': ['detail-route', 'route-map', 'route-distance', 'route-pace', 'route-elevation', 'route-splits'] },
   55: { '/training/recovery': ['card-hr-recovery', 'hrr-after1', 'hrr-after2', 'hrr-history'], '/training': ['hrr-summary'], '/activity/details': ['detail-hrr'] },
   56: { '/training/steps': ['steps-ring', 'steps-goal-card', 'steps-by-hour', 'steps-best'], '/training': ['steps-card-value'], '/': ['tile-steps-value'], '/week': ['plan-goal-steps'] },
-  57: { '/training/steps': ['steps-cadence-brisk', 'steps-cadence-vigorous'] },
+  57: { '/training/steps': ['steps-cadence-brisk', 'steps-cadence-vigorous', 'steps-moving-minutes'] },
   58: { '/training/calories': ['calories-total'], '/training': ['calories-tile'], '/activity/details': ['detail-calories'], '/health/report': ['report-average-calories'] },
   59: { '/training': ['training-active-minutes'], '/health/body-age': ['body-age-contrib-moderateVigorous'] },
   60: { '/band/readings': ['band-status-worn'], '/': ['/@tiles>tile-wearTime-value'] },

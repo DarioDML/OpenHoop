@@ -165,6 +165,7 @@ function measuredText(t: TFunction, term: TermId, day: DayRecord | undefined, de
   if (term === 'load' || term === 'validMinutes' || term === 'loadDose') {
     return day.loadValidMinutes === undefined ? null : t('made.measured.minutes', { minutes: day.loadValidMinutes });
   }
+  if (term === 'movingMinutes') return day.moving ? t('made.measured.moving', { minutes: day.moving.measuredMin }) : null;
   if (!NIGHT_TERMS.includes(term)) return null;
   const recorded = recordedShare(day);
   const parts = [recorded === null ? null : t('made.measured.recorded', { pct: percent(recorded) })];

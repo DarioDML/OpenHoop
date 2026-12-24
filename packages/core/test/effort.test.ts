@@ -159,6 +159,15 @@ describe('effort stage', () => {
     expect(napped).toBeCloseTo(60 * 0.8 * 3.5, 0);
   });
 
+  it('stores moving minutes, outside sleep, or nothing without motion', () => {
+    const start = dayStartAt(TODAY);
+    const samples = day([calm(600), { seconds: 900, hr: 90, spm: 0, motion: 0.6 }, { seconds: 600, hr: 90, spm: 80, motion: 0.1 }, calm(600)]);
+    expect(effortValues(inputs({ samples }), null).moving).toEqual({ algo: ALGO.moving, minutes: 25, measuredMin: 45 });
+    const asleep = { onset: start + 600, offset: start + 1_500, asleepS: 900, inBedS: 900, nap: true, source: 'detected' as const, editId: null };
+    expect(effortValues(inputs({ samples, periods: [asleep] }), null).moving).toEqual({ algo: ALGO.moving, minutes: 10, measuredMin: 30 });
+    expect(effortValues(inputs({ samples: samples.map((s) => ({ ...s, motionG: null })) }), null).moving).toBeNull();
+  });
+
   it('stores cadence minutes', () => {
     const samples = day([calm(600), { seconds: 900, hr: 100, spm: 120, motion: 0.2 }, { seconds: 300, hr: 140, spm: 140, motion: 0.3 }, calm(600)]);
     expect(effortValues(inputs({ samples }), null).cadence).toEqual({ algo: ALGO.cadence, briskMin: 20, vigorousMin: 5, measuredMin: 40 });
