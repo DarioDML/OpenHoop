@@ -1,6 +1,6 @@
-import { ALGO, CANDIDATE_ALGO, SLEEP_EFFICIENCY_GOOD, sleepScore, sleepScoreRaw } from '@openhoop/analytics';
-import type { Calibration, Outcome } from '@openhoop/analytics';
-import { outcomeNumber } from './types';
+import { ALGO, CANDIDATE_ALGO, SLEEP_EFFICIENCY_GOOD, explainSleepScore, sleepScoreRaw } from '@openhoop/analytics';
+import type { Calibration, Outcome, SleepScoreBreakdown } from '@openhoop/analytics';
+import { explained, outcomeNumber } from './types';
 import type { AlgoSlot, FitRow, FittedVersion } from './types';
 
 export interface SleepScoreInput {
@@ -11,7 +11,7 @@ export interface SleepScoreInput {
   calibration: Calibration;
 }
 
-export type SleepScoreSlot = AlgoSlot<SleepScoreInput, Outcome<number>>;
+export type SleepScoreSlot = AlgoSlot<SleepScoreInput, Outcome<number>, SleepScoreBreakdown>;
 
 export const SLEEP_SCORE_FIT_MIN_ROWS = 10;
 
@@ -47,10 +47,7 @@ export const SLEEP_SCORE_EFFICIENCY: FittedVersion<SleepScoreInput> = {
 
 export const SLEEP_SCORE_SLOT: SleepScoreSlot = {
   metric: 'sleepScore',
-  current: {
-    algo: ALGO.sleepScore,
-    run: ({ asleepMs, needMs, consistency, calibration }) => sleepScore({ asleepMs, needMs, consistency }, calibration),
-  },
+  current: explained(ALGO.sleepScore, ({ asleepMs, needMs, consistency, calibration }) => explainSleepScore({ asleepMs, needMs, consistency }, calibration)),
   candidates: [],
   probes: [],
   fitted: [SLEEP_SCORE_EFFICIENCY],

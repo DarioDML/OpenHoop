@@ -1,0 +1,127 @@
+[
+ {
+  "day": "2026-05-04",
+  "window": [
+   1777841520,
+   1777927860
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1777841520,
+    1777867979,
+    26460,
+    "night"
+   ],
+   [
+    1777892400,
+    1777895099,
+    2700,
+    "nap"
+   ]
+  ],
+  "need": 27834,
+  "debt": 687,
+  "consistency": "needs-history",
+  "sleepScore": 89.4048774005,
+  "bank": "needs-history",
+  "hrv": 50.4855191593,
+  "hrvBeatsRejected": 0.000174360315592,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1439,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "b91b4a60",
+  "stages": "8cc3c715"
+ },
+ {
+  "day": "2026-05-05",
+  "window": [
+   1777927860,
+   1778014560
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1777927860,
+    1777954739,
+    26880,
+    "night"
+   ],
+   [
+    1777982400,
+    1777987799,
+    5400,
+    "nap"
+   ]
+  ],
+  "need": 25821,
+  "debt": 0,
+  "consistency": 99.0277777778,
+  "sleepScore": 95.140743629,
+  "bank": "needs-history",
+  "hrv": 50.5240490923,
+  "hrvBeatsRejected": 0.000171636987771,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1445,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "c5f459bc",
+  "stages": "9fc9d877"
+ },
+ {
+  "day": "2026-05-06",
+  "window": [
+   1778014560,
+   1778084460
+  ],
+  "tzOffsetS": 7200,
+  "flags": [
+   "partial-day"
+  ],
+  "periods": [
+   [
+    1778014560,
+    1778041259,
+    26700,
+    "night"
+   ]
+  ],
+  "need": 22434,
+  "debt": 0,
+  "consistency": 98.5802469136,
+  "sleepScore": 96.3698855071,
+  "bank": "needs-history",
+  "hrv": 50.5189606446,
+  "hrvBeatsRejected": 0.000172793641194,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1165,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "797936c4",
+  "stages": "e95c45e7"
+ }
+]

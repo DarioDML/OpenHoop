@@ -1,5 +1,6 @@
-import { ALGO, CANDIDATE_ALGO, readiness, readinessOwnRange, readinessV2 } from '@openhoop/analytics';
-import type { Calibration, Outcome, ReadinessNight, ReadinessResult } from '@openhoop/analytics';
+import { ALGO, CANDIDATE_ALGO, explainReadinessOwnRange, explainReadinessV1, explainReadinessV2 } from '@openhoop/analytics';
+import type { Calibration, Outcome, ReadinessBreakdown, ReadinessNight, ReadinessResult } from '@openhoop/analytics';
+import { explained } from './types';
 import type { AlgoSlot } from './types';
 
 export interface ReadinessInput {
@@ -10,23 +11,14 @@ export interface ReadinessInput {
   calibration: Calibration;
 }
 
-export type ReadinessSlot = AlgoSlot<ReadinessInput, Outcome<ReadinessResult>>;
+export type ReadinessSlot = AlgoSlot<ReadinessInput, Outcome<ReadinessResult>, ReadinessBreakdown>;
 
 export const READINESS_SLOT: ReadinessSlot = {
   metric: 'readiness',
-  current: {
-    algo: ALGO.readiness,
-    run: ({ history, hrv, sleepScore, rhr }) => readinessOwnRange({ history, hrv, sleepScore, rhr }),
-  },
+  current: explained(ALGO.readiness, (input) => explainReadinessOwnRange(input)),
   candidates: [
-    {
-      algo: CANDIDATE_ALGO.readinessV1,
-      run: ({ history, hrv, sleepScore, rhr, calibration }) => readiness({ history, hrv, sleepScore, rhr }, calibration),
-    },
-    {
-      algo: CANDIDATE_ALGO.readiness,
-      run: ({ history, hrv, sleepScore, rhr, calibration }) => readinessV2({ history, hrv, sleepScore, rhr }, calibration),
-    },
+    explained(CANDIDATE_ALGO.readinessV1, (input) => explainReadinessV1(input, input.calibration)),
+    explained(CANDIDATE_ALGO.readiness, (input) => explainReadinessV2(input, input.calibration)),
   ],
   probes: [],
   fitted: [],
