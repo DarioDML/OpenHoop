@@ -141,7 +141,7 @@ The band gives each stretch of history once. OpenHoop therefore stores a stretch
 
 ## Privacy
 
-Nothing leaves the phone unless you ask for it. There is no telemetry. Network access is off until you switch on one feature (coach, maps or Strava), and then goes only to that feature's fixed address. Details in [PRIVACY.md](PRIVACY.md).
+Nothing leaves the phone unless you ask for it. There is no telemetry. Network access is off until you switch on one feature (update checks, coach, maps or Strava), and then goes only to that feature's fixed address. Details in [PRIVACY.md](PRIVACY.md).
 
 ## Documentation
 

@@ -8,8 +8,7 @@ body:
       value: |
         Thank you. The [open questions](https://github.com/DarioDML/OpenHoop/blob/master/docs/PROTOCOL.md#open-questions) are a good place to look first.
 
-        **Issues are public.** Do not attach a whole capture: it holds your serial number and your health data. [What never goes in a public issue](https://github.com/DarioDML/OpenHoop/blob/master/docs/PROTOCOL.md#what-never-goes-in-a-public-issue) lists the frames to leave out.
-        If the finding needs real sensor data, use [Donate your data](https://github.com/DarioDML/OpenHoop/blob/master/docs/donate-data.md) in the app instead.
+        **Issues are public.** Do not attach a whole capture: it holds your serial number and your health data. [What you can post](https://github.com/DarioDML/OpenHoop/blob/master/docs/PROTOCOL.md#what-you-can-post) says what to leave out. When in doubt, describe it in words.
   - type: input
     id: subject
     attributes:
@@ -48,7 +47,7 @@ body:
     id: bytes
     attributes:
       label: The bytes
-      description: Only the bytes that matter, with their offsets. No whole records, no hello replies.
+      description: Only the bytes that matter, with their offsets. No whole frames, no lines from the exported file, no `triage` output.
       render: text
   - type: dropdown
     id: source
@@ -66,7 +65,7 @@ body:
     attributes:
       label: Before you send
       options:
-        - label: This holds no serial number, Bluetooth address, band name or health data.
+        - label: I read what you can post, and this holds no serial number, Bluetooth address, band name or health data.
           required: true
         - label: This holds no vendor code or files, and nothing about getting around the data lock.
           required: true

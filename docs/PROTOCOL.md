@@ -123,7 +123,7 @@ Step 3 comes before step 4 because the band hands out each stretch once. A clien
 
 ## Open questions
 
-Each answer needs a frame, a circumstance and a second look. "I saw this once" is a fine start, if you say so.
+A good answer says what you did with the band, which bytes changed and how often you saw it. "I saw this once" is a fine start, if you say so. Read [what you can post](#what-you-can-post) first.
 
 ### Bytes nobody has named **[HELP WANTED]**
 
@@ -159,20 +159,26 @@ Our own checks come from one MG on firmware 50.43.2.0 and a WHOOP 5.0. Many rows
 
 ## Report a finding
 
-1. In the app, go to **You & settings → Developer options → Raw data** and tap **Record raw session**. Do one thing at a time with the band, and note the time.
-2. Stop the recording and tap **Export sessions**. Keep the CSV file to yourself: it holds your serial number and health data.
-3. Pick the few frames that show your finding, and take out what the next section lists.
+1. In the app, go to **You & settings → Developer options → Raw data** and tap **Record raw session**. Stay on that screen: leaving it stops the recording. Do one thing at a time with the band, and note the time.
+2. Stop the recording and tap **Export sessions**. Keep the exported file to yourself: it holds your serial number and health data.
+3. Find the few bytes that show your finding, and check them against the next section.
 4. Open a [protocol finding](https://github.com/DarioDML/OpenHoop/issues/new?template=protocol-finding.yml).
 
 If you add the fact to the code yourself, put it in the schema with its source, add a row to [Provenance](provenance.md), and add a test on made-up bytes.
 
-### What never goes in a public issue
+### What you can post
+
+Issues are public. Post your description in words, and only the bytes in question with their offsets. Never post a whole frame, a line of the exported file, or the output of `triage`.
+
+These hold something that identifies you or says something about your health. Do not post their values at all; describe them ("goes up by one each time"):
 
 | Frame | Why |
 | --- | --- |
 | Commands and replies 35, 76, 77, 140, 141, 145 and 151 | They can hold the serial number or the name of the band |
-| Events 61, 62 and 109, and battery pack event 20 | Serial numbers and Bluetooth addresses |
-| Types 40, 43 and 47 | Your heart rate, sleep and movement |
-| Console lines with a serial number, address or name | They identify you or your band |
+| Events 61, 62 and 109, and every battery pack event except 2 | Serial numbers and Bluetooth addresses |
+| Types 40, 43 and 47, and heart rate from `0x2A37` | Your heart rate, sleep and movement |
+| Events 63 and 120 | Temperatures; event 120 also holds heart rate and a sleep flag |
+| Console text | Lines can name the band, its serial number or address, or your heart rate |
+| Any packet type or event OpenHoop does not decode | Nobody knows yet what it holds |
 
-Changing a few bytes does not make a frame anonymous. Describe what you saw in words, or give only the bytes in question with their offsets. If a finding needs real sensor data, use [Donate your data](donate-data.md): the app takes out serial numbers and addresses and asks for your consent first.
+If a finding needs real sensor data, there is [Donate your data](donate-data.md). The app takes out serial numbers and addresses, but the donation is still public: health data with real dates, linked to your GitHub account, free for anyone to use. Read that page before you decide.

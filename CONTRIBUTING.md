@@ -5,9 +5,9 @@ Thanks for looking. Reports from real bands help most, code is welcome, and a qu
 ## With a band
 
 - **Say how it went.** A [band report](https://github.com/DarioDML/OpenHoop/issues/new?template=band-report.yml) helps even when nothing worked. Another firmware, another phone and a 5.0 are worth the most.
-- **Run `triage` on macOS or Linux.** Only Windows was tried. The command reads and changes nothing on the band: `npm run openhoop -- triage`.
+- **Run `triage` on macOS or Linux.** Only Windows was tried. The command reads and changes nothing on the band: `npm run openhoop -- triage`. Tell us in words how far it got. Do not paste its output or the snapshot file it saves: they hold the serial number and name of your band.
 - **Answer an open question.** [The protocol map](docs/PROTOCOL.md#open-questions) lists the bytes and events nobody has explained, and how to report one without giving away your own data.
-- **Donate data.** [Donate your data](docs/donate-data.md) explains what goes in and what the app takes out.
+- **Donate data.** [Donate your data](docs/donate-data.md) explains what goes in, what the app takes out, and that the result is public health data linked to your GitHub account.
 
 ## Without a band
 
@@ -75,7 +75,7 @@ Only documentation changed? Then you can leave these to the checks on the pull r
 
 ## Reporting
 
-- A bug or a number that looks wrong: [open an issue](https://github.com/DarioDML/OpenHoop/issues/new/choose). Leave out health values and serial numbers you do not want to be public.
+- A bug or a number that looks wrong: [open an issue](https://github.com/DarioDML/OpenHoop/issues/new/choose). Issues are public: leave out health values and serial numbers.
 - A security problem: see [SECURITY.md](SECURITY.md).
 - A change in how something works for users: open an issue first, so nobody builds the wrong thing.
 
