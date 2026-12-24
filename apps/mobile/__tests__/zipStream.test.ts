@@ -1,4 +1,4 @@
-import { strToU8, unzipSync } from 'fflate';
+import { Unzip, UnzipInflate, strFromU8, strToU8, unzipSync } from 'fflate';
 
 import { extractDatabase } from '@/data/backup/source';
 import { ZIP_CHUNK_BYTES, crc32, zipStream, type ByteReader } from '@/data/zipStream';
@@ -122,6 +122,78 @@ describe('zipStream', () => {
     expect(view.getUint32(18, true)).toBeGreaterThan(0);
     expect(view.getUint32(22, true)).toBe(10);
   });
+
+  it('writes entries and positions beyond 4 GiB in zip64 fields that the restore of the app reads', async () => {
+    const GIB = 1024 ** 3;
+    const size = 4 * GIB + 5;
+    const block = new Uint8Array(ZIP_CHUNK_BYTES).fill(1);
+    const reader = (): ByteReader => {
+      let left = size;
+      return {
+        read: async (length) => {
+          const chunk = block.subarray(0, Math.min(length, left));
+          left -= chunk.length;
+          return chunk;
+        },
+        close: () => undefined,
+      };
+    };
+    const seen: { name: string; size: number | undefined; bytes: number; ended: boolean }[] = [];
+    const restore = new Unzip();
+    restore.register(UnzipInflate);
+    restore.onfile = (file) => {
+      const entry = { name: file.name, size: file.originalSize, bytes: 0, ended: false };
+      seen.push(entry);
+      file.ondata = (error, chunk, final) => {
+        if (error !== null) throw error;
+        entry.bytes += chunk.length;
+        entry.ended = final;
+      };
+      file.start();
+    };
+    let tail = new Uint8Array(0);
+    let total = 0;
+    const zip = zipStream(async (chunk) => {
+      total += chunk.length;
+      tail = chunk.slice();
+      restore.push(chunk, false);
+    });
+    await zip.addDeflated('first.csv', (onPart) => onPart(strToU8('a,b\r\n')));
+    await zip.addStored('large.db', reader, async () => ({ crc: 0x1234_5678, size }));
+    await zip.addDeflated('last.csv', (onPart) => onPart(strToU8('c,d\r\n')));
+    await zip.finish();
+
+    expect(seen).toEqual([
+      { name: 'first.csv', size: 5, bytes: 5, ended: true },
+      { name: 'large.db', size, bytes: size, ended: true },
+      { name: 'last.csv', size: 5, bytes: 5, ended: true },
+    ]);
+    const view = new DataView(tail.buffer);
+    const u64 = (at: number): number => view.getUint32(at, true) + view.getUint32(at + 4, true) * 2 ** 32;
+    const end = tail.length - 22;
+    expect([view.getUint32(end, true), view.getUint16(end + 10, true), view.getUint32(end + 16, true)]).toEqual([0x0605_4b50, 3, 0xffff_ffff]);
+    const locator = end - 20;
+    expect(view.getUint32(locator, true)).toBe(0x0706_4b50);
+    const endRecord = u64(locator + 8) - (total - tail.length);
+    expect(view.getUint32(endRecord, true)).toBe(0x0606_4b50);
+    expect(u64(endRecord + 32)).toBe(3);
+    let at = u64(endRecord + 48) - (total - tail.length);
+    const directory: { name: string; version: number; extra: number[] }[] = [];
+    while (view.getUint32(at, true) === 0x0201_4b50) {
+      const [name, extra] = [view.getUint16(at + 28, true), view.getUint16(at + 30, true)];
+      const values = Array.from({ length: Math.max(0, (extra - 4) / 8) }, (_, i) => u64(at + 46 + name + 4 + 8 * i));
+      directory.push({ name: strFromU8(tail.subarray(at + 46, at + 46 + name)), version: view.getUint16(at + 6, true), extra: values });
+      at += 46 + name + extra;
+    }
+    expect(at).toBe(endRecord);
+    expect(directory.map((entry) => [entry.name, entry.version, entry.extra.length])).toEqual([
+      ['first.csv', 20, 0],
+      ['large.db', 45, 2],
+      ['last.csv', 45, 1],
+    ]);
+    expect(directory[1]?.extra).toEqual([size, size]);
+    expect(directory[2]?.extra[0]).toBeGreaterThan(size);
+  }, 120_000);
 
   it('stops when a file changes between its two reads', async () => {
     let calls = 0;
