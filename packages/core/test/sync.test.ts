@@ -324,6 +324,16 @@ describe('syncHistory after the lock probe', () => {
 });
 
 describe('syncHistory', () => {
+  it('stops at once as disconnected when the session is closed under it', async () => {
+    const { session, clock } = await band({ chunks: [], onCommand: (out) => out.command === 22 });
+    const start = clock.now();
+    const running = syncHistory(session, store, { deviceId });
+    for (let i = 0; i < 5; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+    await session.close();
+    expect(await running).toMatchObject({ stoppedBy: 'disconnect' });
+    expect(clock.now() - start).toBeLessThan(5_000);
+  });
+
   it('stores three chunks with three acknowledgements, each after its commit', async () => {
     const chunks = [0, 1, 2].map((n) => biometricChunk(n, { firstT: T0 + n * 100, count: 10 }));
     const { session, transport } = await band({ chunks, complete: historyComplete(T0 + 500) });

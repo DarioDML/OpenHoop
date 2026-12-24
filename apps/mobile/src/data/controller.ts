@@ -1419,6 +1419,7 @@ export class AppController {
     if (source === 'band' && ownerSince === null) throw new AppError('error.ownerSinceMissing');
     this.setConnection('connecting');
     const transport = await this.transportFor(source);
+    let opened: Session | null = null;
     try {
       await transport.connect(bleId);
       if ((await transport.bond()) === 'refused') throw new BleError('bond-refused');
@@ -1427,6 +1428,7 @@ export class AppController {
       const known = existing ?? (afterRestore ? await adoptRestoredBand(store, { bleId, serial: info.serial, model: toModel(info.model) }) : null);
       const logged = loggedTransport(transport);
       const session = new Session(logged, { now: () => Date.now(), ...(isIos() && source === 'band' ? { helloTimeoutMs: IOS_PAIRING_WAIT_MS } : {}) });
+      opened = session;
       session.onPacket((packet, raw) => {
         packetLog.record('rx', describePacket(packet), raw);
         this.streams.onPacket(session, packet);
@@ -1463,6 +1465,7 @@ export class AppController {
       return conn;
     } catch (error) {
       this.conn = null;
+      await opened?.close();
       try {
         await transport.disconnect();
       } catch {

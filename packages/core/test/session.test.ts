@@ -120,6 +120,32 @@ describe('Session', () => {
     await expect(session.battery()).rejects.toBeInstanceOf(DisconnectedError);
   });
 
+  it('leaves nothing behind on the transport after fifty lost and fifty closed links', async () => {
+    const { transport, clock } = setup();
+    for (let i = 0; i < 100; i++) {
+      await transport.connect('fake');
+      const session = new Session(transport, { clock });
+      await session.open();
+      if (i % 2 === 0) transport.dropLink();
+      else await session.close();
+      expect(session.isConnected).toBe(false);
+    }
+    expect(transport.listening()).toBe(0);
+  });
+
+  it('tells its listeners once when it is closed, and refuses commands after that', async () => {
+    const { transport, session } = setup();
+    await session.open();
+    let told = 0;
+    session.onDisconnect(() => {
+      told += 1;
+    });
+    await session.close();
+    transport.dropLink();
+    expect(told).toBe(1);
+    await expect(session.battery()).rejects.toBeInstanceOf(DisconnectedError);
+  });
+
   it('counts discarded bytes and undecodable frames as integrity errors and still delivers the frame raw', async () => {
     const { transport, session } = setup();
     await session.open();
