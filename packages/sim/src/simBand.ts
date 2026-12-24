@@ -28,6 +28,7 @@ import {
 import type { FirmwareVersion } from '@openhoop/protocol';
 import { simulateSecond } from './physiology';
 import { DEFAULT_PAGES_PER_CHUNK, HistoryRing, PAGE_RECORDS, RING_PAGES, batteryPercentAt } from './ring';
+import type { Timeline } from './ring';
 
 export interface SimOptions {
   seed: number;
@@ -58,6 +59,8 @@ export interface SimOptions {
   rawRefuse?: readonly number[];
   rawIntervalMs?: number;
   highFreqUnsupported?: boolean;
+  /** What the history holds, instead of the ordinary simulated days. */
+  timeline?: Timeline;
 }
 
 export interface HistoryBacklog {
@@ -65,6 +68,7 @@ export interface HistoryBacklog {
   fromAbs: number;
   toAbs: number;
   startS: number;
+  timeline: Timeline;
 }
 
 export interface WireEntry {
@@ -339,7 +343,7 @@ export class SimBand implements Transport {
     this.dropAckPending = opts.faults?.dropAckOnce === true;
     this.strayTailFrames = Math.max(0, Math.floor(opts.faults?.strayTailFramesAfterAbort ?? 0));
     const startS = Math.floor(opts.now()) + this.clockOffsetS - Math.floor(opts.historyDays * 86400) + 1;
-    this.ring = new HistoryRing(opts.seed, startS);
+    this.ring = new HistoryRing(opts.seed, startS, opts.timeline);
   }
 
   async scan(_timeoutMs: number): Promise<DiscoveredDevice[]> {
@@ -1134,7 +1138,7 @@ export class SimBand implements Transport {
     const fromAbs = this.ring.clampTrim(now);
     const toAbs = this.ring.writeAbs(now) - Math.ceil(Math.max(0, keepRecords) / PAGE_RECORDS);
     if (toAbs <= fromAbs) return null;
-    return { seed: this.seed, fromAbs, toAbs, startS: this.ring.startS };
+    return { seed: this.seed, fromAbs, toAbs, startS: this.ring.startS, timeline: this.ring.timeline };
   }
 
   /** Drops history up to page `abs`, as an acknowledgement would, once the caller has stored it. */

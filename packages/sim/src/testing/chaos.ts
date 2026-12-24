@@ -1,0 +1,242 @@
+import type { BondResult, Clock, DiscoveredDevice, GattService, Transport } from '@openhoop/core';
+import { GATT, concat, encodeEvent } from '@openhoop/protocol';
+import { DAMAGE_KINDS, damage, garbage, split } from './mutate';
+import type { DamageKind, Splitter } from './mutate';
+import type { SeededRandom } from './random';
+
+/** Chances per frame, except where noted. */
+export interface ChaosPlan {
+  damage: Readonly<Record<DamageKind, number>>;
+  duplicate: number;
+  /** A copy that turns up a few frames later. */
+  lateDuplicate: number;
+  garbage: number;
+  emptyNotification: number;
+  /** Joins the frame with the ones after it into one notification. */
+  coalesce: number;
+  splitter: Splitter;
+  /** A valid event of the band's own on the events channel. */
+  spontaneousEvent: number;
+  /** Per command. */
+  loseWrite: number;
+  /** Per command. */
+  failWrite: number;
+  /** Drops the link once this many frames were passed on. */
+  cutAfterFrames: number | null;
+}
+
+export const CALM: ChaosPlan = {
+  damage: { truncate: 0, flipBits: 0, headerCrc: 0, bodyCrc: 0, length: 0 },
+  duplicate: 0,
+  lateDuplicate: 0,
+  garbage: 0,
+  emptyNotification: 0,
+  coalesce: 0,
+  splitter: 'whole',
+  spontaneousEvent: 0,
+  loseWrite: 0,
+  failWrite: 0,
+  cutAfterFrames: null,
+};
+
+export class InjectedWriteError extends Error {
+  constructor() {
+    super('injected write failure');
+    this.name = 'InjectedWriteError';
+  }
+}
+
+export interface ChaosStats {
+  frames: number;
+  damaged: number;
+  duplicated: number;
+  garbage: number;
+  empty: number;
+  coalesced: number;
+  notifications: number;
+  lostWrites: number;
+  failedWrites: number;
+  cuts: number;
+}
+
+export interface ChaosHooks {
+  /** Runs before a command goes to the band; a rejection keeps it from being sent. */
+  beforeWrite?: (frame: Uint8Array) => Promise<void>;
+  onSourceFrame?: (frame: Uint8Array) => void;
+}
+
+const CHANNELS: readonly string[] = [GATT.cmdFromStrap, GATT.eventsFromStrap, GATT.dataFromStrap];
+export const SPONTANEOUS_EVENT = 14;
+const FLUSH_MS = 1;
+
+/** Sits between a band that sends one whole frame per notification and the code under test, and spoils the link. */
+export class ChaosTransport implements Transport {
+  readonly stats: ChaosStats = { frames: 0, damaged: 0, duplicated: 0, garbage: 0, empty: 0, coalesced: 0, notifications: 0, lostWrites: 0, failedWrites: 0, cuts: 0 };
+  /** What listeners threw. A real Bluetooth stack would report these as uncaught. */
+  readonly listenerErrors: unknown[] = [];
+  private plan: ChaosPlan = CALM;
+  private framesLeft: number | null = null;
+  private held = new Map<string, Uint8Array[]>();
+  private late: { channel: string; frame: Uint8Array; after: number }[] = [];
+  private readonly listeners = new Map<string, Set<(data: Uint8Array) => void>>();
+  private cancelFlush: (() => void) | null = null;
+  private spontaneous = 0;
+
+  constructor(
+    private readonly inner: Transport,
+    private readonly random: SeededRandom,
+    private readonly clock: Clock & { touch(): void },
+    private readonly hooks: ChaosHooks = {},
+  ) {
+    inner.onDisconnect(() => {
+      this.held.clear();
+      this.late = [];
+      this.listeners.clear();
+      this.cancelFlush?.();
+      this.cancelFlush = null;
+    });
+  }
+
+  use(plan: ChaosPlan): void {
+    this.plan = plan;
+    this.framesLeft = plan.cutAfterFrames;
+  }
+
+  scan(timeoutMs: number): Promise<DiscoveredDevice[]> {
+    return this.inner.scan(timeoutMs);
+  }
+
+  connect(id: string): Promise<void> {
+    return this.inner.connect(id);
+  }
+
+  disconnect(): Promise<void> {
+    return this.inner.disconnect();
+  }
+
+  services(): Promise<GattService[]> {
+    return this.inner.services();
+  }
+
+  read(service: string, characteristic: string): Promise<Uint8Array> {
+    return this.inner.read(service, characteristic);
+  }
+
+  bond(): Promise<BondResult> {
+    return this.inner.bond();
+  }
+
+  onDisconnect(callback: () => void): () => void {
+    return this.inner.onDisconnect(callback);
+  }
+
+  async write(service: string, characteristic: string, data: Uint8Array): Promise<void> {
+    this.clock.touch();
+    if (this.random.chance(this.plan.failWrite)) {
+      this.stats.failedWrites += 1;
+      throw new InjectedWriteError();
+    }
+    if (this.hooks.beforeWrite !== undefined) await this.hooks.beforeWrite(data);
+    if (this.random.chance(this.plan.loseWrite)) {
+      this.stats.lostWrites += 1;
+      return;
+    }
+    await this.inner.write(service, characteristic, data);
+  }
+
+  async subscribe(service: string, characteristic: string, onData: (data: Uint8Array) => void): Promise<() => Promise<void>> {
+    if (!CHANNELS.includes(characteristic)) return this.inner.subscribe(service, characteristic, onData);
+    const set = this.listeners.get(characteristic) ?? new Set();
+    this.listeners.set(characteristic, set);
+    set.add(onData);
+    const stop = await this.inner.subscribe(service, characteristic, (frame) => this.onFrame(characteristic, frame));
+    return async () => {
+      set.delete(onData);
+      await stop();
+    };
+  }
+
+  private onFrame(channel: string, frame: Uint8Array): void {
+    this.clock.touch();
+    this.stats.frames += 1;
+    this.hooks.onSourceFrame?.(frame);
+    const { plan, random } = this;
+    if (random.chance(plan.spontaneousEvent)) this.sendSpontaneous();
+
+    const parts: Uint8Array[] = [];
+    if (random.chance(plan.garbage)) {
+      this.stats.garbage += 1;
+      parts.push(garbage(random));
+    }
+    const kind = DAMAGE_KINDS.find((k) => random.chance(plan.damage[k]));
+    if (kind !== undefined) this.stats.damaged += 1;
+    parts.push(kind === undefined ? frame : damage(frame, kind, random));
+    if (random.chance(plan.duplicate)) {
+      this.stats.duplicated += 1;
+      parts.push(frame);
+    }
+    if (random.chance(plan.lateDuplicate)) {
+      this.stats.duplicated += 1;
+      this.late.push({ channel, frame, after: random.int(1, 6) });
+    }
+    for (const copy of this.late) {
+      copy.after -= 1;
+      if (copy.after === 0) {
+        if (copy.channel === channel) parts.push(copy.frame);
+        else this.pass(copy.channel, [copy.frame]);
+      }
+    }
+    this.late = this.late.filter((copy) => copy.after > 0);
+
+    const held = this.held.get(channel) ?? [];
+    held.push(...parts);
+    if (random.chance(plan.coalesce)) {
+      this.stats.coalesced += 1;
+      this.held.set(channel, held);
+      this.cancelFlush ??= this.clock.schedule(FLUSH_MS, () => this.flush());
+    } else {
+      this.held.delete(channel);
+      this.pass(channel, held);
+    }
+    if (this.framesLeft !== null) {
+      this.framesLeft -= 1;
+      if (this.framesLeft <= 0) {
+        this.framesLeft = null;
+        this.stats.cuts += 1;
+        void this.inner.disconnect();
+      }
+    }
+  }
+
+  private flush(): void {
+    this.cancelFlush = null;
+    const held = [...this.held];
+    this.held.clear();
+    for (const [channel, parts] of held) this.pass(channel, parts);
+  }
+
+  private pass(channel: string, parts: Uint8Array[]): void {
+    if (this.random.chance(this.plan.emptyNotification)) {
+      this.stats.empty += 1;
+      this.notify(channel, new Uint8Array(0));
+    }
+    for (const piece of split(concat(...parts), this.plan.splitter, this.random)) this.notify(channel, piece);
+  }
+
+  private sendSpontaneous(): void {
+    this.spontaneous += 1;
+    const payload = Uint8Array.of(this.spontaneous & 0xff, (this.spontaneous >> 8) & 0xff);
+    this.notify(GATT.eventsFromStrap, encodeEvent({ event: SPONTANEOUS_EVENT, unixS: Math.floor(this.clock.now() / 1000), payload }));
+  }
+
+  private notify(channel: string, data: Uint8Array): void {
+    this.stats.notifications += 1;
+    for (const listener of [...(this.listeners.get(channel) ?? [])]) {
+      try {
+        listener(data);
+      } catch (error) {
+        this.listenerErrors.push(error);
+      }
+    }
+  }
+}

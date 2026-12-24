@@ -1,9 +1,8 @@
 import { decodeFrame } from '@openhoop/protocol';
 import { WORN_MIN_SKIN_C, consoleRowFromPacket, eventRowFromPacket, packEventFromPacket } from '@openhoop/core';
 import type { ConsoleRow, EventRow, PackEventRow, SampleRow, Store, SyncStateRow } from '@openhoop/core';
-import { simulateSecond } from './physiology';
 import type { SimSecond } from './physiology';
-import { PAGE_RECORDS, eventFrames, hasEventsAt } from './ring';
+import { PAGE_RECORDS } from './ring';
 import type { HistoryBacklog, SimBand } from './simBand';
 
 const RR_MAX = 4;
@@ -58,10 +57,12 @@ function batchRows(deviceId: number, ownerSince: number, backlog: HistoryBacklog
       out.discardedBeforeOwner += 1;
       continue;
     }
-    out.samples.push(historySample(deviceId, unixS, simulateSecond(backlog.seed, unixS)));
-    out.newestSampleT = unixS;
-    if (!hasEventsAt(unixS)) continue;
-    for (const frame of eventFrames(unixS)) {
+    const second = backlog.timeline.second(backlog.seed, unixS);
+    if (second !== null) {
+      out.samples.push(historySample(deviceId, unixS, second));
+      out.newestSampleT = unixS;
+    }
+    for (const frame of backlog.timeline.frames(unixS)) {
       const packet = decodeFrame(frame);
       if (packet.kind === 'event') out.events.push(eventRowFromPacket(deviceId, packet));
       else if (packet.kind === 'packEvent') {
