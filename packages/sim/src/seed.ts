@@ -9,10 +9,18 @@ const RR_MAX = 4;
 const SKIN_SCALE = 0.01;
 const SKIN_VALID_MIN_C = 20;
 const SKIN_VALID_MAX_C = 45;
+const AUX_SCALE = 0.1;
+const AUX_VALID_MAX_C = 60;
 const BATCH_PAGES = 1_500;
 
 function round4(v: number): number {
   return Math.round(v * 10000) / 10000;
+}
+
+/** What the band stores for a wrist temperature and what is read back. It sends zero when it has none. */
+function auxTemp(c: number): number | null {
+  const read = round4(((Math.round(c / AUX_SCALE) << 16) >> 16) * AUX_SCALE);
+  return read > 0 && read <= AUX_VALID_MAX_C ? read : null;
 }
 
 /** The sample a history sync stores for this second: the record as the band encodes it, decoded and mapped. */
@@ -22,6 +30,8 @@ export function historySample(deviceId: number, unixS: number, s: SimSecond): Sa
     return { deviceId, t: unixS, source: 'history', hr: null, rr: [], steps: null, skinTempC: null, spo2Raw: null, state: null, motionG: null, auxTempC: null, hrQuality: null, chunkId: null };
   }
   const heartRate = s.heartRate & 0xff;
+  const hrQuality = s.hrQuality & 0xff;
+  const motionG = Math.fround(s.dynamicAccelG);
   return {
     deviceId,
     t: unixS,
@@ -32,9 +42,9 @@ export function historySample(deviceId: number, unixS: number, s: SimSecond): Sa
     skinTempC: skinSensorC >= SKIN_VALID_MIN_C && skinSensorC <= SKIN_VALID_MAX_C ? skinSensorC : null,
     spo2Raw: s.spo2Byte82 & 0xff,
     state: s.bandState,
-    motionG: Math.fround(s.dynamicAccelG),
-    auxTempC: s.auxTempC === 0 ? null : s.auxTempC,
-    hrQuality: s.hrQuality === 0 ? null : s.hrQuality,
+    motionG: Number.isFinite(motionG) ? motionG : null,
+    auxTempC: auxTemp(s.auxTempC),
+    hrQuality: hrQuality === 0 ? null : hrQuality,
     chunkId: null,
   };
 }
