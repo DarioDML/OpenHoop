@@ -2,7 +2,7 @@ import { decodeEventDetail, fromHex } from '@openhoop/protocol';
 import type { WearChange, WearPhase } from './engine/wear';
 import type { EventRow, Store } from './store/types';
 
-export { emptyWornSeconds, phaseAt, wornSeconds } from './engine/wear';
+export { emptyWornSeconds, phaseAt, readingGaps, wornSeconds } from './engine/wear';
 export type { WearChange, WearPhase } from './engine/wear';
 
 const WRIST_ON = 9;

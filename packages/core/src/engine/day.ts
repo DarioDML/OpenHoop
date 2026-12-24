@@ -1,5 +1,5 @@
 import { BED_LEAD_IN_MAX_S, STRESS_POST_WORKOUT_S } from '@openhoop/analytics';
-import type { Sample } from '@openhoop/analytics';
+import type { Interval, Sample } from '@openhoop/analytics';
 import { missing } from '../day/derive';
 import { explainEffort } from '../day/effort';
 import type { DayInputs, ShadowSink } from '../day/inputs';
@@ -20,7 +20,7 @@ import type { DayBreakdown } from './breakdown';
 import { DAY_S, formatDayIndex } from './calendar';
 import type { EngineContext, MainNight } from './context';
 import { dayStart, mainNightOf, mergedPeriods, nightsOf, pickMainNight } from './nights';
-import { emptyWornSeconds, wornSeconds } from './wear';
+import { emptyWornSeconds, readingGaps, wornSeconds } from './wear';
 
 const WEAR_ALGO = 'wear.time@1';
 const PARTIAL_DAY_SAMPLES = 20 * 3_600;
@@ -53,8 +53,8 @@ export function daySpan({ start, end }: DayWindow): Span {
   return { from: start - BED_LEAD_IN_MAX_S, to: end };
 }
 
-function wornDerived(ctx: EngineContext, start: number, end: number, samples: readonly Sample[]): Derived {
-  const worn = wornSeconds(ctx.wear, start, end);
+function wornDerived(ctx: EngineContext, start: number, end: number, samples: readonly Sample[], gaps: readonly Interval[]): Derived {
+  const worn = wornSeconds(ctx.wear, start, end, gaps);
   if (worn === null || end <= start) return missing('no-data', WEAR_ALGO);
   return { value: Math.max(0, worn.wornS - emptyWornSeconds(ctx.wear, samples)), reason: null, coverage: worn.knownS / (end - start), algo: WEAR_ALGO };
 }
@@ -142,6 +142,8 @@ export function computeDay(ctx: EngineContext, window: DayWindow, history: reado
   const { workouts, activeMinutes, stress, ...effortPart } = effort.part;
   const summary = daySummary(d);
 
+  const gaps = readingGaps(samples, start, end);
+
   const flags: string[] = [];
   if (chunkIds.some((id) => ctx.skewedChunks.has(id))) flags.push('clock-offset');
   if (samples.length < PARTIAL_DAY_SAMPLES) flags.push('partial-day');
@@ -169,9 +171,10 @@ export function computeDay(ctx: EngineContext, window: DayWindow, history: reado
     workouts,
     activeMinutes,
     stress,
-    worn: wornDerived(ctx, start, end, samples),
+    worn: wornDerived(ctx, start, end, samples, gaps),
   };
   const breakdown: DayBreakdown = {
+    gaps,
     sleep: sleep.breakdown,
     hrv: { value: night.part.hrv, night: night.hrv, trend: recovery.trend },
     readiness: readiness.breakdown,

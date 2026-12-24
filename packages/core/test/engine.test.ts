@@ -47,7 +47,7 @@ function at(days: readonly ComputedDay[], index: number): ComputedDay {
 const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0);
 
 describe('computeDays', () => {
-  it.each(['nine days from nothing', 'forty earlier days', 'noisy beats', 'two naps', 'days without readings', 'band off for an afternoon', 'clocks go forward', 'clocks go back', 'flight west over six hours', 'flight east over six hours'])(
+  it.each(['nine days from nothing', 'forty earlier days', 'noisy beats', 'two naps', 'days without readings', 'band off for an afternoon', 'seconds lost here and there', 'clocks go forward', 'clocks go back', 'flight west over six hours', 'flight east over six hours'])(
     '%s: gives the days the store pipeline stores',
     async (name) => {
       const input = inputOf(name);
@@ -213,6 +213,21 @@ describe('breakdown of a day', () => {
     const first = computeDays({ ...input, choices: { hrv: CANDIDATE_ALGO.hrvV1 } });
     expect(at(first, 0).breakdown.hrv.value.algo).toBe(CANDIDATE_ALGO.hrvV1);
     expect(reasons(first)).not.toContain('restless');
+  });
+
+  it('eight minutes missing within a night: shows the gap, the windows it cost and the time that does not count as worn', () => {
+    const input = inputOf('day 1, no history');
+    const first = input.samples[0]?.t ?? 0;
+    const samples = input.samples.filter((s) => s.t < first + 10_800 || s.t >= first + 11_280);
+    const { record, breakdown } = at(computeDays({ ...input, samples, wear: [{ t: first, phase: 'on' }] }), 0);
+    const night = breakdown.sleep.night;
+    const gap = { start: first + 10_800, end: first + 11_280 };
+    expect(breakdown.gaps).toEqual([gap]);
+    expect(night?.offset).toBeGreaterThan(gap.end);
+    const lost = breakdown.hrv.night?.windows.filter((w) => w.rejected === 'missing-seconds') ?? [];
+    expect(lost.length).toBeGreaterThan(0);
+    for (const w of lost) expect(w.end > gap.start && w.start < gap.end).toBe(true);
+    expect(record.worn?.value).toBe(record.end - record.start - 480);
   });
 
   it('a day without a night explains itself', () => {

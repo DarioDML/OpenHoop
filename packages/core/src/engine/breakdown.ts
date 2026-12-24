@@ -2,6 +2,7 @@ import type {
   DoseBreakdown,
   HrvBreakdown,
   HrvTrendBreakdown,
+  Interval,
   LoadTrendBreakdown,
   ReadinessBreakdown,
   SleepBankBreakdown,
@@ -58,6 +59,8 @@ export interface LoadDayBreakdown {
 }
 
 export interface DayBreakdown {
+  /** Five minutes and longer without readings: the band was empty or the data is lost. They do not count as worn. */
+  gaps: readonly Interval[];
   sleep: SleepDayBreakdown;
   hrv: HrvDayBreakdown;
   readiness: ReadinessDayBreakdown;

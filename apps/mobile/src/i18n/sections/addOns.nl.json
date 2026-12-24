@@ -49,6 +49,8 @@
   "addOns.fail.download.body": "Er is niets geïnstalleerd. Controleer je internetverbinding en probeer het opnieuw.",
   "addOns.fail.hash.title": "De download klopte niet",
   "addOns.fail.hash.body": "Het bestand is niet het bestand dat bij deze versie van OpenHoop hoort, dus er is niets geïnstalleerd. Probeer het opnieuw.",
+  "addOns.fail.signer.title": "Het bestand heeft een andere ondertekening",
+  "addOns.fail.signer.body": "Het gedownloade bestand is niet ondertekend door de maker van deze OpenHoop. Het is verwijderd en er is niets geïnstalleerd.",
   "addOns.fail.android.title": "Android heeft hem niet geïnstalleerd",
   "addOns.fail.android.body": "Dat gebeurt als je op Annuleren tikt, of als Android de add-on blokkeert. OpenHoop zelf blijft gewoon werken.",
   "addOns.fail.installer.body": "Android kon het installatieprogramma niet openen. OpenHoop zelf blijft gewoon werken.",

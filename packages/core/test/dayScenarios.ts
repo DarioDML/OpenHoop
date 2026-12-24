@@ -199,6 +199,13 @@ function bandOff(deviceId: number): ScenarioData {
   });
 }
 
+/** One second in ten is gone, and twenty minutes of the first afternoon. */
+function secondsLost(deviceId: number): ScenarioData {
+  const rand = lcg(121);
+  const rows = threeDays(deviceId).filter((r) => rand() >= 0.1 && (r.t < noonOf(0) || r.t >= noonOf(0) + 1_200));
+  return summer(rows, { wear: [{ t: rows[0]?.t ?? 0, phase: 'on' }] });
+}
+
 export function dayScenarios(deviceId: number): DayScenario[] {
   const days = (count: number, hours: number): SampleRow[] => timeline(deviceId, week(count), wakeOf(week(count)) + hours * HOUR_S);
   const secondBed = localNights(MAY, 3, CEST_S, 21)[1]?.bed ?? 0;
@@ -221,5 +228,6 @@ export function dayScenarios(deviceId: number): DayScenario[] {
     { name: 'days without readings', build: () => summer(withGap(deviceId)) },
     { name: 'band off for an afternoon', build: () => bandOff(deviceId) },
     { name: 'readings missing within a night', build: () => summer(threeDays(deviceId).filter((r) => Math.floor((r.t - secondBed) / 1_800) !== 5)) },
+    { name: 'seconds lost here and there', build: () => secondsLost(deviceId) },
   ];
 }

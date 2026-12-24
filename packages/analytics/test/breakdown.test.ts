@@ -69,6 +69,18 @@ describe('HRV windows', () => {
     for (const w of first.windows) if (w.start >= 3 * HOUR_S && w.end <= 4 * HOUR_S) expect(w.rejected).toBe('no-heart-rate');
   });
 
+  it('names lost seconds as the reason once too few are left for enough beats', () => {
+    const samples = beats(2 * HOUR_S, 4).filter((s) => s.t < 3_000 || s.t >= 3_400);
+    for (const [explain, needed] of [[explainHrvV1, 180], [explainHrvV2, 225]] as const) {
+      const { windows } = explain(samples, nightOf(2 * HOUR_S));
+      for (const w of windows) {
+        expect(w.missingS).toBe(Math.max(0, Math.min(w.end, 3_400) - Math.max(w.start, 3_000)));
+        expect(w.rejected === 'missing-seconds').toBe(300 - w.missingS < needed);
+      }
+      expect(tally(windows)['missing-seconds']).toBeGreaterThan(0);
+    }
+  });
+
   it('shows how far a night fell short', () => {
     const short = explainHrvV2(beats(600, 3), nightOf(600));
     expect(short).toMatchObject({ outcome: { ok: false, reason: 'low-coverage' }, acceptedWindows: 11, neededWindows: 20, noisyTiming: null });

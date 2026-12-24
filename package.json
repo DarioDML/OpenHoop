@@ -17,7 +17,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "lint": "eslint .",
     "openhoop": "tsx apps/cli/src/main.ts",
-    "pr-artifact": "node scripts/pr-artifacts/cli.mjs"
+    "pr-artifact": "node scripts/pr-artifacts/cli.mjs",
+    "notices": "node scripts/notices/generate.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
