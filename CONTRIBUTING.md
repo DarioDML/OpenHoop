@@ -2,6 +2,24 @@
 
 Thanks for looking. Reports from real bands help most, code is welcome, and a question is fine too.
 
+## With a band
+
+- **Say how it went.** A [band report](https://github.com/DarioDML/OpenHoop/issues/new?template=band-report.yml) helps even when nothing worked. Another firmware, another phone and a 5.0 are worth the most.
+- **Run `triage` on macOS or Linux.** Only Windows was tried. The command reads and changes nothing on the band: `npm run openhoop -- triage`.
+- **Answer an open question.** [The protocol map](docs/PROTOCOL.md#open-questions) lists the bytes and events nobody has explained, and how to report one without giving away your own data.
+- **Donate data.** [Donate your data](docs/donate-data.md) explains what goes in and what the app takes out.
+
+## Without a band
+
+The simulated band speaks the same protocol, so all of this works on a laptop:
+
+- **Screens, texts and accessibility** in `apps/mobile`, with the demo band.
+- **Scores and their tests** in `packages/analytics`: plain functions from samples to numbers.
+- **Exports and imports** in `packages/core`.
+- **The command line** in `apps/cli`.
+- **The simulated band itself** in `packages/sim`. Its nights are almost alike, and real ones are not.
+- **Documentation.** If you got stuck, that is a bug in the text.
+
 ## Where does my change go?
 
 | Your change | Goes in |
@@ -37,14 +55,18 @@ npm install && npm test
 cd apps/mobile && npm install && npx jest
 ```
 
+The second line is only needed for the phone app. Running the app itself needs the Android SDK, or a Mac with Xcode.
+
 You do not need a band: the simulated band speaks the same protocol, and the app has a demo band.
 
 ## Before you open a pull request
 
 ```
 npm run lint && npm run typecheck && npm test
-cd apps/mobile && npm run typecheck && npm test
+cd apps/mobile && npx expo customize tsconfig.json && npm run typecheck && npm test
 ```
+
+Only documentation changed? Then you can leave these to the checks on the pull request. `npx expo customize tsconfig.json` makes the list of screens that the typecheck compares links with; without it a wrong link passes on your computer and fails on the pull request.
 
 - One topic per pull request, branched from `master` as `feature/...` or `fix/...`.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org) and say why.
