@@ -600,6 +600,29 @@ describe('syncHistory', () => {
     expect(log.filter((line) => line !== 'abort')).toEqual(['commit', `ack:${toHex(token(0))}`]);
   });
 
+  it.each([
+    { name: 'the sync', probed: false },
+    { name: 'the lock probe', probed: true },
+  ])('asks again for a chunk whose first records came before its start, in $name', async ({ probed }) => {
+    const clean = biometricChunk(0, { firstT: T0, count: 4 });
+    const answers = [[...clean.slice(1, 3), ...clean.slice(0, 1), ...clean.slice(3)]];
+    const { session } = await band({
+      chunks: [clean],
+      complete: historyComplete(T0 + 60),
+      onCommand: (out, emit) => {
+        const answer = out.command === 22 ? answers.shift() : undefined;
+        if (answer === undefined) return false;
+        for (const frame of answer) emit(GATT.dataFromStrap, frame);
+        return true;
+      },
+    });
+    const heldChunk = probed ? (await probeLock(session)).heldChunk : null;
+    expect(heldChunk).toBeNull();
+    const result = await syncHistory(session, store, { deviceId, heldChunk, released: probed });
+    expect(result).toMatchObject({ chunks: 1, samples: 4, stoppedBy: 'complete' });
+    expect(log.filter((line) => line !== 'abort')).toEqual(['commit', `ack:${toHex(token(0))}`]);
+  });
+
   it('accepts a repeated chunk while live records of the band come in between', async () => {
     const clean = biometricChunk(0, { firstT: T0, count: 4 });
     const live = (n: number): Uint8Array => encodeBiometric({ recordIndex: 9_000 + n, unixS: T0 + 50 + n, heartRate: 61, packetType: 43 });

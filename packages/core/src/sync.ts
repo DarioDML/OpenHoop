@@ -420,6 +420,8 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     let damagedAttempts = 0;
     let open = false;
     let chunkBaseline = 0;
+    // A record before any HISTORY_START belongs to a chunk whose head was missed; a late copy of that start must not pass it off as whole.
+    let headMissed = false;
     let sawFrame = false;
     let sawHistory = false;
     let loneEnds = 0;
@@ -428,6 +430,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     const restart = async (): Promise<SyncStop | null> => {
       await abortTransfer();
       open = false;
+      headMissed = false;
       // Events and console lines may be spontaneous rather than history, so a re-request might not bring them back.
       tally = carryOver(tally, deviceId, ownerFloor);
       if (reRequests >= MAX_HISTORY_REREQUESTS) return 'corrupt';
@@ -496,6 +499,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           if (held !== null && token !== undefined && sameBytes(token, held.endToken)) {
             for (const frame of held.frames) addFrame(tally, deviceId, ownerFloor, frame.packet, frame.raw);
             held = null;
+            headMissed = false;
             try {
               await commit(tally, token);
             } catch (error) {
@@ -518,6 +522,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           if (!reacknowledged && token !== undefined && lastEndToken !== null && sameBytes(token, lastEndToken)) {
             // Already committed by a sync that lost its acknowledgement, so acknowledging it trims nothing unread.
             reacknowledged = true;
+            headMissed = false;
             try {
               await session.acknowledgeHistory(token);
             } catch (error) {
@@ -543,6 +548,8 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
             progress();
           }
           return finish('complete');
+        } else if (isHistoryRecord(packet)) {
+          headMissed = true;
         } else if (mayBeSpontaneous(packet)) {
           addFrame(tally, deviceId, ownerFloor, packet, raw);
         }
@@ -551,7 +558,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
 
       if (isMeta(packet, 'HISTORY_END')) {
         const endsEarly = session.damagedChunk.hasMoreThan(packet.endToken, tally.recordIndexes);
-        if (integrity !== chunkBaseline || endsEarly) {
+        if (integrity !== chunkBaseline || headMissed || endsEarly) {
           session.damagedChunk.note(packet.endToken, tally.recordIndexes);
           damagedAttempts += 1;
           if (damagedAttempts >= MAX_DAMAGED_ATTEMPTS) {

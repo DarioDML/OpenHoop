@@ -35,6 +35,7 @@ export interface HeldChunk {
 function holdFirstChunk(session: Session): { held: () => HeldChunk | null; stop: () => void } {
   let frames: HeldFrame[] | null = null;
   let baseline = 0;
+  let headMissed = false;
   let held: HeldChunk | null = null;
   const stop = session.onPacket((packet, raw) => {
     if (held !== null || packet.kind === 'commandResponse' || packet.kind === 'realtimeHr') return;
@@ -43,14 +44,18 @@ function holdFirstChunk(session: Session): { held: () => HeldChunk | null; stop:
       baseline = session.integrityErrors;
       return;
     }
-    if (frames === null) return;
+    if (frames === null) {
+      if (isHistoryRecord(packet)) headMissed = true;
+      return;
+    }
     frames.push({ packet, raw });
     if (packet.kind !== 'metadata' || packet.metaName !== 'HISTORY_END') return;
     const endToken = packet.endToken;
     const recordIndexes = frames.flatMap((frame) => (isHistoryRecord(frame.packet) ? [frame.packet.recordIndex] : []));
-    if (session.integrityErrors !== baseline || session.damagedChunk.hasMoreThan(endToken, recordIndexes)) session.damagedChunk.note(endToken, recordIndexes);
+    if (session.integrityErrors !== baseline || headMissed || session.damagedChunk.hasMoreThan(endToken, recordIndexes)) session.damagedChunk.note(endToken, recordIndexes);
     else if (endToken !== undefined) held = { frames, endToken };
     frames = null;
+    headMissed = false;
   });
   return { held: () => held, stop };
 }
