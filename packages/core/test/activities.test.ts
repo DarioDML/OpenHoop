@@ -18,6 +18,7 @@ import {
   mergeGaps,
   planMerge,
   saveRoute,
+  sleepSpans,
   unmergeActivity,
 } from '../src/index';
 import type { ActivityInput, ActivityMetricsRecord, ActivityStore, DayRecord, DeviceRow, RoutePoint, SampleRow, Store } from '../src/index';
@@ -96,7 +97,7 @@ describe('activity store', () => {
     for (let t = T0; t < T0 + 1800; t++) rows.push(row(device.id, t, 150));
     for (let t = T0; t < T0 + 600; t++) rows.push(row(device.id, t, 199, 'hrm'));
     await store.insertSamples(rows);
-    const m = await computeActivityMetrics(store, device.id, { start: T0, end: T0 + 1800 }, [], { rest: 60, max: 190 });
+    const m = await computeActivityMetrics(store, device.id, { start: T0, end: T0 + 1800 }, [], { rest: 60, max: 190 }, []);
     expect(m.hrSeconds).toBe(1800);
     expect(m.avgHr).toBe(150);
     expect(m.load).toBeGreaterThan(0);
@@ -104,8 +105,55 @@ describe('activity store', () => {
     const saved = await activities.save(input(device.id), m, 5);
     expect(saved.metrics.activeMinutes).toEqual(m.activeMinutes);
     expect(saved.metrics.activeMinutes?.measuredMinutes).toBe(30);
-    const empty = await computeActivityMetrics(store, device.id, { start: T0 + 9000, end: T0 + 9600 }, [], { rest: 60, max: 190 });
+    const empty = await computeActivityMetrics(store, device.id, { start: T0 + 9000, end: T0 + 9600 }, [], { rest: 60, max: 190 }, []);
     expect(empty).toMatchObject({ load: null, loadReason: 'no-data', hrSeconds: 0 });
+  });
+});
+
+describe('movement during sleep', () => {
+  const REST = { rest: 60, max: 190 };
+  let store: Store;
+  let device: DeviceRow;
+
+  beforeEach(async () => {
+    store = await openStore(openStrictDriver());
+    device = await store.upsertDevice({ bleId: 'AA', name: null, model: null, firmware: null, serial: null, ownerSince: null, configSnapshot: null });
+    await store.insertSamples(Array.from({ length: 1800 }, (_, i) => ({ ...row(device.id, T0 + i, 65), motionG: 0.13 })));
+  });
+  afterEach(async () => {
+    await store.driver.close();
+  });
+
+  const moved = async (asleep: { start: number; end: number }[]): Promise<number> =>
+    (await computeActivityMetrics(store, device.id, { start: T0, end: T0 + 1800 }, [], REST, asleep)).activeMinutes?.moveMlPerKg ?? 0;
+
+  it('counts no movement energy for the minutes of an activity whose middle was slept', async () => {
+    const awake = await moved([]);
+    expect(awake).toBeGreaterThan(0);
+    expect(await moved([{ start: T0 + 900, end: T0 + 7200 }])).toBeCloseTo(awake / 2, 5);
+    expect(await moved([{ start: T0 - 600, end: T0 + 1800 }])).toBe(0);
+    expect(await moved([{ start: T0 + 870, end: T0 + 7200 }])).toBeCloseTo((awake * 14) / 30, 5);
+    expect(await moved([{ start: T0 + 871, end: T0 + 7200 }])).toBeCloseTo((awake * 15) / 30, 5);
+    expect(await moved([{ start: T0 - 7200, end: T0 }])).toBeCloseTo(awake, 5);
+  });
+
+  it('leaves the slept part out of a merged activity too', async () => {
+    const activities = bindActivityStore(store.driver);
+    const first = await activities.save(input(device.id, { end: T0 + 900 }), EMPTY, 1);
+    const second = await activities.save(input(device.id, { start: T0 + 900 }), EMPTY, 1);
+    const asleep = [{ start: T0 + 900, end: T0 + 7200 }];
+    const result = await mergeActivities(store, [first.id, second.id], { tzOffsetS: 0, now: 50, ref: REST, asleep });
+    if (!result.ok) throw new Error(result.problem);
+    expect(result.merged.metrics.activeMinutes?.moveMlPerKg).toBeCloseTo((await moved([])) / 2, 5);
+  });
+
+  it('takes nights and naps from the days and skips impossible periods', () => {
+    const period = (onset: number, offset: number, nap: boolean): DayRecord['sleep']['periods'][number] => ({ onset, offset, asleepS: offset - onset, inBedS: offset - onset, nap, source: 'detected', editId: null });
+    const sleep = (periods: DayRecord['sleep']['periods']): { sleep: Pick<DayRecord['sleep'], 'periods'> } => ({ sleep: { periods } });
+    expect(sleepSpans([sleep([period(T0, T0 + 25_000, false), period(T0 + 50_000, T0 + 53_000, true)]), sleep([period(T0 + 90_000, T0 + 80_000, false)])])).toEqual([
+      { start: T0, end: T0 + 25_000 },
+      { start: T0 + 50_000, end: T0 + 53_000 },
+    ]);
   });
 });
 
@@ -118,8 +166,8 @@ describe('activity helpers', () => {
   it('prefers band history over live heart rate and drops impossible values', () => {
     const points = heartRatePoints([row(1, 2, 300, 'history'), row(1, 1, 80, 'hrm'), row(1, 1, 70, 'history')]);
     expect(points).toEqual([
-      { t: 1, hr: 70, steps: null },
-      { t: 2, hr: null, steps: null },
+      { t: 1, hr: 70, steps: null, motionG: null },
+      { t: 2, hr: null, steps: null, motionG: null },
     ]);
   });
 
@@ -230,7 +278,7 @@ describe('activity merge', () => {
     await saveRoute(store.driver, a.id, [point(T0, 0, 1), point(T0 + 60, 0, 2)]);
     await saveRoute(store.driver, b.id, [point(T0 + 2400, 0, 3)]);
 
-    const result = await mergeActivities(store, [b.id, a.id], { tzOffsetS: 0, now: 50, ref: REF });
+    const result = await mergeActivities(store, [b.id, a.id], { tzOffsetS: 0, now: 50, ref: REF, asleep: [] });
     if (!result.ok) throw new Error(result.problem);
     expect(result.merged).toMatchObject({ start: T0, end: T0 + 3600, source: 'manual', deletedAt: null });
     expect(result.merged.paused).toEqual([{ start: T0 + 1200, end: T0 + 2400 }]);
@@ -241,7 +289,7 @@ describe('activity merge', () => {
     expect(await activities.get(a.id)).toMatchObject({ deletedAt: 50, mergedInto: result.merged.id });
     expect((await mergedFrom(store.driver, result.merged.id)).map((r) => r.id)).toEqual([a.id, b.id]);
     expect(await activities.purgeDeleted(device.id)).toBe(0);
-    expect(await mergeActivities(store, [a.id, result.merged.id], { tzOffsetS: 0, now: 51, ref: REF })).toEqual({ ok: false, problem: 'deleted' });
+    expect(await mergeActivities(store, [a.id, result.merged.id], { tzOffsetS: 0, now: 51, ref: REF, asleep: [] })).toEqual({ ok: false, problem: 'deleted' });
 
     expect(await unmergeActivity(store, result.merged.id, 60)).toEqual([a.id, b.id]);
     expect(await activities.get(result.merged.id)).toBeNull();
@@ -256,7 +304,7 @@ describe('activity merge', () => {
   it('stores detected workouts only for the merge and removes them again on unmerge', async () => {
     const own = await activities.save(input(device.id, { start: T0, end: T0 + 1200 }), EMPTY, 1);
     const detected = input(device.id, { source: 'auto', detectedStart: T0 + 1500, type: 'other', start: T0 + 1500, end: T0 + 2400 });
-    const result = await mergeActivities(store, [own.id], { tzOffsetS: 0, now: 50, ref: REF, detected: [detected] });
+    const result = await mergeActivities(store, [own.id], { tzOffsetS: 0, now: 50, ref: REF, asleep: [], detected: [detected] });
     if (!result.ok) throw new Error(result.problem);
     const stored = await activities.findDetected(device.id, T0 + 1500);
     expect(stored).toMatchObject({ deletedAt: 50, mergedInto: result.merged.id });
@@ -267,8 +315,8 @@ describe('activity merge', () => {
 
   it('keeps nothing half done when a merge fails and refuses missing ids', async () => {
     const a = await activities.save(input(device.id), EMPTY, 1);
-    expect(await mergeActivities(store, [a.id, 999], { tzOffsetS: 0, now: 50, ref: REF })).toEqual({ ok: false, problem: 'missing' });
-    expect(await mergeActivities(store, [a.id, a.id], { tzOffsetS: 0, now: 50, ref: REF })).toEqual({ ok: false, problem: 'too-few' });
+    expect(await mergeActivities(store, [a.id, 999], { tzOffsetS: 0, now: 50, ref: REF, asleep: [] })).toEqual({ ok: false, problem: 'missing' });
+    expect(await mergeActivities(store, [a.id, a.id], { tzOffsetS: 0, now: 50, ref: REF, asleep: [] })).toEqual({ ok: false, problem: 'too-few' });
     expect(await activities.list(device.id)).toHaveLength(1);
   });
 
@@ -276,9 +324,9 @@ describe('activity merge', () => {
     const a = await activities.save(input(device.id, { start: T0, end: T0 + 600 }), EMPTY, 1);
     const b = await activities.save(input(device.id, { start: T0 + 900, end: T0 + 1500 }), EMPTY, 1);
     const c = await activities.save(input(device.id, { start: T0 + 1800, end: T0 + 2400 }), EMPTY, 1);
-    const inner = await mergeActivities(store, [a.id, b.id], { tzOffsetS: 0, now: 50, ref: REF });
+    const inner = await mergeActivities(store, [a.id, b.id], { tzOffsetS: 0, now: 50, ref: REF, asleep: [] });
     if (!inner.ok) throw new Error(inner.problem);
-    const outer = await mergeActivities(store, [inner.merged.id, c.id], { tzOffsetS: 0, now: 60, ref: REF });
+    const outer = await mergeActivities(store, [inner.merged.id, c.id], { tzOffsetS: 0, now: 60, ref: REF, asleep: [] });
     if (!outer.ok) throw new Error(outer.problem);
     await activities.setDeleted(outer.merged.id, 70, 70);
     expect(await activities.purgeDeleted(device.id)).toBe(5);
@@ -288,7 +336,7 @@ describe('activity merge', () => {
   it('purges the originals of a deleted merged activity but keeps a detected one as an override', async () => {
     const own = await activities.save(input(device.id, { start: T0, end: T0 + 1200 }), EMPTY, 1);
     const auto = await activities.save(input(device.id, { source: 'auto', detectedStart: T0 + 1500, start: T0 + 1500, end: T0 + 2400 }), EMPTY, 1);
-    const result = await mergeActivities(store, [own.id, auto.id], { tzOffsetS: 0, now: 50, ref: REF });
+    const result = await mergeActivities(store, [own.id, auto.id], { tzOffsetS: 0, now: 50, ref: REF, asleep: [] });
     if (!result.ok) throw new Error(result.problem);
     await activities.setDeleted(result.merged.id, 70, 70);
     expect(await activities.purgeDeleted(device.id)).toBe(2);

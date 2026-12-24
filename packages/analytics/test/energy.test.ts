@@ -9,7 +9,7 @@ import {
   parseActiveMinutes,
   restingKcalPerDay,
 } from '../src';
-import { walkingMlPerKg } from '../src/energy';
+import { motionMlPerKg, walkingMlPerKg } from '../src/energy';
 import type { ActiveMinutes, BodyProfile } from '../src';
 
 const MAN: BodyProfile = { weightKg: 80, heightCm: 180, sex: 'male', ageYears: 35 };
@@ -89,6 +89,35 @@ describe('Moore 2021 walking', () => {
     expect(parseActiveMinutes(JSON.parse(JSON.stringify(stored)))).toEqual(stored);
     expect(parseActiveMinutes({ ...stored, walkMlPerKg: -1 })).toBeNull();
     expect(parseActiveMinutes({ ...stored, walkMlPerKg: 'x' })).toBeNull();
+  });
+});
+
+describe('wrist movement without steps', () => {
+  it('starts above 0.03 g, rises 8 MET per g and stops at 1.5 MET', () => {
+    for (const none of [0, 0.03, -1, Number.NaN]) expect(motionMlPerKg(none)).toBe(0);
+    expect(motionMlPerKg(0.13)).toBeCloseTo(0.8 * 3.5, 9);
+    expect(motionMlPerKg(0.5)).toBeCloseTo(1.5 * 3.5, 9);
+  });
+
+  it('takes the larger of steps and motion, in worn minutes below the active threshold only', () => {
+    const hr = [70, 70, 130, null, 70];
+    const steps = [0, 100, 0, 0, 20];
+    const motion = [0.13, 0.5, 0.5, 0.5, 0.5];
+    const minutes = activeMinutes(hr, 60, 190, steps, motion);
+    expect(minutes?.walkMlPerKg).toBeCloseTo(walkingMlPerKg(100) + walkingMlPerKg(20), 1);
+    expect(minutes?.moveMlPerKg).toBeCloseTo(motionMlPerKg(0.13) + motionMlPerKg(0.5) - walkingMlPerKg(20), 1);
+    expect(activeMinutes(hr, 60, 190, steps)).not.toHaveProperty('moveMlPerKg');
+    expect(activeMinutes(hr, 60, 190, steps, hr.map(() => null))).not.toHaveProperty('moveMlPerKg');
+  });
+
+  it('adds the movement to the active part and survives JSON', () => {
+    const stored = { ...day([]), walkMlPerKg: 100, moveMlPerKg: 1_000 };
+    expect(parseActiveMinutes(JSON.parse(JSON.stringify(stored)))).toEqual(stored);
+    expect(parseActiveMinutes({ ...stored, moveMlPerKg: -1 })).toBeNull();
+    const result = dailyEnergy(stored, MAN);
+    if (!result.ok) throw new Error('no estimate');
+    expect(result.value.activeKcal).toBeCloseTo((1_100 * MAN.weightKg * 5) / 1000, 6);
+    expect(result.value.activeMinutes).toBe(0);
   });
 });
 

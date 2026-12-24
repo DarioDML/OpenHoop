@@ -1,9 +1,9 @@
-import { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, DEFAULT_CALIBRATION, activityMetrics, loadModelFor, normalizeIntervals, parseActiveMinutes } from '@openhoop/analytics';
+import { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, DEFAULT_CALIBRATION, activityMetrics, loadModelFor, normalizeIntervals, parseActiveMinutes, sleepProblem } from '@openhoop/analytics';
 import type { ActiveMinutes, Calibration, HrPoint, Interval, LoadReference } from '@openhoop/analytics';
 import { SOURCE_RANK, validHr } from './pipeline';
 import { mergeGaps, mergeRoutes } from './activityMerge';
 import { listRoute, saveRoute } from './routes';
-import type { SampleRow, SqlDriver, SqlValue, Store } from './store/types';
+import type { DayRecord, SampleRow, SqlDriver, SqlValue, Store } from './store/types';
 
 export { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, loadReference } from '@openhoop/analytics';
 export { mergeGaps, mergeRoutes } from './activityMerge';
@@ -278,7 +278,11 @@ export function heartRatePoints(rows: readonly SampleRow[]): HrPoint[] {
     const current = best.get(row.t);
     if (current === undefined || SOURCE_RANK[row.source] < SOURCE_RANK[current.source]) best.set(row.t, row);
   }
-  return [...best.values()].sort((a, b) => a.t - b.t).map((row) => ({ t: row.t, hr: validHr(row.hr), steps: row.steps }));
+  return [...best.values()].sort((a, b) => a.t - b.t).map((row) => ({ t: row.t, hr: validHr(row.hr), steps: row.steps, motionG: row.motionG }));
+}
+
+export function sleepSpans(days: readonly { sleep: Pick<DayRecord['sleep'], 'periods'> }[]): Interval[] {
+  return days.flatMap((day) => day.sleep.periods.filter((p) => sleepProblem(p.onset, p.offset) === null).map((p) => ({ start: p.onset, end: p.offset })));
 }
 
 export function metricsFromPoints(
@@ -287,8 +291,9 @@ export function metricsFromPoints(
   paused: readonly Interval[],
   ref: LoadReference,
   calibration: Calibration = DEFAULT_CALIBRATION,
+  asleep: readonly Interval[] = [],
 ): ActivityMetricsRecord {
-  const m = activityMetrics(points, window, paused, ref.rest, ref.max, calibration, ref.zoneFloors ?? null, loadModelFor(ref.loadAlgo));
+  const m = activityMetrics(points, window, paused, ref.rest, ref.max, calibration, ref.zoneFloors ?? null, loadModelFor(ref.loadAlgo), asleep);
   return {
     activeS: m.activeS,
     load: m.load.ok ? m.load.value : null,
@@ -307,10 +312,12 @@ export async function computeActivityMetrics(
   window: Interval,
   paused: readonly Interval[],
   ref: LoadReference,
+  asleep: readonly Interval[],
   calibration: Calibration = DEFAULT_CALIBRATION,
 ): Promise<ActivityMetricsRecord> {
   const rows = await store.samplesBetween(deviceId, window.start, window.end);
-  return metricsFromPoints(heartRatePoints(rows), window, paused, ref, calibration);
+  const sleptIn = asleep.filter((s) => s.end > window.start && s.start < window.end);
+  return metricsFromPoints(heartRatePoints(rows), window, paused, ref, calibration, sleptIn);
 }
 
 export type MergeProblem = 'too-few' | 'missing' | 'deleted' | 'other-device' | 'days-apart' | 'too-long' | 'too-many-pauses' | 'route-too-large';
@@ -371,6 +378,7 @@ export interface MergeOptions {
   tzOffsetS: number;
   now: number;
   ref: LoadReference;
+  asleep: readonly Interval[];
   calibration?: Calibration;
   detected?: readonly ActivityInput[];
   type?: string;
@@ -399,7 +407,7 @@ export async function mergeActivities(store: Store, ids: readonly number[], opti
   const route = mergeRoutes(await Promise.all(ordered.map((row) => listRoute(store.driver, row.id))));
   if (route === null) return { ok: false, problem: 'route-too-large' };
   const { input } = plan;
-  const metrics = await computeActivityMetrics(store, input.deviceId, { start: input.start, end: input.end }, input.paused, options.ref, options.calibration);
+  const metrics = await computeActivityMetrics(store, input.deviceId, { start: input.start, end: input.end }, input.paused, options.ref, options.asleep, options.calibration);
   const { now } = options;
   return store.driver.transaction(async (tx) => {
     const txStore = bindActivityStore(tx);

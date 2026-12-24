@@ -188,6 +188,14 @@ describe('activity calories', () => {
     expect(still.activeMinutes).not.toHaveProperty('walkMlPerKg');
   });
 
+  it('counts wrist movement without steps, outside pauses', () => {
+    const points = Array.from({ length: 1800 }, (_, i) => ({ t: T0 + i, hr: 85, motionG: 0.13 }));
+    const whole = activityMetrics(points, { start: T0, end: T0 + 1800 }, [], 60, 190);
+    const paused = activityMetrics(points, { start: T0, end: T0 + 1800 }, [{ start: T0 + 600, end: T0 + 1200 }], 60, 190);
+    expect(whole.activeMinutes?.moveMlPerKg).toBeCloseTo(30 * 0.8 * 3.5, 1);
+    expect(paused.activeMinutes?.moveMlPerKg).toBeCloseTo(20 * 0.8 * 3.5, 1);
+  });
+
   const body = { weightKg: 70, heightCm: 178, sex: 'male' as const, ageYears: 35 };
 
   it('bins the active minutes of the window for the calorie estimate', () => {

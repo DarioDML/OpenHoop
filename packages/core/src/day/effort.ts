@@ -15,6 +15,7 @@ import {
   loadTrend,
   minuteCadence,
   minuteMeans,
+  minuteMotion,
   parseStressDay,
   recoveryEvents,
   sleepProblem,
@@ -154,6 +155,8 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
   const rest = restingHrFor(d, restingHrTonight);
   const minuteHr = minuteMeans(samples, start, end);
   const cadence = minuteCadence(samples, start, end);
+  const sleepSpans = d.periods.filter((p) => sleepProblem(p.onset, p.offset) === null).map((p) => ({ start: p.onset, end: p.offset }));
+  const motion = minuteMotion(samples, start, end, sleepSpans);
   const model = loadModelFor(d.versions.load.algo);
   const doseWith = (max: number): Outcome<number> => dayDose(minuteHr, rest, max, calibration, model);
   const loadOf = (dose: Outcome<number>): Derived => derive(dose.ok ? succeed(model.loadFromDose(dose.value, calibration), dose.coverage, dose.algo) : dose);
@@ -180,7 +183,6 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
   const floors = isZoneFloors(d.profile.zoneFloors) ? d.profile.zoneFloors : null;
   const zones: number[] =
     floors !== null || maxHr > rest ? sampleZoneSeconds(samples, rest, maxHr, floors) : [0, 0, 0, 0, 0, 0];
-  const sleepSpans = d.periods.filter((p) => sleepProblem(p.onset, p.offset) === null).map((p) => ({ start: p.onset, end: p.offset }));
   const auto: WorkoutRecord[] = detectWorkoutsV2(samples, rest, maxHr, floors, sleepSpans).map((w) => ({
     start: w.start,
     end: w.end,
@@ -209,7 +211,7 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
     loadValidMinutes: counted.valid,
     zoneSeconds: zones,
     workouts,
-    activeMinutes: activeMinutes(minuteHr, rest, maxHr, cadence),
+    activeMinutes: activeMinutes(minuteHr, rest, maxHr, cadence, motion),
     stress,
     loadDose,
     loadMaxHr: { value: maxHr, reason: null, coverage: null, algo: d.versions.maxHr.algo },

@@ -91,6 +91,8 @@ export { HRV_TREND_BAND_SD, HRV_TREND_LOOKBACK, HRV_TREND_MIN_NIGHTS, HRV_TREND_
 export type { HrvTrend, HrvTrendNight, HrvTrendStatus } from './hrvTrend';
 export { CADENCE_BRISK_SPM, CADENCE_VIGOROUS_SPM, STEP_MODULUS, STEP_WRAP_MAX, cadenceMinutes, minuteCadence, stepDelta } from './cadence';
 export type { StepSample } from './cadence';
+export { minuteMotion } from './motion';
+export type { MotionSample } from './motion';
 export { ZONE_EDGES_PERCENT, ZONE_FLOOR_MAX_BPM, ZONE_FLOOR_MIN_BPM, hrrZoneFloors, isZoneFloors, zoneSeconds } from './zones';
 export type { ZoneFloors, ZoneSeconds } from './zones';
 export {

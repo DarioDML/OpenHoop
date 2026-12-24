@@ -37,7 +37,7 @@ it('every basis key has text in both languages', () => {
   expect(keys).toEqual(
     expect.arrayContaining([
       'basis.stress.hr-hrv-z5m@2',
-      'basis.energy.keytel-mifflin@2',
+      'basis.energy.keytel-mifflin@3',
       'basis.stages.lr-hmm30s@1',
       'basis.stages.nn-hmm30s@2',
       'basis.stages.nn-ctx-hmm30s@3',
@@ -69,7 +69,7 @@ it('basisKey follows the algo of the shown day', () => {
   expect(TERMS.sleepDebt.algo?.(day)).toBe(day.sleep.need.algo);
   expect(TERMS.steps.algo?.(day)).toBeNull();
   expect(basisKey(TERMS.stress, day)).toBe('basis.stress.hr-hrv-z5m@2');
-  expect(basisKey(TERMS.calories, undefined)).toBe('basis.energy.keytel-mifflin@2');
+  expect(basisKey(TERMS.calories, undefined)).toBe('basis.energy.keytel-mifflin@3');
   expect(basisKey(TERMS.stages, day)).toBe('basis.stages.nn-ctx-hmm30s@3');
   const earlier: DayRecord = { ...day, sleep: { ...day.sleep, stages: { algo: CANDIDATE_ALGO.stagesV2, reason: null, coverage: 1, totals: null } } };
   expect(basisKey(TERMS.restorative, earlier)).toBe('basis.stages.nn-hmm30s@2');

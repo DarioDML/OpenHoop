@@ -9,6 +9,7 @@ import {
   checkActivityInput,
   computeActivityMetrics,
   mergeActivities as mergeStoredActivities,
+  sleepSpans,
   unmergeActivity,
   addStrengthSessionExercise,
   deleteCustomExercise,
@@ -1139,7 +1140,7 @@ export class AppController {
   private async metricsFor(deviceId: number, input: ActivityInput, days: readonly DayRecord[], choices: AlgoChoices = this.snapshot.algoChoices): Promise<ActivityMetricsRecord> {
     const year = new Date(input.start * 1000).getFullYear();
     const ref = activeLoadReference(days, this.snapshot.profile, this.snapshot.observedMaxHr, choices, input.start, year);
-    return computeActivityMetrics(this.requireApp().store, deviceId, { start: input.start, end: input.end }, input.paused, ref);
+    return computeActivityMetrics(this.requireApp().store, deviceId, { start: input.start, end: input.end }, input.paused, ref, sleepSpans(days));
   }
 
   private async refreshObservedMax(deviceId: number, since: number | null): Promise<boolean> {
@@ -3877,6 +3878,7 @@ export class AppController {
             tzOffsetS: deviceTzOffsetS(new Date(start * 1000)),
             now: nowSeconds(),
             ref,
+            asleep: sleepSpans(days),
             detected: targets.flatMap((target) => (target.kind === 'detected' ? [detectedMergeInput(device.id, target.workout)] : [])),
             ...(type === undefined ? {} : { type }),
           },

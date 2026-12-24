@@ -167,7 +167,7 @@
   "calories.resting": "In rust",
   "calories.active": "Actief",
   "calories.activeTime": "Actieve tijd",
-  "calories.method": "Geschat uit je hartslag, stappen en lichaamsprofiel. Minuten op of boven {threshold} bpm gebruiken de hartslagvergelijkingen van Keytel et al. (2005). In alle andere minuten voegen je stappen de energie van wandelen (Moore et al. 2021) toe aan de rustenergie uit de Mifflin-St Jeor-vergelijking (1990). Staan, dragen en spijsvertering tellen niet mee, dus het echte totaal ligt iets hoger. Dit is een eigen methode, niet vergelijkbaar met andere apps, en geen medische meting.",
+  "calories.method": "Een schatting uit je hartslag, stappen, polsbeweging en lichaamsprofiel. Minuten op of boven {threshold} bpm gebruiken de hartslagvergelijkingen van Keytel et al. (2005). In alle andere minuten tellen je stappen (Moore et al. 2021), of polsbeweging zoals bij koken of poetsen, op bij de rustenergie uit de Mifflin-St Jeor-vergelijking (1990). Dat bewegingsdeel is het minst zeker: de grootte kan er een derde naast zitten. Dragen en spijsvertering tellen niet mee. Dit is een eigen methode, niet vergelijkbaar met andere apps, en geen medische meting.",
   "calories.coverage": "Er was hartslag voor {percent}% van deze dag. Minuten zonder hartslag tellen alleen rust en stappen, dus de echte waarde kan hoger liggen.",
   "calories.other": "Je geslacht staat op 'anders', dus OpenHoop gebruikt het gemiddelde van de formules voor mannen en vrouwen.",
   "calories.needsProfile": "Voor calorieën zijn je lengte, gewicht, geslacht en geboortejaar nodig (leeftijd 18 tot 100).",
