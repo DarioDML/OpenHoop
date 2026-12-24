@@ -30,6 +30,7 @@ import { madeTarget as madeOpen, useExplain, useMissing, type ExplainTarget } fr
 import { missingStatus } from '@/ui/explain/whyText';
 import type { ExportResult, MethodExport } from '@/ui/explain/MadeSections';
 import { NightCurveCard, type NightSpan } from '@/ui/health/NightCurveCard';
+import { Spo2WeekCard } from '@/ui/health/Spo2WeekCard';
 import { useNightCurve } from '@/ui/health/useNightCurve';
 import { LevelNote } from '@/ui/LevelNote';
 import { LineChart } from '@/ui/LineChart';
@@ -476,6 +477,7 @@ export default function VitalScreen() {
         <RangeBody nights={nights} days={days} spec={spec} window={window} range={range} display={display} total={total} />
       )}
       {metric === 'hrv' && index >= 0 ? <HrvTrendCard days={days} index={index} testID="card-hrv-trend" /> : null}
+      {metric === 'spo2' && index >= 0 ? <Spo2WeekCard days={days} index={index} testID="card-spo2-week" /> : null}
 
       <ListGroup title={t('vital.also.title')}>
         <ListRow testID="vital-also-today" icon={tile(colors, 'home')} title={t('tabs.today')} subtitle={t('vital.also.todaySub')} href="/" />
