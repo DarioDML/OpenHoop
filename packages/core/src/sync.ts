@@ -150,6 +150,7 @@ class EventQueue {
       }
       return Promise.resolve(queued);
     }
+    if (timeoutMs <= 0) return Promise.resolve({ type: 'idle' });
     return new Promise<SyncEvent>((resolve) => {
       const cancel = this.session.clock.schedule(timeoutMs, () => {
         if (this.waiter !== deliver) return;
@@ -434,8 +435,14 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     };
 
     request();
+    // Events the band sends on its own must not put off giving up on history that never comes.
+    let waitingSince = session.clock.now();
+    let onlyChatter = false;
     for (;;) {
-      const event = await queue.next(askAgain && !sawHistory ? Math.min(idleTimeoutMs, RELEASED_FIRST_FRAME_WAIT_MS) : idleTimeoutMs);
+      if (!onlyChatter) waitingSince = session.clock.now();
+      onlyChatter = false;
+      const patienceMs = askAgain && !sawHistory ? Math.min(idleTimeoutMs, RELEASED_FIRST_FRAME_WAIT_MS) : idleTimeoutMs;
+      const event = await queue.next(patienceMs - Math.max(0, session.clock.now() - waitingSince));
       if (event.type === 'disconnect') return finish('disconnect');
       if (event.type === 'abort') {
         await abortTransfer();
@@ -472,6 +479,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       sawFrame = true;
       const { packet, raw, integrity } = event;
       if (packet.kind === 'record' || packet.kind === 'metadata') sawHistory = true;
+      else onlyChatter = true;
 
       if (!open) {
         if (isMeta(packet, 'HISTORY_START')) {

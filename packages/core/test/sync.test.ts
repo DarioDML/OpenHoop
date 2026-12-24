@@ -593,6 +593,26 @@ describe('syncHistory', () => {
     expect((await store.eventsOf(deviceId, [9])).map((e) => e.t)).toEqual([T0 + 70]);
   });
 
+  it.each([
+    { name: 'before any history', head: [] },
+    { name: 'inside a chunk that never ends', head: biometricChunk(0, { firstT: T0, count: 4 }).slice(0, 3) },
+  ])('gives up on silent history even while the band keeps sending events, $name', async ({ head }) => {
+    const { session, clock } = await band({
+      chunks: [],
+      onCommand: (out, emit) => {
+        if (out.command !== 22) return false;
+        emit(GATT.cmdFromStrap, reply(out));
+        for (const frame of head) emit(GATT.dataFromStrap, frame);
+        for (let k = 1; k <= 100; k++) clock.schedule(k * 5_000, () => emit(GATT.eventsFromStrap, encodeEvent({ event: 14, unixS: T0 + k })));
+        return true;
+      },
+    });
+    const started = clock.now();
+    const result = await syncHistory(session, store, { deviceId });
+    expect(result).toMatchObject({ chunks: 0, stoppedBy: 'idle' });
+    expect(clock.now() - started).toBeLessThan(30_000);
+  });
+
   it('ignores the tail of an earlier transfer, re-requests, and ends like a clean run', async () => {
     const chunks = [0, 1, 2].map((n) => biometricChunk(n, { firstT: T0 + n * 100, count: 10 }));
     const strayTail = (chunks[0] ?? []).slice(5);
