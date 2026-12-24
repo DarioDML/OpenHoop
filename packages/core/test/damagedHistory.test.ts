@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GATT, decodeFrame, encodeBiometric, encodeCompactOptical, encodeEvent, encodeImu, encodeMetadata, toHex } from '@openhoop/protocol';
-import { Session, loadSkippedHistory, noteSkippedHistory, openStore, sampleFromPacket, signalsFromPacket, syncDiagnostics, syncHistory, takeSkippedNews } from '../src/index';
+import { Session, imuBetween, loadSkippedHistory, noteSkippedHistory, openStore, sampleFromPacket, signalsFromPacket, syncDiagnostics, syncHistory, takeSkippedNews } from '../src/index';
 import type { Packet } from '@openhoop/protocol';
 import type { Store, SyncResult } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
@@ -237,6 +237,42 @@ describe('copies that arrive more than once', () => {
     expect(result.stoppedBy).toBe('complete');
     expect(await times()).toHaveLength(20);
     expect(storedAtAck).toEqual([2]);
+  });
+
+  it('keeps every record that arrived intact in any copy when the part is passed over', async () => {
+    const chunk = biometricChunk(0, { firstT: T0, count: 10 });
+    let copies = 0;
+    const answer = (command: number): Uint8Array[] => {
+      if (command === 23) return [historyComplete(NOW_S)];
+      copies += 1;
+      const bad = 4 + (copies % 3);
+      return chunk.map((frame, i) => (i === bad ? damaged(frame) : frame));
+    };
+    for (let day = 0; day < 3; day++) {
+      expect(await connect(answer)).toMatchObject({ stoppedBy: 'corrupt' });
+      hoursOn(24);
+    }
+    expect(await connect(answer)).toMatchObject({ stoppedBy: 'complete' });
+    expect(await times()).toHaveLength(10);
+  });
+
+  it('tells records apart that share a number but not a kind', async () => {
+    const heart = biometricChunk(0, { firstT: T0, count: 4 });
+    const motion = (i: number): Uint8Array => encodeImu({ recordIndex: i, unixS: T0 + i, accel: [LONG_AXIS, LONG_AXIS, LONG_AXIS], gyro: [LONG_AXIS, LONG_AXIS, LONG_AXIS] });
+    const chunk = heart.flatMap((frame, i) => (i >= 1 && i <= 4 ? [frame, motion(i - 1)] : [frame]));
+    let copies = 0;
+    const answer = (command: number): Uint8Array[] => {
+      if (command === 23) return [historyComplete(NOW_S)];
+      copies += 1;
+      const bad = 2 + (copies % 3) * 2;
+      return chunk.map((frame, i) => (i === bad ? damaged(frame) : frame));
+    };
+    for (let day = 0; day < 4; day++) {
+      await connect(answer);
+      hoursOn(24);
+    }
+    expect(await times()).toHaveLength(4);
+    expect(await imuBetween(store.driver, deviceId, T0, T0 + 10)).toHaveLength(4);
   });
 
   it('keeps an event of the band itself from a damaged copy of a chunk that is stored already', async () => {
