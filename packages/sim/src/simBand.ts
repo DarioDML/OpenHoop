@@ -1,5 +1,6 @@
 import type { BondResult, DiscoveredDevice, GattService, Transport } from '@openhoop/core';
 import {
+  ByteReader,
   Command,
   GATT,
   Reassembler,
@@ -21,6 +22,8 @@ import {
   RAW_SESSION_MIN_MS,
   parseFirmware,
   toHex,
+  uint16At,
+  uint32At,
   utf8Bytes,
   utf8Text,
   ADVERTISING_NAME_MAX_BYTES,
@@ -175,21 +178,17 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return true;
 }
 
-function viewOf(bytes: Uint8Array): DataView {
-  return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-}
-
 function highFreqRequest(args: Uint8Array): { periodS: number; durationS: number } | null {
   if (args.length < 5 || args[0] !== 2) return null;
-  const periodS = viewOf(args).getUint16(1, true);
-  const durationS = viewOf(args).getUint16(3, true);
+  const periodS = uint16At(args, 1);
+  const durationS = uint16At(args, 3);
   return periodS >= HIGH_FREQ_SYNC_MIN_PERIOD_S && durationS >= 1 && durationS <= HIGH_FREQ_SYNC_MAX_DURATION_S ? { periodS, durationS } : null;
 }
 
 function rawSessionRequest(args: Uint8Array): number | null {
   if (args[0] === 1) return RAW_SESSION_MAX_MS;
   if (args.length < 5 || args[0] !== 2) return null;
-  const durationMs = viewOf(args).getUint32(1, true);
+  const durationMs = uint32At(args, 1);
   return durationMs >= RAW_SESSION_MIN_MS && durationMs <= RAW_SESSION_MAX_MS ? durationMs : null;
 }
 
@@ -809,11 +808,11 @@ export class SimBand implements Transport {
         return true;
       case Command.SET_CLOCK_DEPRECATED:
         this.writesReceived += 1;
-        this.setClock(command, seq, args.length >= 8 ? new DataView(args.buffer, args.byteOffset, args.byteLength).getInt32(0, true) : null);
+        this.setClock(command, seq, args.length >= 8 ? new ByteReader(args).i32(0) : null);
         return true;
       case Command.SET_CLOCK:
         this.writesReceived += 1;
-        this.setClock(command, seq, args.length >= 7 && args[0] === 1 ? new DataView(args.buffer, args.byteOffset, args.byteLength).getInt32(1, true) : null);
+        this.setClock(command, seq, args.length >= 7 && args[0] === 1 ? new ByteReader(args).i32(1) : null);
         return true;
       case Command.SET_ADVERTISING_NAME:
         this.dangerousReceived += 1;
@@ -953,7 +952,7 @@ export class SimBand implements Transport {
       this.reply(command, seq, FAILURE, Uint8Array.of(3, ALARM_INVALID_ID));
       return;
     }
-    const at = new DataView(args.buffer, args.byteOffset, args.byteLength).getUint32(2, true);
+    const at = uint32At(args, 2);
     if (at <= this.bandNow()) {
       this.reply(command, seq, FAILURE, Uint8Array.of(3, ALARM_INVALID_TIME));
       return;
