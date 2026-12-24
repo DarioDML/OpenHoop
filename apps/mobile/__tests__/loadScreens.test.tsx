@@ -431,7 +431,7 @@ describe('training trend rows', () => {
     expect(screen.getByTestId('steps-moving-minutes')).toHaveTextContent(/^85\s*min$/);
     expect(screen.getByTestId('steps-moving-measured')).toHaveTextContent('Out of 910 awake minutes with movement data');
     await fireEvent.press(screen.getByTestId('steps-moving-name'));
-    expect(screen.getByText('Walking, housework, cycling and other movement, not only brisk steps.')).toBeTruthy();
+    expect(screen.getByText(/^Brisk minutes need 100 steps a minute, so they miss housework/)).toBeTruthy();
     await render(withAppData(<StepsScreen />, 'nl', { days: list }));
     expect(screen.getByText('Beweegminuten')).toBeTruthy();
     await render(withAppData(<StepsScreen />, 'en', { days }));
