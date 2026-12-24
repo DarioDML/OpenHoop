@@ -50,7 +50,14 @@ function prose(text) {
 }
 
 function plain(text) {
-  return text.replace(INLINE, (_match, _ticks, code, _marks, inner) => code ?? (inner === undefined ? '' : plain(inner)));
+  let out = '';
+  let at = 0;
+  for (const match of text.matchAll(INLINE)) {
+    const [whole, , code, , emphasised] = match;
+    out += text.slice(at, match.index) + (code ?? (emphasised === undefined ? '' : plain(emphasised)));
+    at = match.index + whole.length;
+  }
+  return out + text.slice(at);
 }
 
 function slug(heading) {
