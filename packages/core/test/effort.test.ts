@@ -20,6 +20,7 @@ function inputs(overrides: Partial<DayInputs>): DayInputs {
     start,
     end: start + 86_400,
     tz: TZ_S,
+    zones: [{ from: 0, offsetS: TZ_S }],
     year: 2026,
     running: false,
     samples: [],

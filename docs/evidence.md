@@ -297,11 +297,13 @@ While recording, each accepted fix also passes through a two-dimensional constan
 
 ## Band clock and name
 
-OpenHoop sets the band's clock when it reads more than 5 seconds away from the phone's, then reads it back and reports a clock that is still off. The 5 seconds are an owner-supplied constant, not validated: wide enough that the rounding of whole seconds and the time a reply takes never trigger a write, narrow enough that samples stay in the right minute. A band name may hold 1 to 15 UTF-8 bytes, the limit the owner-supplied protocol layout gives; the name is read back after it is sent.
+OpenHoop sets the band's clock when it reads more than 5 seconds away from the phone's, then reads it back and reports a clock that is still off. The 5 seconds are an owner-supplied constant, not validated: wide enough that the rounding of whole seconds and the time a reply takes never trigger a write, narrow enough that samples stay in the right minute. When the battery runs empty the band clock starts again near zero, and the records made since then carry those dates. This band model is newer than 2024, so a record dated before 1 January 2024 cannot carry a real date. OpenHoop measures how far off the clock is before it sets it, and stores such records at their real time, but only when that time is certain: an earlier sync read the band to its end since you set your owner date, the record comes after one with a real date from after that day, and it is not later than the band clock was when it was measured. Everything else without a real date is discarded, because it could belong to a previous owner. A clock that is only days or weeks off is not corrected this way. A record dated more than 2 minutes in the future keeps its raw bytes but gives no reading.
+
+A band name may hold 1 to 15 UTF-8 bytes, the limit the owner-supplied protocol layout gives; the name is read back after it is sent.
 
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |
-| OpenHoop, own design / owner-supplied constant, not validated | 2026 | not applicable | own design | not applicable | [`bandActions.ts`](../packages/core/src/bandActions.ts) | `CLOCK_MAX_DRIFT_S` = 5 s before the band clock is set; the 15-byte name limit; `CLOCK_FAR_OFF_S` = 60 s, from which the band clock page calls the clock far off, because readings then land in the wrong minute |
+| OpenHoop, own design / owner-supplied constant, not validated | 2026 | not applicable | own design | not applicable | [`bandActions.ts`](../packages/core/src/bandActions.ts) | `CLOCK_MAX_DRIFT_S` = 5 s before the band clock is set; [`clockRestart.ts`](../packages/core/src/clockRestart.ts) and `UNDATED_BEFORE_S` = 1 January 2024 for records from after a clock restart; `MAX_CLOCK_OFFSET_S` = 120 s in the future; the 15-byte name limit; `CLOCK_FAR_OFF_S` = 60 s, from which the band clock page calls the clock far off, because readings then land in the wrong minute |
 
 ## Trend cards, chart reading and the low-battery reminder
 
@@ -334,6 +336,8 @@ Sleep stages written to Health Connect use its stage constants (awake 1, light 4
 ## Main sleep choice
 
 The main sleep of a day is the longest night that ends on that day before 15:00. A correction can mark one sleep as the main sleep or as a nap: a sleep marked main wins over every unmarked night that ends on the same day, also after 15:00 and when it is shorter, and a sleep marked as a nap is never the main sleep. A sleep can only be made the main sleep when it ends before 18:00, because the day boundary is searched up to 18 hours after midnight. These rules are own design.
+
+Each day and night is placed in the time zone the phone had then, also when old days are calculated again after a trip or a clock change. The app notes the phone's offset at the start, on returning to the app, on background wakes and at each sync, and keeps the changes per band. After a trip only the moment the phone noticed the new zone is known, so a night that would end after 15:00 in the old zone also counts as the main sleep when it ends before 15:00 in a zone noticed within 6 hours after waking. A day in which you fly west lasts longer and one in which you fly east is shorter; days never overlap.
 
 | Study | Year | n | Type | Depth | Link | Used for |
 | --- | --- | --- | --- | --- | --- | --- |

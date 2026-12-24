@@ -118,6 +118,8 @@ export async function writeConfigValue(
 export interface ClockSyncOptions {
   force?: boolean;
   maxDriftS?: number;
+  /** Runs before the clock is set, while the band still shows how far off it was. */
+  beforeSet?: (offsetS: number | null) => Promise<void>;
 }
 
 export interface ClockSyncResult {
@@ -147,6 +149,7 @@ export async function syncBandClock(session: Session, nowMs: number, opts: Clock
   if (!Number.isFinite(maxDriftS) || maxDriftS < 0) throw new RangeError('maxDriftS must be a finite, non-negative number');
   const beforeS = await session.readClockOffset();
   if (opts.force !== true && withinDrift(beforeS, maxDriftS)) return { set: false, beforeS, afterS: beforeS };
+  await opts.beforeSet?.(beforeS);
   await session.send(Command.SET_CLOCK_DEPRECATED, clockSetDeprecatedBody(nowMs), WRITE);
   const afterS = await session.readClockOffset();
   if (!withinDrift(afterS, maxDriftS)) throw new ClockSyncError(beforeS, afterS);

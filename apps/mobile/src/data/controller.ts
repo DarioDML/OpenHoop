@@ -25,9 +25,9 @@ import {
   startStrengthSession,
   deleteDataBefore,
   exportJsonParts,
-  pruneRawBefore,
   chargeStartsSince,
   storageStats as readStorageStats,
+  startRawPrune,
   wipeAllData,
   type StorageStats,
   deleteCuffReading,
@@ -110,7 +110,16 @@ import {
   type EcgSummary,
   fillSampleColumns,
   sampleFillPending,
+  earliestNewHistory,
+  forgetHistoryProof,
+  isBelievable,
   rebuildStaleSamples,
+  rememberClockRestart,
+  repairFutureDates,
+  noteTzOffset,
+  clearOwedRecompute,
+  loadOwedRecompute,
+  markRecomputeOwed,
   recomputeStaleDays,
   recomputeDays,
   recordHeartRate,
@@ -193,7 +202,7 @@ import { BleManagerTransport } from '@/ble/bleManagerTransport';
 import { describePacket, loggedTransport, packetLog } from '@/ble/packetLog';
 import { BleError } from '@/ble/errors';
 import { detectLanguage, translate, type TranslationKey } from '@/i18n';
-import { deviceTzOffsetS, isoDaysAgo, ownerSinceToUnix, todayIsoDate, unixToIsoDate } from '@/lib/dates';
+import { deviceTzOffsetS, isoDaysAgo, ownerSinceToIsoDate, ownerSinceToUnix, todayIsoDate, unixToIsoDate } from '@/lib/dates';
 import {
   isExportType,
   permissionFor,
@@ -273,7 +282,7 @@ import { AppError, toAppError } from './errors';
 import { IDLE_CALCULATION, finishInterruptedSwitch, runCalculationPreview, switchCalculation, type CalculationFailure, type CalculationHost, type CalculationState } from './calculationChoice';
 import { DAYS_FILE_NAME, ExportCancelledError, exportAll, shareTextFile, type ExportContent, type ExportStepProgress } from './exportData';
 import { buildDaysExport, serializeDaysExport } from '@openhoop/core/days-json';
-import { applyRawRetention, retentionChanged } from './rawRetention';
+import { RawPruneRun, applyRawRetention, retentionChanged } from './rawRetention';
 import { deleteAllRawSessions, rawSessionExports } from './rawSessions';
 import { OPENHOOP_PACKAGE, type HealthConnectApi } from './healthConnectApi';
 import { phoneHealthStore } from './healthStore';
@@ -329,6 +338,7 @@ import { activeSession, selectsWrist, sensorOrientationFor } from './strength';
 import type { RawLiveState } from './rawLive';
 import { RawStreamManager, StreamBusyError } from './rawStreamManager';
 import type { StreamOwner } from './rawStreamPolicy';
+import { StreamRetry } from './streamRetry';
 import { SETTING_KEYS, parseDataSource, parseLanguage, parseProfile, parseProfileDetails, parseUnits, storeProfile } from './settingsCodec';
 import { START_FROM_FILE_KEY, applySettingsPlan, settingsNowOf } from './settingsFile/apply';
 import { SETTINGS_FILE_NAME, bandFactsOf, buildSettingsFile, planSettings, type SettingsFile } from './settingsFile/file';
@@ -396,6 +406,7 @@ const MAX_DEMO_BACKLOG_DAYS = 20;
 const DEMO_WIRED_RECORDS = 3_600;
 const PIN_WAIT_ATTEMPTS = 60;
 const PIN_WAIT_MS = 1_000;
+const WIPE_WAIT_MS = 30_000;
 const NO_METRICS: ActivityMetricsRecord = { activeS: 0, load: null, loadReason: 'no-data', zoneSeconds: [0, 0, 0, 0, 0, 0], avgHr: null, maxHr: null, hrSeconds: 0, activeMinutes: null };
 const STOP_NOTICES: Readonly<Partial<Record<SyncStop, TranslationKey>>> = {
   clock: 'sync.stop.clock',
@@ -474,6 +485,23 @@ export interface SyncTimings {
 const SYNC_FAILURES_NOT_ALERTED = new Set<TranslationKey>(['error.noBandPaired', 'error.ownerSinceMissing', 'error.bandPairAgain']);
 
 const IDLE_LIVE: LiveState = { active: false, heartRate: null, lastRrMs: null, updatedAt: null, dayLoad: null };
+const WAITING_LIVE: LiveState = { ...IDLE_LIVE, waiting: true };
+const LIVE_RETRY_MS = 5_000;
+const LIVE_RETRY_MAX_MS = 60_000;
+const LIVE_NEEDS_WEARER = new Set<TranslationKey>([
+  'error.noBandPaired',
+  'error.ownerSinceMissing',
+  'error.bandPairAgain',
+  'error.bluetoothPermission',
+  'error.bluetoothUnavailable',
+  'error.bondRefused',
+]);
+
+interface LiveWish {
+  retryMs: number;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+
 const BUZZ_LOOPS: Readonly<Record<BandBuzz, number>> = { test: TEST_BUZZ_LOOPS, target: TEST_BUZZ_LOOPS, top: WARN_BUZZ_LOOPS, find: FIND_BAND_LOOPS };
 const IDLE_ECG: EcgLiveState = { active: false, elapsedMs: 0, samples: 0, tail: [], quality: null };
 const ECG_PROGRESS_MS = 200;
@@ -547,6 +575,11 @@ function nowSeconds(): number {
   return Math.floor(Date.now() / 1000);
 }
 
+/** Days and the highest heart rate read only these fields of an activity. */
+function sameTimes(a: ActivityInput, b: ActivityInput): boolean {
+  return a.start === b.start && a.end === b.end && JSON.stringify(a.paused) === JSON.stringify(b.paused);
+}
+
 export class AppController {
   private snapshot: Snapshot;
   private readonly listeners = new Set<() => void>();
@@ -572,6 +605,7 @@ export class AppController {
   private lastSyncCounts: SyncCounts | null = null;
   private readonly signals = new SignalMemory(nowSeconds);
   private chain: Promise<unknown> = Promise.resolve();
+  private tzNotes: Promise<void> = Promise.resolve();
   private userDataChain: Promise<void> = Promise.resolve();
   private syncRun: Promise<void> | null = null;
   private quietRun: QuietRun | null = null;
@@ -581,6 +615,7 @@ export class AppController {
   private backgroundState: BackgroundSyncState = NO_BACKGROUND_SYNC;
   private backgroundTrigger: BackgroundTrigger = 'background';
   private liveAbort: AbortController | null = null;
+  private liveWish: LiveWish | null = null;
   private exportAbort: AbortController | null = null;
   private wakeRuns = 0;
   private liveRun: Promise<void> | null = null;
@@ -607,6 +642,8 @@ export class AppController {
   private updateChain: Promise<boolean> = Promise.resolve(false);
   private healthConnectChain: Promise<void> = Promise.resolve();
   private healthConnectRun: Promise<void> | null = null;
+  private wipe: { deleting: boolean } | null = null;
+  private readonly rawPruneRun = new RawPruneRun((task) => this.exclusive(task));
   lastTimings: SyncTimings | null = null;
   private appDataCache: AppData | null = null;
 
@@ -739,6 +776,11 @@ export class AppController {
     return this.app;
   }
 
+  private requireAppForChange(): AppStore {
+    if (this.wipe?.deleting === true) throw new AppError('error.wiping');
+    return this.requireApp();
+  }
+
   private exclusive<T>(task: () => Promise<T>): Promise<T> {
     const run = this.chain.then(task, task);
     this.chain = run.catch(() => undefined);
@@ -760,6 +802,7 @@ export class AppController {
         this.planNextBackground();
       }
       if (state !== 'active') return;
+      void this.noteTimeZone().catch(() => undefined);
       this.refreshSmartAvailable();
       this.refreshBackgroundView();
       void this.foregroundSync();
@@ -779,6 +822,7 @@ export class AppController {
       return;
     }
     const { store, restoreUndone } = this.app;
+    await this.noteTimeZone().catch((error: unknown) => this.fail(error));
     this.patchBackup({ restoreUndone });
     this.publishKept();
     await this.activityStore().purgeDeleted(null);
@@ -911,6 +955,17 @@ export class AppController {
     if (AppState.currentState === 'active') void this.foregroundSync();
   }
 
+  /** Days are placed with these offsets, and the stored days are the only source for past trips, so this runs before any day is calculated again. */
+  private noteTimeZone(): Promise<void> {
+    const app = this.app;
+    if (app === null) return Promise.resolve();
+    const run = this.tzNotes.then(async () => {
+      for (const device of await app.store.listDevices()) await noteTzOffset(app.store, device.id, nowSeconds(), (atS) => deviceTzOffsetS(new Date(atS * 1000)));
+    });
+    this.tzNotes = run.catch(() => undefined);
+    return run;
+  }
+
   private async loadBandReports(deviceId: number): Promise<void> {
     const { store } = this.requireApp();
     this.batteryPack = await latestBatteryPack(store, deviceId);
@@ -937,17 +992,21 @@ export class AppController {
   private async redecodeStoredSamples(): Promise<void> {
     try {
       const { store } = this.requireApp();
+      await this.noteTimeZone();
       const rebuilt = await rebuildStaleSamples(store, async (deviceId) => {
         await this.recompute(deviceId, null);
         await this.rewriteExportedHeartRate();
       });
       const recomputed = await recomputeStaleDays(store, (deviceId) => (rebuilt.includes(deviceId) ? Promise.resolve() : this.recompute(deviceId, null)));
+      const active = this.deviceRow?.id;
+      const repaired = active !== undefined && (await repairFutureDates(store, active, nowSeconds(), () => this.recompute(active, null)));
       for (const deviceId of rebuilt) {
         await this.afterSignalsFor(deviceId, { from: 0, to: nowSeconds() + DAY_S }, 0).catch((error: unknown) => {
           this.fail(error);
         });
       }
-      if (rebuilt.length === 0 && recomputed.length === 0) return;
+      const finished = await this.finishOwedDays();
+      if (rebuilt.length === 0 && recomputed.length === 0 && !repaired && !finished) return;
       if (this.deviceRow !== null) await this.loadBandReports(this.deviceRow.id);
       this.patch({ syncProgress: null });
       this.patchDevice();
@@ -955,6 +1014,19 @@ export class AppController {
       this.patch({ syncProgress: null });
       this.fail(error);
     }
+  }
+
+  /** A sync, a profile change or a calculation that was cut off leaves days behind that no later sync looks back to. */
+  private async finishOwedDays(): Promise<boolean> {
+    const { store } = this.requireApp();
+    let finished = false;
+    for (const device of await store.listDevices()) {
+      const owed = await loadOwedRecompute(store, device.id);
+      if (owed === null) continue;
+      await this.recompute(device.id, owed.from);
+      finished = true;
+    }
+    return finished;
   }
 
   private async rewriteExportedHeartRate(): Promise<void> {
@@ -1069,7 +1141,7 @@ export class AppController {
       const savedLock = devSettings[this.lockKey(this.deviceRow.id)] ?? null;
       if (savedLock === 'open' || savedLock === 'locked' || savedLock === 'no-data') this.lockState = savedLock;
       if (this.deviceRow.ownerSince !== null) {
-        ownerSince = unixToIsoDate(this.deviceRow.ownerSince, deviceTzOffsetS(new Date()));
+        ownerSince = ownerSinceToIsoDate(this.deviceRow.ownerSince, deviceTzOffsetS(new Date()));
       }
     }
     this.patch({ settings: { ...this.snapshot.settings, ownerSince, suggestedStart }, alarm: { ...this.snapshot.alarm, armed, events: alarmEvents, problem: null }, ecgRecordings });
@@ -1088,7 +1160,8 @@ export class AppController {
   private async refreshDays(preloadedSmartLog?: AlarmView['smartLog']): Promise<void> {
     const { store } = this.requireApp();
     const row = this.deviceRow;
-    const stored = row === null ? [] : await store.listDays(row.id, EARLIEST_DAY, LATEST_DAY);
+    const nowS = nowSeconds();
+    const stored = row === null ? [] : (await store.listDays(row.id, EARLIEST_DAY, LATEST_DAY)).filter((day) => isBelievable(day.start, nowS));
     const sleepEdits = row === null ? [] : await store.listSleepEdits(row.id);
     const activities = row === null ? [] : await this.activityStore().list(row.id);
     this.dayAside = stored.flatMap(daySetAside);
@@ -1230,6 +1303,17 @@ export class AppController {
     });
   }
 
+  /** Call it inside the exclusive queue, so a slow link is never set after a transfer asked for a fast one. */
+  private async matchLinkSpeed(): Promise<void> {
+    const conn = this.conn;
+    if (conn === null || !conn.session.isConnected) return;
+    await conn.transport.setTransferSpeed?.(this.linkInUse());
+  }
+
+  private settleLinkSpeed(): void {
+    void this.exclusive(() => this.matchLinkSpeed()).catch(() => undefined);
+  }
+
   private linkInUse(): boolean {
     return this.syncRun !== null || this.wakeRuns > 0 || this.bandTaken();
   }
@@ -1312,6 +1396,7 @@ export class AppController {
 
   backgroundSync = async (trigger: BackgroundTrigger = 'background'): Promise<void> => {
     const held = this.conn?.session.isConnected === true;
+    await this.noteTimeZone().catch(() => undefined);
     this.backgroundTrigger = trigger;
     const outcome = await this.background.run();
     if (outcome.kind === 'skipped') await this.noteAttempt(attemptOf(outcome, nowSeconds(), 0, trigger));
@@ -1400,6 +1485,7 @@ export class AppController {
     if (source === 'band' && ownerSince === null) throw new AppError('error.ownerSinceMissing');
     this.setConnection('connecting');
     const transport = await this.transportFor(source);
+    let opened: Session | null = null;
     try {
       await transport.connect(bleId);
       if ((await transport.bond()) === 'refused') throw new BleError('bond-refused');
@@ -1408,6 +1494,7 @@ export class AppController {
       const known = existing ?? (afterRestore ? await adoptRestoredBand(store, { bleId, serial: info.serial, model: toModel(info.model) }) : null);
       const logged = loggedTransport(transport);
       const session = new Session(logged, { now: () => Date.now(), ...(isIos() && source === 'band' ? { helloTimeoutMs: IOS_PAIRING_WAIT_MS } : {}) });
+      opened = session;
       session.onPacket((packet, raw) => {
         packetLog.record('rx', describePacket(packet), raw);
         this.streams.onPacket(session, packet);
@@ -1424,7 +1511,7 @@ export class AppController {
       });
       this.deviceRow = row;
       if (row.ownerSince !== null) {
-        const ownerSinceIso = unixToIsoDate(row.ownerSince, deviceTzOffsetS(new Date()));
+        const ownerSinceIso = ownerSinceToIsoDate(row.ownerSince, deviceTzOffsetS(new Date()));
         this.patch({ settings: { ...this.snapshot.settings, ownerSince: ownerSinceIso } });
       }
       session.onDisconnect(() => {
@@ -1444,6 +1531,7 @@ export class AppController {
       return conn;
     } catch (error) {
       this.conn = null;
+      await opened?.close();
       try {
         await transport.disconnect();
       } catch {
@@ -1545,6 +1633,8 @@ export class AppController {
     ).finally(() => {
       this.syncRun = null;
       this.quietRun = null;
+      void this.beginLive(true);
+      this.settleLinkSpeed();
       void this.releaseIdleLink();
       void this.loadBuzz.check(this.loadBuzz.todayLoad());
     });
@@ -1571,10 +1661,12 @@ export class AppController {
       this.patch({ syncProgress: this.progressView('connecting', 0, null, 0, 0) });
       await this.requireOwnerSince();
       const conn = await this.ensureConnection();
+      await this.matchLinkSpeed();
       const deviceId = conn.deviceId;
       await this.setClockBeforeSync(conn);
-      const before = await store.getSyncState(deviceId);
-      const previousNewest = before?.newestSampleT ?? null;
+      await repairFutureDates(store, deviceId, nowSeconds(), () => this.recompute(deviceId, null));
+      const earliest = await earliestNewHistory(store, deviceId);
+      const since = earliest === null ? null : earliest - INCREMENTAL_RECOMPUTE_BACK_S;
       let backlogRecords: number | null = null;
       const pages: TransferPages = { total: null, newestOnBandS: null, firstSampleS: null };
       try {
@@ -1589,12 +1681,14 @@ export class AppController {
       this.setConnection('syncing');
       const startedAt = Date.now();
       this.patch({ syncProgress: this.progressView('transfer', 0, 0, 0, 0) });
+      await markRecomputeOwed(store, deviceId, since ?? 0);
       const seeded = await this.seedDemoBacklog(deviceId, conn, backlogRecords, pages, quiet?.signal);
-      const heldChunk = conn.heldChunk;
-      conn.heldChunk = null;
       const result = await syncHistory(conn.session, store, {
         deviceId,
-        heldChunk,
+        heldChunk: conn.heldChunk,
+        onHeldStored: () => {
+          conn.heldChunk = null;
+        },
         signal: quiet?.signal,
         released: conn.released,
         compressChunk: nativeChunkCompressor,
@@ -1612,10 +1706,10 @@ export class AppController {
       }
       if (result.stoppedBy === 'complete') this.backlogPages = 0;
       const computeStarted = Date.now();
-      await this.recompute(deviceId, previousNewest === null ? null : previousNewest - INCREMENTAL_RECOMPUTE_BACK_S);
+      await this.recompute(deviceId, since);
+      await this.syncAlarm(conn);
       await this.pruneRaw();
       await this.loadBandReports(deviceId);
-      await this.syncAlarm(conn);
       if (result.signalRange !== null) {
         await this.afterSignalsFor(deviceId, result.signalRange, conn.session.clockOffsetS() ?? 0).catch((error: unknown) => {
           this.fail(error);
@@ -1711,17 +1805,22 @@ export class AppController {
     });
   }
 
-  private async recompute(deviceId: number, since: number | null, onProgress?: (done: number, total: number) => void, choices?: AlgoChoices): Promise<void> {
+  private async recompute(deviceId: number, asked: number | null, onProgress?: (done: number, total: number) => void, choices?: AlgoChoices): Promise<void> {
     const { store } = this.requireApp();
+    await this.noteTimeZone();
+    let owed = await markRecomputeOwed(store, deviceId, asked ?? 0);
+    const since = owed.from === 0 ? null : owed.from;
     this.patch({ syncProgress: this.progressView('compute', this.snapshot.syncProgress?.chunks ?? 0, null, 0, 0) });
     const raised = await this.refreshObservedMax(deviceId, since);
     const from = raised && (choices ?? this.snapshot.algoChoices).maxHr === CANDIDATE_ALGO.maxHr ? null : since;
+    if (from === null && since !== null) owed = await markRecomputeOwed(store, deviceId, 0);
     await recomputeDays(
       store,
       {
         deviceId,
         from: from ?? 0,
         to: Number.MAX_SAFE_INTEGER,
+        nowS: nowSeconds(),
         profile: this.analyticsProfile(),
         tzOffsetS: deviceTzOffsetS(new Date()),
         choices,
@@ -1729,6 +1828,7 @@ export class AppController {
       onProgress,
     );
     await this.refreshActivityMetrics(deviceId, from, choices);
+    await clearOwedRecompute(store, deviceId, owed);
     await this.refreshDays();
   }
 
@@ -1750,11 +1850,12 @@ export class AppController {
       const ownerSinceUnix = ownerSinceToUnix(ownerSince, tz);
       if (ownerSinceUnix === null) throw new AppError('pairing.sinceInvalid');
       const { store } = this.requireApp();
-      await this.stopLiveInternal();
+      await this.endLive();
       await this.dropConnection();
       await this.signals.atPairing(store, bandId);
       try {
         const conn = await this.openConnection(bandId, ownerSinceUnix);
+        await forgetHistoryProof(store.driver, conn.deviceId);
         if (this.snapshot.settings.dataSource === 'band') {
           await store.setSetting(SETTING_KEYS.bandBleId, bandId);
           await store.setSetting(PAIR_AGAIN_KEY, '');
@@ -1763,6 +1864,7 @@ export class AppController {
         await this.loadActiveDevice();
         await this.probe(conn);
         await this.takeHello(conn);
+        await this.matchLinkSpeed();
       } catch (error) {
         throw toAppError(error);
       }
@@ -1774,7 +1876,7 @@ export class AppController {
       const { store } = this.requireApp();
       const bleId = this.snapshot.settings.dataSource === 'band' ? await this.activeBleId() : null;
       if (bleId === null || this.snapshot.backup.pairAgain) throw new AppError('error.noBandPaired');
-      await this.stopLiveInternal();
+      await this.endLive();
       await this.streams.releaseAll();
       const { outcome, alarmCleared } = await this.exclusive(async () => {
         let cleared = this.snapshot.alarm.armed === null;
@@ -1820,7 +1922,7 @@ export class AppController {
       app: () => this.app,
       exclusive: (task) => this.exclusive(task),
       settle: async () => {
-        await this.stopLiveInternal();
+        await this.endLive();
         await this.streams.releaseAll();
       },
       quiesce: () => this.dropConnection(),
@@ -1849,42 +1951,106 @@ export class AppController {
     }
   }
 
+  private forgetLiveWish(): void {
+    if (this.liveWish !== null && this.liveWish.timer !== null) clearTimeout(this.liveWish.timer);
+    this.liveWish = null;
+  }
+
+  private async endLive(): Promise<void> {
+    this.forgetLiveWish();
+    await this.stopLiveInternal();
+    this.patch({ live: IDLE_LIVE });
+  }
+
   startLive = async (): Promise<void> => {
+    this.forgetLiveWish();
+    const wish: LiveWish = { retryMs: LIVE_RETRY_MS, timer: null };
+    this.liveWish = wish;
     await this.yieldQuietSync();
-    if (this.liveAbort !== null) return;
-    if (this.syncRun !== null) {
-      this.fail(new AppError('error.busySyncing'));
+    if (this.liveWish !== wish) return;
+    if (this.syncRun !== null) this.patch({ live: WAITING_LIVE });
+    else await this.beginLive(false);
+  };
+
+  /** Live goes on until the wearer ends it: after a sync, or once a lost band is back, it starts again without a notice. */
+  private async beginLive(silent: boolean): Promise<void> {
+    const wish = this.liveWish;
+    if (wish === null || this.liveAbort !== null || this.syncRun !== null) return;
+    if (wish.timer !== null) clearTimeout(wish.timer);
+    wish.timer = null;
+    if (silent && this.ecgAbort !== null) {
+      this.planLive(wish);
       return;
     }
     const abort = new AbortController();
     this.liveAbort = abort;
     try {
-      const conn = await this.exclusive(() => this.ensureConnection());
+      if (silent && !(await this.liveReachable())) {
+        this.liveEnded(abort);
+        return;
+      }
+      const conn = await this.exclusive(async () => {
+        if (abort.signal.aborted) return null;
+        const opened = await this.ensureConnection();
+        await this.matchLinkSpeed();
+        return opened;
+      });
+      if (conn === null || abort.signal.aborted) {
+        this.liveEnded(abort);
+        return;
+      }
       const { store } = this.requireApp();
-      this.patch({ live: { active: true, heartRate: null, lastRrMs: null, updatedAt: null, dayLoad: null } });
+      this.patch({ live: { ...IDLE_LIVE, active: true } });
       this.liveRun = recordHeartRate(conn.transport, store, {
         deviceId: conn.deviceId,
         signal: abort.signal,
         broadcast: this.liveBroadcast(conn),
         bandStream: this.lockState === 'locked' ? undefined : conn.session,
-        onBeat: (heartRate, rrMs) =>
-          this.patch({ live: nextLive(this.snapshot.live, heartRate, rrMs, Date.now()) }),
+        onWriteError: (error) => this.fail(error),
+        onBeat: (heartRate, rrMs) => {
+          if (this.liveWish !== null) this.liveWish.retryMs = LIVE_RETRY_MS;
+          this.patch({ live: nextLive(this.snapshot.live, heartRate, rrMs, Date.now()) });
+        },
       }).then(
         () => undefined,
         (error: unknown) => {
-          this.fail(error);
+          if (!silent) this.fail(error);
         },
       );
-      void this.liveRun.finally(() => {
-        if (this.liveAbort === abort) this.liveAbort = null;
-        this.patch({ live: IDLE_LIVE });
-      });
+      void this.liveRun.then(() => this.liveEnded(abort));
     } catch (error) {
-      this.liveAbort = null;
-      this.patch({ live: IDLE_LIVE });
-      this.fail(error);
+      const { key } = silent || abort.signal.aborted ? toAppError(error) : this.fail(error);
+      if (!abort.signal.aborted && LIVE_NEEDS_WEARER.has(key)) this.forgetLiveWish();
+      this.liveEnded(abort);
     }
-  };
+  }
+
+  private async liveReachable(): Promise<boolean> {
+    const bleId = this.deviceRow?.bleId;
+    // The demo band does not use the phone's Bluetooth, so that says nothing about it.
+    if (bleId === undefined || this.snapshot.settings.dataSource !== 'band') return true;
+    const problem = await this.reachProblem(bleId).catch((): ReachProblem => 'bluetooth-off');
+    if (problem !== null && problem !== 'bluetooth-off') this.forgetLiveWish();
+    return problem === null;
+  }
+
+  private liveEnded(abort: AbortController): void {
+    this.liveAbort = null;
+    const wish = this.liveWish;
+    this.patch({ live: wish === null ? IDLE_LIVE : WAITING_LIVE });
+    this.settleLinkSpeed();
+    if (wish === null || this.syncRun !== null) return;
+    if (abort.signal.aborted) void this.beginLive(true);
+    else this.planLive(wish);
+  }
+
+  private planLive(wish: LiveWish): void {
+    wish.timer = setTimeout(() => {
+      wish.timer = null;
+      void this.beginLive(true);
+    }, wish.retryMs);
+    wish.retryMs = Math.min(wish.retryMs * 2, LIVE_RETRY_MAX_MS);
+  }
 
   private liveBroadcast(conn: Connection): HeartRateBroadcast | undefined {
     const plan = liveBroadcastPlan(this.hrBroadcast);
@@ -1962,7 +2128,13 @@ export class AppController {
       return false;
     }
     try {
-      await this.exclusive(async () => task(await this.ensureConnection()));
+      await this.exclusive(async () => {
+        try {
+          await task(await this.ensureConnection());
+        } finally {
+          await this.matchLinkSpeed();
+        }
+      });
       return true;
     } catch (error) {
       if (error instanceof AlarmError) this.patch({ notice: alarmProblem(error) });
@@ -2080,11 +2252,13 @@ export class AppController {
   }
 
   smartWakeCheck = async (): Promise<void> => {
+    void this.noteTimeZone().catch(() => undefined);
     this.wakeRuns += 1;
     try {
       await this.runSmartWakeCheck();
     } finally {
       this.wakeRuns -= 1;
+      this.settleLinkSpeed();
       await this.releaseIdleLink();
     }
   };
@@ -2216,6 +2390,7 @@ export class AppController {
     getSetting: (key) => this.requireApp().store.getSetting(key),
     setSetting: (key, value) => this.requireApp().store.setSetting(key, value),
     busy: () => ({ ecg: this.ecgAbort !== null, syncing: this.syncRun !== null }),
+    matchLinkSpeed: () => this.matchLinkSpeed(),
     storeImu: (deviceId, second) => {
       const row = { deviceId, t: Math.floor(second.t), rateHz: second.rateHz, accel: second.accel, gyro: second.gyro };
       void insertSignals(this.requireApp().store.driver, { imu: [row], optical: [] }, null).catch((error: unknown) => this.fail(error));
@@ -2279,6 +2454,7 @@ export class AppController {
     try {
       return await this.exclusive(async () => {
         const conn = await this.ensureConnection();
+        await this.matchLinkSpeed();
         const { store } = this.requireApp();
         await store.setSetting(ecgCleanupKey(conn.deviceId), '1');
         const capture = await recordEcg(conn.session, {
@@ -2304,6 +2480,7 @@ export class AppController {
       return null;
     } finally {
       this.ecgAbort = null;
+      this.settleLinkSpeed();
       this.phoneBuzz.setHeld(false);
       this.patch({ ecgLive: IDLE_ECG });
     }
@@ -2357,7 +2534,9 @@ export class AppController {
     let record: ClockSyncRecord;
     let failure: AppError | null = null;
     try {
-      const result = await syncBandClock(conn.session, Date.now());
+      const result = await syncBandClock(conn.session, Date.now(), {
+        beforeSet: (offsetS) => rememberClockRestart(store, conn.deviceId, offsetS, nowSeconds()),
+      });
       record = { at: nowSeconds(), outcome: result.set ? 'set' : 'in-sync', beforeS: result.beforeS, afterS: result.afterS };
     } catch (error) {
       if (!(error instanceof ClockSyncError) && !(error instanceof CommandFailedError)) throw error;
@@ -2376,7 +2555,9 @@ export class AppController {
   }
 
   private async setClockBeforeSync(conn: Connection): Promise<void> {
-    if (clockTrusted(conn.session.clockOffsetS())) return;
+    // Read again: on a link that stayed open, the phone's own date may have been corrected since.
+    const offsetS = await conn.session.readClockOffset().catch(() => conn.session.clockOffsetS());
+    if (clockTrusted(offsetS)) return;
     try {
       await this.syncClockOn(conn);
     } catch (error) {
@@ -2418,16 +2599,15 @@ export class AppController {
     await this.storeConfigSnapshot(serializeSnapshot(applyConfigWrite(snapshot, kind, key, result.before, result.after, nowSeconds())));
   }
 
-  stopLive = async (): Promise<void> => {
-    await this.stopLiveInternal();
-    this.patch({ live: IDLE_LIVE });
-  };
+  stopLive = (): Promise<void> => this.endLive();
 
   updateProfile = async (patch: Partial<Profile>): Promise<void> => {
     const { store } = this.requireApp();
-    const { profile, recompute } = await storeProfile(store, this.snapshot.profile, patch);
-    this.patch({ profile });
     const deviceId = this.deviceRow?.id;
+    const { profile, recompute } = await storeProfile(store, this.snapshot.profile, patch, async () => {
+      if (deviceId !== undefined) await markRecomputeOwed(store, deviceId, 0);
+    });
+    this.patch({ profile });
     if (deviceId === undefined || !recompute) return;
     void this.exclusive(async () => {
       this.patch({ syncProgress: this.progressView('compute', 0, null, 0, 0) });
@@ -2549,7 +2729,7 @@ export class AppController {
 
   private async switchSource(source: DataSource): Promise<void> {
     const { store } = this.requireApp();
-    await this.stopLiveInternal();
+    await this.endLive();
     await this.exclusive(async () => {
       await this.dropConnection();
       await store.setSetting(SETTING_KEYS.dataSource, source);
@@ -2580,7 +2760,7 @@ export class AppController {
       try {
         const patch = revise(this.snapshot.userData);
         if (patch === null) return true;
-        const { store } = this.requireApp();
+        const { store } = this.requireAppForChange();
         const next = parseUserData(serializeUserData({ ...this.snapshot.userData, ...patch }));
         setNetworkPrefs(strictestPrefs(network, next.network));
         await store.setSetting(USER_DATA_KEY, serializeUserData(next));
@@ -2619,7 +2799,7 @@ export class AppController {
 
   private importBodyEntries(entries: ImportedBodyMeasurement[], withBodyFat: boolean, withLeanMass: boolean): Promise<BodyImportResult> {
     const run = this.userDataChain.then(async () => {
-      const { driver } = this.requireApp();
+      const { driver } = this.requireAppForChange();
       const before = this.snapshot.bodyMeasurements;
       const result = await importBodyMeasurements(driver, entries, nowSeconds(), { bodyFat: withBodyFat, leanMass: withLeanMass });
       if (result.saved > 0) await this.applyBodyChange(before);
@@ -2634,7 +2814,7 @@ export class AppController {
 
   private importCyclePeriods(periods: PeriodInput[]): Promise<number> {
     const run = this.userDataChain.then(async () => {
-      const { driver } = this.requireApp();
+      const { driver } = this.requireAppForChange();
       const current = await loadCycleData(driver);
       const now = nowSeconds();
       let saved = 0;
@@ -2709,7 +2889,7 @@ export class AppController {
   private runBodyChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const before = this.snapshot.bodyMeasurements;
         const done = await task(driver);
         await this.applyBodyChange(before);
@@ -2756,7 +2936,7 @@ export class AppController {
   private runLabChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const done = await task(driver);
         this.patch({ labResults: await listLabResults(driver) });
         return done;
@@ -2772,7 +2952,7 @@ export class AppController {
   importVendorFiles = (files: SourceFile[], rejected: FileReport[], options: { fromDay?: string | null } = {}): Promise<VendorImportResult | null> => {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const parsed = parseVendorSources(files);
         const written = await upsertVendorData(driver, vendorFrom(parsed.data, options.fromDay ?? null), nowSeconds());
         this.patch({ vendorData: await listVendorData(driver), vendorImportedAt: await lastVendorImportS(driver) });
@@ -2796,7 +2976,7 @@ export class AppController {
         let from: number | null = null;
         for (const file of files) {
           const parsed = parseSampleCsv(file.text, nowSeconds());
-          const done = await importSamples(store, row.id, parsed.rows);
+          const done = await importSamples(store, row.id, parsed.rows, nowSeconds());
           total.added += done.added;
           total.present += done.present;
           total.skipped += parsed.invalid + done.beforeOwner + done.afterNewest;
@@ -2821,7 +3001,7 @@ export class AppController {
   removeVendorData = (): Promise<boolean> => {
     const run = this.userDataChain.then(async () => {
       try {
-        await clearVendorData(this.requireApp().driver);
+        await clearVendorData(this.requireAppForChange().driver);
         this.patch({ vendorData: emptyVendorData(), vendorImportedAt: null });
         return true;
       } catch (error) {
@@ -2836,7 +3016,7 @@ export class AppController {
   private runStrength<T>(task: (driver: AppStore['driver']) => Promise<T>, failed: T, changed: (result: T) => boolean = () => true): Promise<T> {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const result = await task(driver);
         if (changed(result)) this.patch({ strength: await listStrengthData(driver) });
         return result;
@@ -2852,7 +3032,7 @@ export class AppController {
   private runCycleChange<T>(task: (driver: AppStore['driver']) => Promise<T>, fallback: T): Promise<T> {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const result = await task(driver);
         this.patch({ cycle: await loadCycleData(driver) });
         return result;
@@ -2879,7 +3059,7 @@ export class AppController {
   private runCuffChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const done = await task(driver);
         this.patch({ cuffReadings: await listCuffReadings(driver) });
         return done;
@@ -2947,6 +3127,7 @@ export class AppController {
   private readonly strengthActionSet: StrengthActions = this.strengthActions();
 
   private resumingStream = false;
+  private readonly streamRetry = new StreamRetry();
 
   private recomputeAfterSession(id: number): void {
     const session = this.snapshot.strength.sessions.find((s) => s.id === id);
@@ -2972,6 +3153,7 @@ export class AppController {
         return false;
       }
       this.patch({ motion: { ...this.snapshot.motion, highRate: on } });
+      this.streamRetry.reset();
       await this.syncWorkoutStream();
       return true;
     },
@@ -3000,10 +3182,11 @@ export class AppController {
     },
     liveReps: () => (this.autoSetsContext().on ? Promise.resolve(null) : this.liveRepCount()),
     resumeStream: async () => {
-      if (this.resumingStream || this.workoutSession() === null) return;
+      const session = this.workoutSession();
+      if (this.resumingStream || session === null || !this.streamRetry.due(session.id, Date.now())) return;
       this.resumingStream = true;
       try {
-        if (this.streams.hasOwner('workout')) await this.streams.reassert('workout');
+        if (this.streams.hasOwner('workout')) this.streamRetry.note(session.id, await this.streams.reassert('workout', this.reportStream(session.id)), Date.now());
         else await this.syncWorkoutStream();
       } finally {
         this.resumingStream = false;
@@ -3032,9 +3215,19 @@ export class AppController {
     return open;
   }
 
+  private reportStream(sessionId: number): (error: unknown) => void {
+    const known = this.streamRetry.failed(sessionId);
+    return (error) => {
+      if (!known) this.fail(streamProblem(error));
+    };
+  }
+
   private async syncWorkoutStream(): Promise<void> {
-    if (this.workoutSession() !== null) {
-      if (!this.streams.hasOwner('workout') && this.ecgAbort === null) await this.streams.start('workout', ['imu']);
+    const session = this.workoutSession();
+    if (session !== null) {
+      if (!this.streams.hasOwner('workout') && this.ecgAbort === null) {
+        this.streamRetry.note(session.id, await this.streams.start('workout', ['imu'], this.reportStream(session.id)), Date.now());
+      }
       return;
     }
     if (this.streams.hasOwner('workout')) await this.streams.stop('workout');
@@ -3191,7 +3384,7 @@ export class AppController {
   private runNoteChange(task: (driver: AppStore['driver']) => Promise<boolean>): Promise<boolean> {
     const run = this.userDataChain.then(async () => {
       try {
-        const { driver } = this.requireApp();
+        const { driver } = this.requireAppForChange();
         const done = await task(driver);
         this.patch({ journalNotes: await listJournalNotes(driver) });
         return done;
@@ -3321,6 +3514,7 @@ export class AppController {
   }
 
   private notificationTask(task: () => Promise<void>): Promise<void> {
+    if (this.wipe !== null) return Promise.resolve();
     const run = this.notificationChain.then(task).catch(() => undefined);
     this.notificationChain = run;
     return run;
@@ -3623,6 +3817,7 @@ export class AppController {
   }
 
   private healthConnectTask<T>(task: () => Promise<T>, fallback: T): Promise<T> {
+    if (this.wipe !== null) return Promise.resolve(fallback);
     const run = this.healthConnectChain.then(task).catch(() => fallback);
     this.healthConnectChain = run.then(() => undefined);
     return run;
@@ -3792,7 +3987,9 @@ export class AppController {
                 await saveRoute(tx, row.id, route);
                 return row;
               });
-        if (input.source === 'live') {
+        if (previous !== null && previous.deletedAt === null && sameTimes(previous, input)) {
+          await this.loadActivities();
+        } else if (input.source === 'live') {
           this.patch({ syncProgress: this.progressView('compute', 0, null, 0, 0) });
           try {
             await this.recompute(device.id, since);
@@ -4151,28 +4348,71 @@ export class AppController {
   private async pruneRaw(): Promise<void> {
     const app = this.app;
     if (app === null) return;
+    this.rawPruneRun.stop();
     try {
       if (await sampleFillPending(app.store)) return;
-      await applyRawRetention((deviceId, beforeS) => pruneRawBefore(app.store, deviceId, beforeS), this.deviceRow?.id ?? null, this.snapshot.userData.rawRetentionDays, nowSeconds());
+      await applyRawRetention((deviceId, beforeS) => this.rawPruneRun.start(startRawPrune(app.store, deviceId, beforeS)), this.deviceRow?.id ?? null, this.snapshot.userData.rawRetentionDays, nowSeconds());
     } catch (error) {
       this.fail(error);
+    }
+  }
+
+  // Runs on the exclusive queue. Work on the queues below never waits for that queue, or this would lock up.
+  private async quietOtherQueues(wipe: { deleting: boolean }): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const quiet = async (): Promise<void> => {
+      await this.healthConnectChain;
+      await this.notificationChain;
+      let last: Promise<void>;
+      do {
+        last = this.userDataChain;
+        await last;
+      } while (last !== this.userDataChain);
+      wipe.deleting = true;
+    };
+    const tooLong = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new AppError('error.wipeWaits')), WIPE_WAIT_MS);
+    });
+    try {
+      await Promise.race([quiet(), tooLong]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async deleteEverything(app: AppStore): Promise<void> {
+    const wipe = { deleting: false };
+    this.wipe = wipe;
+    try {
+      await this.quietOtherQueues(wipe);
+      this.rawPruneRun.stop();
+      const conn = this.conn;
+      if (conn !== null && conn.session.isConnected && this.snapshot.alarm.armed !== null) await cancelAlarm(conn.session).catch(() => undefined);
+      await this.dropConnection();
+      await wipeAllData(app.driver);
+      this.undos.clear();
+      await app.driver.exec('VACUUM').catch(() => undefined);
+      this.notificationState = emptyNotificationState();
+      const wiped = wipedState(this.snapshot);
+      setNetworkPrefs(wiped.userData.network);
+      setThemePreference(wiped.userData.theme);
+      this.deviceRow = null;
+      this.demoBand = null;
+      this.signals.clear();
+      this.connection = 'disconnected';
+      this.patch(wiped);
+    } finally {
+      this.wipe = null;
     }
   }
 
   deleteAllData = async (): Promise<boolean> => {
     const app = this.requireApp();
     if (this.snapshot.backup.restoreUndone) await this.backupFlow.acceptRestoreUndone().catch(() => undefined);
-    await this.stopLiveInternal();
+    await this.endLive();
     await this.streams.releaseAll();
     try {
-      await this.exclusive(async () => {
-        const conn = this.conn;
-        if (conn !== null && conn.session.isConnected && this.snapshot.alarm.armed !== null) await cancelAlarm(conn.session).catch(() => undefined);
-        await this.dropConnection();
-        await wipeAllData(app.driver);
-        this.undos.clear();
-        await app.driver.exec('VACUUM').catch(() => undefined);
-      });
+      await this.exclusive(() => this.deleteEverything(app));
       deleteAllRawSessions();
       removeAllKept(keptShelf());
       this.patchBackup({ kept: [] });
@@ -4183,15 +4423,6 @@ export class AppController {
     removeLeftoverShares();
     this.smartWake.cancel();
     await this.notifier.cancelAll().catch(() => undefined);
-    this.notificationState = emptyNotificationState();
-    const wiped = wipedState(this.snapshot);
-    setNetworkPrefs(wiped.userData.network);
-    setThemePreference(wiped.userData.theme);
-    this.deviceRow = null;
-    this.demoBand = null;
-    this.signals.clear();
-    this.connection = 'disconnected';
-    this.patch(wiped);
     await this.loadActiveDevice();
     void this.refreshWidgets();
     return true;

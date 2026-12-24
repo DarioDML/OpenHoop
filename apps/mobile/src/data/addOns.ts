@@ -64,5 +64,5 @@ export async function installAddOn(addOn: AddOn, installedVersion: string, reque
   if (body === 'refused') return { ok: false, reason: 'network-off' };
   const release = parseReleases(body).find((candidate) => candidate.version === installedVersion);
   if (release === undefined) return { ok: false, reason: 'download-failed' };
-  return installUpdate(release, deps, onProgress, addOn.apkName);
+  return installUpdate(release, deps, onProgress, addOn.apkName, addOn.packageName);
 }

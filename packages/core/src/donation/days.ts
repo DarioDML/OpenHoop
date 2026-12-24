@@ -137,7 +137,7 @@ export async function collectBandDayFrames(
       continue;
     }
     const chunkCounts = emptyRemovalCounts();
-    const timed = timeChunkFrames(frames, chunkCounts);
+    const timed = timeChunkFrames(frames, chunkCounts, (await store.getChunkMeta(chunkId))?.restartOffsetS ?? null);
     const anchor = timed[0]?.t;
     if (anchor !== undefined && anchor >= band.start && anchor < band.end) {
       removed.invalid += chunkCounts.invalid;

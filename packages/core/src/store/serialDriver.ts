@@ -1,4 +1,4 @@
-import type { SqlDriver, SqlRunResult, SqlValue } from './types';
+import type { SqlDriver, SqlRunResult, SqlValue, TransactionOptions } from './types';
 
 export interface SqlConnection {
   exec(sql: string): Promise<void>;
@@ -111,12 +111,23 @@ export function createSerialDriver(connection: SqlConnection): SqlDriver {
     return result;
   };
 
+  // SQLite ignores this pragma inside a transaction, so it is set around one, in the same turn of the queue.
+  const withoutForeignKeys = async <T>(task: () => Promise<T>): Promise<T> => {
+    await connection.exec('PRAGMA foreign_keys = OFF');
+    try {
+      return await task();
+    } finally {
+      await connection.exec('PRAGMA foreign_keys = ON');
+    }
+  };
+
   return {
     exec: (sql) => enqueue(() => connection.exec(sql)),
     run: (sql, params = []) => enqueue(() => connection.run(sql, params)),
     all: <T extends Record<string, SqlValue>>(sql: string, params: SqlValue[] = []) =>
       enqueue(() => connection.all<T>(sql, params)),
-    transaction: <T>(fn: (tx: SqlDriver) => Promise<T>) => enqueue(() => runTransaction(fn)),
+    transaction: <T>(fn: (tx: SqlDriver) => Promise<T>, options: TransactionOptions = {}) =>
+      enqueue(() => (options.foreignKeys === false ? withoutForeignKeys(() => runTransaction(fn)) : runTransaction(fn))),
     async close() {
       if (closed) return;
       const pending = enqueue(() => connection.close());

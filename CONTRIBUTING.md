@@ -48,7 +48,7 @@ Dependencies point one way. `protocol` and `analytics` depend on nothing in the 
 
 ## Setting up
 
-You need Git and Node 22.13 or newer. CI runs on Node 24. [docs/building.md](docs/building.md) has the other commands. In short:
+You need Git and Node 22.13 or a later 22, 24.3 or a later 24, or 26 and newer. Expo does not support Node 23 or 25. `.nvmrc` names the version CI uses (`nvm use` picks it up). Building the Android app also needs JDK 17. [docs/building.md](docs/building.md) has the other commands. In short:
 
 ```
 npm install && npm test
@@ -65,6 +65,8 @@ You do not need a band: the simulated band speaks the same protocol, and the app
 npm run lint && npm run typecheck && npm test
 cd apps/mobile && npx expo customize tsconfig.json && npm run typecheck && npm test
 ```
+
+On GitHub's runners the package tests take about 6 minutes in total and the app tests about 6 minutes, each split over parallel jobs. One computer runs them in one go and can take longer. Both start several workers; if tests time out or the computer runs out of memory, use fewer: `npm test -- --maxWorkers=2` for the packages, `npm test -- --maxWorkers=2` in `apps/mobile` for the app.
 
 Only documentation changed? Then you can leave these to the checks on the pull request. `npx expo customize tsconfig.json` makes the list of screens that the typecheck compares links with; without it a wrong link passes on your computer and fails on the pull request. If it changes `tsconfig.json`, leave that change out of your commit.
 

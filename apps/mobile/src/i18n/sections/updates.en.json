@@ -19,6 +19,7 @@
   "update.offNote": "Switch on Updates under Privacy to hear about new versions.",
   "update.openPrivacy": "Open Privacy",
   "update.fail.download": "The download failed. Try again.",
+  "update.fail.signer": "The downloaded file is not signed by the maker of this OpenHoop, so it was deleted and nothing was installed.",
   "update.fail.network": "“New versions” is off under Privacy, so nothing can be downloaded.",
   "update.fail.install": "Android could not open the installer. Download the new version from the release page.",
   "update.aboutTitle": "Updates",

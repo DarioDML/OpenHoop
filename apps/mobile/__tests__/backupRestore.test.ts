@@ -317,7 +317,8 @@ describe('deleting all data', () => {
     const source = readFileSync(join(__dirname, '..', 'src', 'data', 'controller.ts'), 'utf8');
     const body = source.slice(source.indexOf('deleteAllData = async'), source.indexOf('listDonationDays = async'));
     expect(body).toContain('acceptRestoreUndone()');
-    expect(body.indexOf('acceptRestoreUndone()')).toBeLessThan(body.indexOf('wipeAllData('));
+    expect(body.indexOf('acceptRestoreUndone()')).toBeLessThan(body.indexOf('this.deleteEverything('));
+    expect(source.slice(source.indexOf('async deleteEverything('), source.indexOf('deleteAllData = async'))).toContain('wipeAllData(');
   });
 });
 

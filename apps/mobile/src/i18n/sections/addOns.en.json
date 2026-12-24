@@ -49,6 +49,8 @@
   "addOns.fail.download.body": "Nothing was installed. Check your internet connection and try again.",
   "addOns.fail.hash.title": "The download was not right",
   "addOns.fail.hash.body": "The file is not the one that belongs to this version of OpenHoop, so nothing was installed. Try again.",
+  "addOns.fail.signer.title": "The file has another signature",
+  "addOns.fail.signer.body": "The downloaded file is not signed by the maker of this OpenHoop, so it was deleted and nothing was installed.",
   "addOns.fail.android.title": "Android did not install it",
   "addOns.fail.android.body": "This happens when you tap Cancel, or when Android blocks the add-on. OpenHoop itself keeps working.",
   "addOns.fail.installer.body": "Android could not open the installer. OpenHoop itself keeps working.",

@@ -827,7 +827,12 @@ export default function StrengthLiveScreen() {
           {t('strength.live.hrWaiting')}
         </AppText>
       ) : null}
-      {!live.active ? (
+      {!live.active && live.waiting === true ? (
+        <AppText variant="caption" muted testID="live-hr-returning">
+          {t('activity.live.waiting')}
+        </AppText>
+      ) : null}
+      {!live.active && live.waiting !== true ? (
         <View style={{ gap: spacing.sm }}>
           <AppText variant="caption" muted testID="live-hr-off">
             {t('strength.live.hrOff')}
