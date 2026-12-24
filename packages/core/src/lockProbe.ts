@@ -1,5 +1,6 @@
 import { Command, isDataLockFirmware } from '@openhoop/protocol';
 import type { FirmwareVersion, Packet } from '@openhoop/protocol';
+import { isHistoryRecord } from './damagedChunk';
 import type { Session } from './session';
 import { CommandFailedError, CommandTimeoutError, LINK_QUIET_MAX_MS, LINK_QUIET_MS } from './session';
 
@@ -46,7 +47,9 @@ function holdFirstChunk(session: Session): { held: () => HeldChunk | null; stop:
     frames.push({ packet, raw });
     if (packet.kind !== 'metadata' || packet.metaName !== 'HISTORY_END') return;
     const endToken = packet.endToken;
-    if (endToken !== undefined && session.integrityErrors === baseline) held = { frames, endToken };
+    const recordIndexes = frames.flatMap((frame) => (isHistoryRecord(frame.packet) ? [frame.packet.recordIndex] : []));
+    if (session.integrityErrors !== baseline || session.damagedChunk.hasMoreThan(endToken, recordIndexes)) session.damagedChunk.note(endToken, recordIndexes);
+    else if (endToken !== undefined) held = { frames, endToken };
     frames = null;
   });
   return { held: () => held, stop };

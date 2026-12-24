@@ -557,6 +557,91 @@ describe('syncHistory', () => {
     expect((await store.samplesBetween(deviceId, T0, T0 + 100)).map((s) => s.t)).toEqual([T0, T0 + 1, T0 + 2, T0 + 3]);
   });
 
+  it('does not acknowledge a repeated chunk that ends before the records of its damaged copy', async () => {
+    const clean = biometricChunk(0, { firstT: T0, count: 4 });
+    const damaged = clean.map((frame, i) => (i === 2 ? frame.slice(0, -1) : frame));
+    const lateEnd = [...clean.slice(0, 2), ...clean.slice(-1), ...clean.slice(2)];
+    const answers = [damaged, lateEnd];
+    const storedAtAck: number[] = [];
+    const { session } = await band({
+      chunks: [clean],
+      complete: historyComplete(T0 + 60),
+      onCommand: (out, emit) => {
+        if (out.command !== 22) return false;
+        const answer = answers.shift();
+        if (answer === undefined) return false;
+        for (const frame of answer) emit(GATT.dataFromStrap, frame);
+        return true;
+      },
+    });
+    const result = await syncHistory(session, store, { deviceId, onProgress: (p) => storedAtAck.push(p.samples) });
+    expect(result).toMatchObject({ chunks: 1, samples: 4, stoppedBy: 'complete' });
+    expect(storedAtAck[0]).toBe(4);
+    expect(log).toEqual(['abort', 'abort', 'commit', `ack:${toHex(token(0))}`]);
+  });
+
+  it('still remembers the damaged copy in a second sync on the same connection', async () => {
+    const clean = biometricChunk(0, { firstT: T0, count: 4 });
+    const damaged = clean.map((frame, i) => (i === 2 ? frame.slice(0, -1) : frame));
+    const lateEnd = [...clean.slice(0, 1), ...clean.slice(-1), ...clean.slice(1)];
+    const answers = [damaged, damaged, lateEnd, lateEnd];
+    const { session } = await band({
+      chunks: [clean],
+      complete: historyComplete(T0 + 60),
+      onCommand: (out, emit) => {
+        const answer = out.command === 22 ? answers.shift() : undefined;
+        if (answer === undefined) return false;
+        for (const frame of answer) emit(GATT.dataFromStrap, frame);
+        return true;
+      },
+    });
+    expect((await syncHistory(session, store, { deviceId })).stoppedBy).toBe('corrupt');
+    expect(await syncHistory(session, store, { deviceId })).toMatchObject({ chunks: 1, samples: 4, stoppedBy: 'complete' });
+    expect(log.filter((line) => line !== 'abort')).toEqual(['commit', `ack:${toHex(token(0))}`]);
+  });
+
+  it('accepts a repeated chunk while live records of the band come in between', async () => {
+    const clean = biometricChunk(0, { firstT: T0, count: 4 });
+    const live = (n: number): Uint8Array => encodeBiometric({ recordIndex: 9_000 + n, unixS: T0 + 50 + n, heartRate: 61, packetType: 43 });
+    let requests = 0;
+    const { session } = await band({
+      chunks: [],
+      onCommand: (out, emit) => {
+        if (out.command === 23) emit(GATT.dataFromStrap, historyComplete(T0 + 60));
+        if (out.command !== 22) return false;
+        requests += 1;
+        const [start, first, ...rest] = clean;
+        if (start === undefined || first === undefined) return false;
+        for (const frame of [live(requests * 2), start, requests === 1 ? first.slice(0, -1) : first, live(requests * 2 + 1), ...rest]) emit(GATT.dataFromStrap, frame);
+        return true;
+      },
+    });
+    const result = await syncHistory(session, store, { deviceId });
+    expect(result).toMatchObject({ chunks: 1, stoppedBy: 'complete' });
+    expect(requests).toBe(2);
+  });
+
+  it('remembers a chunk that arrived damaged during the lock probe', async () => {
+    const clean = biometricChunk(0, { firstT: T0, count: 4 });
+    const damaged = clean.map((frame, i) => (i === 2 ? frame.slice(0, -1) : frame));
+    const answers = [damaged, [...clean.slice(0, 1), ...clean.slice(-1), ...clean.slice(1)]];
+    const { session } = await band({
+      chunks: [clean],
+      complete: historyComplete(T0 + 60),
+      onCommand: (out, emit) => {
+        const answer = out.command === 22 ? answers.shift() : undefined;
+        if (answer === undefined) return false;
+        for (const frame of answer) emit(GATT.dataFromStrap, frame);
+        return true;
+      },
+    });
+    const probe = await probeLock(session);
+    expect(probe).toMatchObject({ sawHistory: true, heldChunk: null });
+    const result = await syncHistory(session, store, { deviceId, released: true });
+    expect(result).toMatchObject({ chunks: 1, samples: 4, stoppedBy: 'complete' });
+    expect(log.filter((line) => line !== 'abort')).toEqual(['commit', `ack:${toHex(token(0))}`]);
+  });
+
   it('keeps a band event that arrives while the link settles before a re-request', async () => {
     const { stream } = damagedChunk();
     let requests = 0;

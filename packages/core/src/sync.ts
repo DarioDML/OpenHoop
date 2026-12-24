@@ -1,5 +1,6 @@
 import { Command, isDataLockFirmware } from '@openhoop/protocol';
 import type { DataRange, Packet } from '@openhoop/protocol';
+import { isHistoryRecord } from './damagedChunk';
 import type { HeldChunk } from './lockProbe';
 import { ChunkBuilder } from './store/chunkCodec';
 import type { ChunkCompressor } from './store/chunkCodec';
@@ -181,6 +182,7 @@ interface ChunkTally {
   unknownFrames: number;
   discarded: number;
   content: number;
+  recordIndexes: number[];
   spontaneous: { packet: Packet; raw: Uint8Array }[];
 }
 
@@ -195,6 +197,7 @@ function emptyTally(): ChunkTally {
     unknownFrames: 0,
     discarded: 0,
     content: 0,
+    recordIndexes: [],
     spontaneous: [],
   };
 }
@@ -208,6 +211,7 @@ function isMeta(packet: Packet, name: string): packet is Extract<Packet, { kind:
 }
 
 function addFrame(tally: ChunkTally, deviceId: number, ownerFloor: number | null, packet: Packet, raw: Uint8Array): void {
+  if (isHistoryRecord(packet)) tally.recordIndexes.push(packet.recordIndex);
   const before = tally.chunk.frames.length;
   addFrameKind(tally, deviceId, ownerFloor, packet, raw);
   if (tally.chunk.frames.length === before) return;
@@ -546,7 +550,9 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       }
 
       if (isMeta(packet, 'HISTORY_END')) {
-        if (integrity !== chunkBaseline) {
+        const endsEarly = session.damagedChunk.hasMoreThan(packet.endToken, tally.recordIndexes);
+        if (integrity !== chunkBaseline || endsEarly) {
+          session.damagedChunk.note(packet.endToken, tally.recordIndexes);
           damagedAttempts += 1;
           if (damagedAttempts >= MAX_DAMAGED_ATTEMPTS) {
             await abortTransfer();
