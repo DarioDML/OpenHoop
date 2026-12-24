@@ -3,7 +3,7 @@ import { GATT, decodeFrame, encodeBiometric } from '@openhoop/protocol';
 import { Session, openStore, probeLock, syncHistory } from '../src/index';
 import type { SqlDriver, SqlValue, Store, SyncResult } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
-import { historyEmptied } from '../src/clockRestart';
+import { historyEmptied, noteHistoryEmptied, rememberClockRestart } from '../src/clockRestart';
 import { noteDamagedPart } from '../src/damagedHistory';
 import { HistoryLedger, MAX_UNSTORED_RECORDS, recordKey } from '../src/historyLedger';
 import type { HistoryRecord } from '../src/historyLedger';
@@ -205,6 +205,17 @@ describe('a chunk is acknowledged only when every record that arrived is stored'
   it('keeps a record that the copy stored by an earlier sync lacked', async () => {
     expect((await connect([[S, r0, r1, r2, E]], { dropAtAck: true })).results[0]?.stoppedBy).toBe('disconnect');
     expect((await connect([[S, r0, bad(r1), r2, r3, E]])).storedAtAck).toEqual([ALL]);
+  });
+
+  it('dates the history from after a clock restart when a live record comes in the middle of it', async () => {
+    await noteHistoryEmptied(store, deviceId, T0 - 1_000);
+    const offset = 50_000 - NOW_S;
+    await rememberClockRestart(store, deviceId, offset, NOW_S);
+    const undated = [0, 1, 2].map((k) => encodeBiometric({ recordIndex: 10 + k, unixS: 20_000 + k, heartRate: 70 }));
+    const live = encodeBiometric({ recordIndex: 900, unixS: NOW_S, heartRate: 61, packetType: 43 });
+    expect((await connect([[S, r0, live, ...undated, E]])).storedAtAck).toHaveLength(1);
+    const from = 20_000 - offset;
+    expect((await store.samplesBetween(deviceId, from, from + 10)).map((sample) => sample.t - from)).toEqual([0, 1, 2]);
   });
 
   it('does not wait when nothing went wrong, with or without a lock check', async () => {

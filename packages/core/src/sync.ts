@@ -352,7 +352,7 @@ function addFrameKind(tally: ChunkTally, rules: FrameRules, received: Packet, ra
       tally.chunk.addOwned(raw);
       return;
     }
-    if (rules.ownerFloor !== null && packet.kind === 'record' && t === packet.unixS && (tally.datedT === null || t > tally.datedT)) tally.datedT = t;
+    if (rules.ownerFloor !== null && isHistoryRecord(packet) && t === packet.unixS && (tally.datedT === null || t > tally.datedT)) tally.datedT = t;
     if (t !== packet.unixS) packet = { ...packet, unixS: t };
   }
   switch (packet.kind) {
