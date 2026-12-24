@@ -1,4 +1,5 @@
 import { stageValidationOf } from '@openhoop/analytics';
+import { keysOf } from '@openhoop/protocol/guards';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Share, View } from 'react-native';
@@ -68,7 +69,7 @@ const LABELS: Readonly<Record<keyof typeof PARITY, TranslationKey>> = {
   route: 'route.accuracyLabel',
 };
 
-const KEYS = Object.keys(PARITY) as ReadonlyArray<keyof typeof PARITY>;
+const KEYS = keysOf(PARITY);
 
 const METRIC_LABEL: Readonly<Record<AccuracyMetric, TranslationKey>> = {
   readiness: TERMS.readiness.name,

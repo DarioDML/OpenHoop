@@ -304,7 +304,7 @@ export function MadeCard({ term, index, method, extraLines = [], inUse, basis, f
     },
     ...(leftOut === null
       ? []
-      : [{ id: 'left', icon: 'filter' as IconName, title: t('made.step.left'), body: <AppText variant="body" soft testID="row-beats-set-aside">{leftOut}</AppText> }]),
+      : [{ id: 'left', icon: 'filter' as const, title: t('made.step.left'), body: <AppText variant="body" soft testID="row-beats-set-aside">{leftOut}</AppText> }]),
     {
       id: 'worked',
       icon: 'gear',
@@ -323,7 +323,7 @@ export function MadeCard({ term, index, method, extraLines = [], inUse, basis, f
         </>
       ),
     },
-    ...(against === null ? [] : [{ id: 'against', icon: 'target' as IconName, title: t('made.step.against'), body: <AppText variant="body" soft>{against}</AppText> }]),
+    ...(against === null ? [] : [{ id: 'against', icon: 'target' as const, title: t('made.step.against'), body: <AppText variant="body" soft>{against}</AppText> }]),
   ];
   return (
     <Card style={{ gap: 14 }} testID="about-made">

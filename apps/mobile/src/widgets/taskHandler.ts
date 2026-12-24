@@ -1,4 +1,5 @@
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget';
+import { isOneOf } from '@openhoop/protocol/guards';
 
 import { deleteWidgetFile, readWidgetFile } from '@/data/widgetStorage';
 import { nativeHiddenMetrics } from '@/data/stealth';
@@ -10,7 +11,7 @@ import { currentView } from './currentView';
 import { renderWidget } from './OpenHoopWidget';
 
 function isWidgetName(name: string): name is WidgetName {
-  return (WIDGET_NAMES as readonly string[]).includes(name);
+  return isOneOf(WIDGET_NAMES, name);
 }
 
 export async function widgetTaskHandler({ widgetInfo, widgetAction, renderWidget: draw }: WidgetTaskHandlerProps): Promise<void> {

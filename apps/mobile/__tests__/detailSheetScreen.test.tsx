@@ -2,6 +2,7 @@ import type { DayRecord, StageEpochRow, WorkoutRecord } from '@openhoop/core';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, type ViewStyle } from 'react-native';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import { mainNightSpan } from '@/data/dailyDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
@@ -42,7 +43,7 @@ jest.mock('react-native-safe-area-context', () => ({
 
 const days = createFixtureDays(FIXTURE_NOW);
 const last = days.length - 1;
-const lastDay = days[last] as DayRecord;
+const lastDay = itemAt(days, last);
 
 function nightEpochs(day: DayRecord): StageEpochRow[] {
   const night = mainNightSpan(day);
@@ -264,7 +265,7 @@ describe('detail sheet', () => {
   });
 
   it('drops the shown value when the asked day is another day', async () => {
-    const other = days[last - 3] as DayRecord;
+    const other = itemAt(days, last - 3);
     const OpenDay = () => {
       const explain = useExplain();
       return <Pressable testID="open" onPress={() => explain.detail({ ...hrv, shown: { value: '999', unit: 'ms', reason: null } }, { day: other.day })} />;

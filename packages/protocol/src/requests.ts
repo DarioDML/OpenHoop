@@ -1,3 +1,5 @@
+import { readUint32LE } from './bytes';
+
 const REVISION_1 = 1;
 const KEY_FIELD = 32;
 const ASCII_MAX = 0x7f;
@@ -126,9 +128,9 @@ export interface AlarmReading {
 }
 
 export function decodeAlarmReading(body: Uint8Array): AlarmReading | null {
-  if (body.length < 6 || body[0] !== ALARM_REVISION) return null;
-  const view = new DataView(body.buffer, body.byteOffset, body.byteLength);
-  return { active: body[1] === 1, bandUnixS: view.getUint32(2, true) };
+  if (body[0] !== ALARM_REVISION) return null;
+  const bandUnixS = readUint32LE(body, 2);
+  return bandUnixS.ok ? { active: body[1] === 1, bandUnixS: bandUnixS.value } : null;
 }
 
 export const ALARM_STATUS = [
@@ -239,8 +241,9 @@ export interface RawDataStartReply {
 /** The duration is the one set on SUCCESS, and what is left of the running session on FAILURE. */
 export function decodeRawDataStartReply(body: Uint8Array): RawDataStartReply | null {
   const revision = body[0];
-  if (body.length < 5 || (revision !== REVISION_1 && revision !== RAW_SESSION_REVISION)) return null;
-  return { revision, durationMs: new DataView(body.buffer, body.byteOffset, body.byteLength).getUint32(1, true) };
+  if (revision !== REVISION_1 && revision !== RAW_SESSION_REVISION) return null;
+  const durationMs = readUint32LE(body, 1);
+  return durationMs.ok ? { revision, durationMs: durationMs.value } : null;
 }
 
 export function rawStopBody(): Uint8Array {

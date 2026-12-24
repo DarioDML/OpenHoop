@@ -10,7 +10,8 @@ export function countSteps(samples: readonly Omit<StepSample, 't'>[]): number | 
   let total = 0;
   let seen = false;
   for (let i = 0; i < samples.length; i++) {
-    const s = samples[i] as Omit<StepSample, 't'>;
+    const s = samples[i];
+    if (s === undefined) continue;
     if (measuredNothing(s)) previous = null;
     if (s.steps === null) continue;
     seen = true;
@@ -24,7 +25,8 @@ export function stepsPerHour(samples: readonly StepSample[], tzOffsetS: number):
   const hours = new Map<number, number>();
   let previous: number | null = null;
   for (let i = 0; i < samples.length; i++) {
-    const s = samples[i] as StepSample;
+    const s = samples[i];
+    if (s === undefined) continue;
     if (measuredNothing(s)) previous = null;
     if (s.steps === null) continue;
     const hour = Math.floor((s.t + tzOffsetS) / HOUR_S) * HOUR_S - tzOffsetS;
@@ -54,7 +56,8 @@ export function daySummary(d: DayInputs): Pick<DayRecord, 'steps' | 'stepsByHour
   const hours = new Map<number, number>();
 
   for (let i = 0; i < samples.length; i++) {
-    const s = samples[i] as DayInputs['samples'][number];
+    const s = samples[i];
+    if (s === undefined) continue;
     if (s.hr !== null) {
       const hr = s.hr;
       if (hrMin === null || hr < hrMin) hrMin = hr;
@@ -64,8 +67,8 @@ export function daySummary(d: DayInputs): Pick<DayRecord, 'steps' | 'stepsByHour
       if (s.t >= from && s.t < to) {
         let sleeping = false;
         for (let p = 0; p < nPeriods; p++) {
-          const per = periods[p] as DayInputs['periods'][number];
-          if (s.t >= per.onset && s.t < per.offset + 1) {
+          const per = periods[p];
+          if (per !== undefined && s.t >= per.onset && s.t < per.offset + 1) {
             sleeping = true;
             break;
           }

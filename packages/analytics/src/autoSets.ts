@@ -247,11 +247,17 @@ interface Shape {
   spread: number;
 }
 
+/** Which of the three axes a value in a run of x, y, z triples belongs to. */
+function axisOf(index: number): 0 | 1 | 2 {
+  const axis = index % 3;
+  return axis === 0 ? 0 : axis === 1 ? 1 : 2;
+}
+
 function shapeOf(points: Float64Array): Shape {
   const mean: [number, number, number] = [0, 0, 0];
-  for (let i = 0; i < points.length; i++) mean[(i % 3) as 0 | 1 | 2] += (points[i] ?? 0) / POINTS;
+  for (let i = 0; i < points.length; i++) mean[axisOf(i)] += (points[i] ?? 0) / POINTS;
   let spread = 0;
-  for (let i = 0; i < points.length; i++) spread += ((points[i] ?? 0) - mean[(i % 3) as 0 | 1 | 2]) ** 2;
+  for (let i = 0; i < points.length; i++) spread += ((points[i] ?? 0) - mean[axisOf(i)]) ** 2;
   return { points, mean, spread };
 }
 
@@ -289,7 +295,7 @@ function bestChain(p: Posture, model: Shape, from: number, to: number, lag: numb
   const offsets: Int32Array[] = [];
   for (let length = 0; length <= longest; length++) offsets.push(pointOffsets(step * length));
   const [mx, my, mz] = model.mean;
-  const centred = model.points.map((v, i) => v - (model.mean[(i % 3) as 0 | 1 | 2] ?? 0));
+  const centred = model.points.map((v, i) => v - (model.mean[axisOf(i)] ?? 0));
   const modelSwing = Math.sqrt(model.spread);
   const leastSpread = model.spread / C.swingRatio ** 2;
   const mostSpread = model.spread * C.swingRatio ** 2;

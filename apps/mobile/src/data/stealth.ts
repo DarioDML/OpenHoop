@@ -1,3 +1,5 @@
+import { isOneOf } from '@openhoop/protocol/guards';
+
 import { isRecord, type Json } from '@/lib/json';
 
 export const STEALTH_METRICS = ['readiness', 'load', 'sleepScore', 'stress'] as const;
@@ -25,7 +27,7 @@ export function defaultStealthMode(): StealthMode {
 }
 
 function isStealthMetric(value: Json): value is StealthMetric {
-  return typeof value === 'string' && (STEALTH_METRICS as readonly string[]).includes(value);
+  return isOneOf(STEALTH_METRICS, value);
 }
 
 function inOrder(metrics: readonly StealthMetric[]): StealthMetric[] {

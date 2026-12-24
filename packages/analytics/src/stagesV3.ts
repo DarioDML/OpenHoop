@@ -1,3 +1,5 @@
+import { itemAt, noItem } from './guards';
+import { hiddenLayer } from './hiddenLayer';
 import { isValidHr, lowerBound, sortedUnique } from './series';
 import { STAGE_EPOCH_S, STAGE_MIN_VALID_S, epochSeries, hasSignal, stageFeatures } from './stageFeatures';
 import type { EpochSeries } from './stageFeatures';
@@ -21,6 +23,7 @@ import type { Outcome, Sample } from './types';
  */
 
 const CLASS_COUNT = 4;
+type PerClass<T> = [T, T, T, T];
 const HR_SCALE_FLOOR = 1;
 const MOTION_FLOOR_G = 1e-4;
 const LOG_OFFSET = 0.1;
@@ -117,11 +120,17 @@ function leadLagPrefix(values: Float64Array): LeadLagPrefix {
   const n = values.length;
   const sums = new Float64Array(n + 1);
   const counts = new Float64Array(n + 1);
+  let sum = 0;
+  let count = 0;
   for (let k = 0; k < n; k++) {
-    const v = values[k] as number;
-    const ok = Number.isFinite(v);
-    sums[k + 1] = (sums[k] as number) + (ok ? v : 0);
-    counts[k + 1] = (counts[k] as number) + (ok ? 1 : 0);
+    const v = values[k];
+    if (v === undefined) throw noItem(k, n);
+    if (Number.isFinite(v)) {
+      sum += v;
+      count++;
+    }
+    sums[k + 1] = sum;
+    counts[k + 1] = count;
   }
   return { n, sums, counts };
 }
@@ -137,8 +146,13 @@ function leadLagFromPrefix(prefix: LeadLagPrefix, a: number, b: number): Float64
     if (high < 0) high = 0;
     else if (high > n) high = n;
     if (high < low) high = low;
-    const count = (counts[high] as number) - (counts[low] as number);
-    if (count > 0) out[k] = ((sums[high] as number) - (sums[low] as number)) / count;
+    const countHigh = counts[high];
+    const countLow = counts[low];
+    const sumHigh = sums[high];
+    const sumLow = sums[low];
+    if (countHigh === undefined || countLow === undefined || sumHigh === undefined || sumLow === undefined) throw noItem(high, n + 1);
+    const count = countHigh - countLow;
+    if (count > 0) out[k] = (sumHigh - sumLow) / count;
   }
   return out;
 }
@@ -151,7 +165,11 @@ function asymmetry(values: Float64Array, w: number): Float64Array {
 function combine(a: Float64Array, b: Float64Array, fn: (x: number, y: number) => number): Float64Array {
   const n = a.length;
   const out = new Float64Array(n);
-  for (let k = 0; k < n; k++) out[k] = fn(a[k] as number, at(b, k));
+  for (let k = 0; k < n; k++) {
+    const x = a[k];
+    if (x === undefined) throw noItem(k, n);
+    out[k] = fn(x, at(b, k));
+  }
   return out;
 }
 
@@ -160,8 +178,8 @@ function columnsOf(names: readonly string[], rows: readonly Float64Array[]): Col
   const n = rows.length;
   for (let i = 0; i < names.length; i++) {
     const col = new Float64Array(n);
-    for (let k = 0; k < n; k++) col[k] = (rows[k] as Float64Array)[i] ?? Number.NaN;
-    out.set(names[i] as string, col);
+    for (let k = 0; k < n; k++) col[k] = rows[k]?.[i] ?? Number.NaN;
+    out.set(itemAt(names, i), col);
   }
   return out;
 }
@@ -179,18 +197,21 @@ function motionInputs(series: EpochSeries, seconds: EpochSeconds, base: Columns,
 
   // Single sort per epoch computes peak, active share, median, and p90 without 4 redundant sorts.
   for (let k = 0; k < epochs; k++) {
-    const vals = seconds.motion[k] as number[];
+    const vals = seconds.motion[k];
+    if (vals === undefined) throw noItem(k, epochs);
     const m = vals.length;
     if (m < STAGE_MIN_VALID_S) continue;
     const buf = m <= STAGE_EPOCH_S ? scratch.subarray(0, m) : new Float64Array(m);
     let actCount = 0;
     for (let i = 0; i < m; i++) {
-      const v = vals[i] as number;
+      const v = vals[i];
+      if (v === undefined) throw noItem(i, m);
       buf[i] = v;
       if (v > activeLimit) actCount++;
     }
     buf.sort();
-    const maxV = buf[m - 1] as number;
+    const maxV = buf[m - 1];
+    if (maxV === undefined) throw noItem(m - 1, m);
     peak[k] = Math.log((maxV > 0 ? maxV : 0) / middle + LOG_OFFSET);
     active[k] = actCount / m;
     const medV = sortedMedian(buf);
@@ -224,12 +245,15 @@ function heartRateInputs(series: EpochSeries, seconds: EpochSeconds, out: Column
   const epochs = seconds.hr.length;
   const top = nanSeries(epochs);
   for (let k = 0; k < epochs; k++) {
-    const vals = seconds.hr[k] as number[];
+    const vals = seconds.hr[k];
+    if (vals === undefined) throw noItem(k, epochs);
     const m = vals.length;
     if (m < STAGE_MIN_VALID_S) continue;
-    let hi = vals[0] as number;
+    let hi = vals[0];
+    if (hi === undefined) throw noItem(0, m);
     for (let i = 1; i < m; i++) {
-      const v = vals[i] as number;
+      const v = vals[i];
+      if (v === undefined) throw noItem(i, m);
       if (v > hi) hi = v;
     }
     top[k] = hi;
@@ -300,10 +324,16 @@ function nightFeatures(rows: readonly Sample[], series: EpochSeries, onset: numb
   const ordered = MODEL.first.features.map((name) => known(name) ?? missing);
   const fCount = ordered.length;
   const out = new Array<Float64Array>(epochs);
-  for (let k = 0; k < epochs; k++) {
-    const row = new Float64Array(fCount);
-    for (let f = 0; f < fCount; f++) row[f] = (ordered[f] as Float64Array)[k] as number;
-    out[k] = row;
+  for (let k = 0; k < epochs; k++) out[k] = new Float64Array(fCount);
+  for (let f = 0; f < fCount; f++) {
+    const column = ordered[f];
+    if (column === undefined) throw noItem(f, fCount);
+    for (let k = 0; k < epochs; k++) {
+      const v = column[k];
+      const row = out[k];
+      if (v === undefined || row === undefined) throw noItem(k, epochs);
+      row[f] = v;
+    }
   }
   return out;
 }
@@ -373,20 +403,23 @@ function standardiseInto(row: Float64Array, compiled: CompiledStageV3, masks: re
   const scale = compiled.scale;
   const cap = MODEL.inputCap;
   for (let f = 0; f < count; f++) {
-    const x = row[f] as number;
+    const x = row[f];
+    const m = mean[f];
+    const s = scale[f];
+    if (x === undefined || m === undefined || s === undefined) throw noItem(f, count);
     if (Number.isFinite(x)) {
-      const z = (x - (mean[f] as number)) / (scale[f] as number);
+      const z = (x - m) / s;
       out[f] = z < -cap ? -cap : z > cap ? cap : z;
     } else {
       out[f] = 0;
     }
   }
   for (let i = 0; i < masks.length; i++) {
-    out[count + i] = Number.isFinite(row[masks[i] as number] as number) ? 1 : 0;
+    out[count + i] = Number.isFinite(row[masks[i] ?? row.length]) ? 1 : 0;
   }
 }
 
-function averageLogSoftmaxCompiled(compiled: CompiledStageV3, input: Float64Array, hidden: Float64Array): number[] {
+function averageLogSoftmaxCompiled(compiled: CompiledStageV3, input: Float64Array, hidden: Float64Array): PerClass<number> {
   let t0 = 0;
   let t1 = 0;
   let t2 = 0;
@@ -395,52 +428,28 @@ function averageLogSoftmaxCompiled(compiled: CompiledStageV3, input: Float64Arra
   const nets = compiled.nets;
   const netCount = nets.length;
   for (let n = 0; n < netCount; n++) {
-    const net = nets[n] as CompiledNetV3;
+    const net = nets[n];
+    if (net === undefined) throw noItem(n, netCount);
     const { inLen, hiddenLen, hiddenW, hiddenBias, outputW, outputBias } = net;
-    const in2 = inLen + inLen;
-    const in3 = in2 + inLen;
-    let h = 0;
-    for (; h + 3 < hiddenLen; h += 4) {
-      let s0 = hiddenBias[h] as number;
-      let s1 = hiddenBias[h + 1] as number;
-      let s2 = hiddenBias[h + 2] as number;
-      let s3 = hiddenBias[h + 3] as number;
-      const base = h * inLen;
-      for (let i = 0, w0 = base, w1 = base + inLen, w2 = base + in2, w3 = base + in3; i < inLen; i++, w0++, w1++, w2++, w3++) {
-        const x = input[i] as number;
-        s0 += (hiddenW[w0] as number) * x;
-        s1 += (hiddenW[w1] as number) * x;
-        s2 += (hiddenW[w2] as number) * x;
-        s3 += (hiddenW[w3] as number) * x;
-      }
-      const v0 = s0 * unit;
-      const v1 = s1 * unit;
-      const v2 = s2 * unit;
-      const v3 = s3 * unit;
-      hidden[h] = v0 > 0 ? v0 : 0;
-      hidden[h + 1] = v1 > 0 ? v1 : 0;
-      hidden[h + 2] = v2 > 0 ? v2 : 0;
-      hidden[h + 3] = v3 > 0 ? v3 : 0;
-    }
-    for (; h < hiddenLen; h++) {
-      let s = hiddenBias[h] as number;
-      const base = h * inLen;
-      for (let i = 0; i < inLen; i++) s += (hiddenW[base + i] as number) * (input[i] as number);
-      const v = s * unit;
-      hidden[h] = v > 0 ? v : 0;
-    }
-    let l0 = outputBias[0] as number;
-    let l1 = outputBias[1] as number;
-    let l2 = outputBias[2] as number;
-    let l3 = outputBias[3] as number;
+    hiddenLayer(hiddenW, hiddenBias, input, inLen, hiddenLen, unit, hidden);
+    let l0 = outputBias[0];
+    let l1 = outputBias[1];
+    let l2 = outputBias[2];
+    let l3 = outputBias[3];
+    if (l0 === undefined || l1 === undefined || l2 === undefined || l3 === undefined) throw noItem(3, outputBias.length);
     const o2 = hiddenLen + hiddenLen;
     const o3 = o2 + hiddenLen;
     for (let i = 0; i < hiddenLen; i++) {
-      const x = hidden[i] as number;
-      l0 += (outputW[i] as number) * x;
-      l1 += (outputW[hiddenLen + i] as number) * x;
-      l2 += (outputW[o2 + i] as number) * x;
-      l3 += (outputW[o3 + i] as number) * x;
+      const x = hidden[i];
+      const w0 = outputW[i];
+      const w1 = outputW[hiddenLen + i];
+      const w2 = outputW[o2 + i];
+      const w3 = outputW[o3 + i];
+      if (x === undefined || w0 === undefined || w1 === undefined || w2 === undefined || w3 === undefined) throw noItem(o3 + i, outputW.length);
+      l0 += w0 * x;
+      l1 += w1 * x;
+      l2 += w2 * x;
+      l3 += w3 * x;
     }
     l0 *= unit;
     l1 *= unit;
@@ -459,28 +468,29 @@ function averageLogSoftmaxCompiled(compiled: CompiledStageV3, input: Float64Arra
 }
 
 /** Inputs of the second network from the first network's log-probabilities. */
-function secondFeaturesTyped(logP: readonly number[][], scored: readonly boolean[]): Float64Array[] {
+function secondFeaturesTyped(logP: readonly PerClass<number>[], scored: readonly boolean[]): Float64Array[] {
   const epochs = logP.length;
-  const lpCols: Float64Array[] = [new Float64Array(epochs), new Float64Array(epochs), new Float64Array(epochs), new Float64Array(epochs)];
-  const pCols: Float64Array[] = [new Float64Array(epochs), new Float64Array(epochs), new Float64Array(epochs), new Float64Array(epochs)];
+  const lpCols: PerClass<Float64Array> = [new Float64Array(epochs), new Float64Array(epochs), new Float64Array(epochs), new Float64Array(epochs)];
+  const pCols: PerClass<Float64Array> = [new Float64Array(epochs), new Float64Array(epochs), new Float64Array(epochs), new Float64Array(epochs)];
   let anyScored = false;
   for (let k = 0; k < epochs; k++) {
     if (scored[k] === true) anyScored = true;
-    const row = logP[k] as number[];
-    const r0 = row[0] as number;
-    const r1 = row[1] as number;
-    const r2 = row[2] as number;
-    const r3 = row[3] as number;
+    const row = logP[k];
+    if (row === undefined) throw noItem(k, epochs);
+    const r0 = row[0];
+    const r1 = row[1];
+    const r2 = row[2];
+    const r3 = row[3];
     if (scored[k] === true) {
-      (lpCols[0] as Float64Array)[k] = r0;
-      (lpCols[1] as Float64Array)[k] = r1;
-      (lpCols[2] as Float64Array)[k] = r2;
-      (lpCols[3] as Float64Array)[k] = r3;
+      lpCols[0][k] = r0;
+      lpCols[1][k] = r1;
+      lpCols[2][k] = r2;
+      lpCols[3][k] = r3;
     } else {
-      (lpCols[0] as Float64Array)[k] = Number.NaN;
-      (lpCols[1] as Float64Array)[k] = Number.NaN;
-      (lpCols[2] as Float64Array)[k] = Number.NaN;
-      (lpCols[3] as Float64Array)[k] = Number.NaN;
+      lpCols[0][k] = Number.NaN;
+      lpCols[1][k] = Number.NaN;
+      lpCols[2][k] = Number.NaN;
+      lpCols[3][k] = Number.NaN;
     }
     let top = r0 > r1 ? r0 : r1;
     if (r2 > top) top = r2;
@@ -490,10 +500,10 @@ function secondFeaturesTyped(logP: readonly number[][], scored: readonly boolean
     const e2 = Math.exp(r2 - top);
     const e3 = Math.exp(r3 - top);
     const s = e0 + e1 + e2 + e3;
-    (pCols[0] as Float64Array)[k] = e0 / s;
-    (pCols[1] as Float64Array)[k] = e1 / s;
-    (pCols[2] as Float64Array)[k] = e2 / s;
-    (pCols[3] as Float64Array)[k] = e3 / s;
+    pCols[0][k] = e0 / s;
+    pCols[1][k] = e1 / s;
+    pCols[2][k] = e2 / s;
+    pCols[3][k] = e3 / s;
   }
 
   let seenCount = 0;
@@ -501,14 +511,21 @@ function secondFeaturesTyped(logP: readonly number[][], scored: readonly boolean
   const mean = new Float64Array(CLASS_COUNT);
   const sd = new Float64Array(CLASS_COUNT);
   for (let c = 0; c < CLASS_COUNT; c++) {
-    const col = pCols[c] as Float64Array;
+    const col = itemAt(pCols, c);
     let sum = 0;
-    for (let k = 0; k < epochs; k++) if (!anyScored || scored[k] === true) sum += col[k] as number;
+    for (let k = 0; k < epochs; k++) {
+      if (anyScored && scored[k] !== true) continue;
+      const p = col[k];
+      if (p === undefined) throw noItem(k, epochs);
+      sum += p;
+    }
     const m = sum / seenCount;
     let square = 0;
     for (let k = 0; k < epochs; k++) {
       if (!anyScored || scored[k] === true) {
-        const d = (col[k] as number) - m;
+        const p = col[k];
+        if (p === undefined) throw noItem(k, epochs);
+        const d = p - m;
         square += d * d;
       }
     }
@@ -518,14 +535,14 @@ function secondFeaturesTyped(logP: readonly number[][], scored: readonly boolean
 
   // Build prefix sums ONCE per class (4 total instead of 40!)
   const prefixes: LeadLagPrefix[] = [
-    leadLagPrefix(lpCols[0] as Float64Array),
-    leadLagPrefix(lpCols[1] as Float64Array),
-    leadLagPrefix(lpCols[2] as Float64Array),
-    leadLagPrefix(lpCols[3] as Float64Array),
+    leadLagPrefix(lpCols[0]),
+    leadLagPrefix(lpCols[1]),
+    leadLagPrefix(lpCols[2]),
+    leadLagPrefix(lpCols[3]),
   ];
   const bandCols: Float64Array[] = [];
   for (const [a, b] of MODEL.second.bands) {
-    for (let c = 0; c < CLASS_COUNT; c++) bandCols.push(leadLagFromPrefix(prefixes[c] as LeadLagPrefix, a, b));
+    for (let c = 0; c < CLASS_COUNT; c++) bandCols.push(leadLagFromPrefix(itemAt(prefixes, c), a, b));
   }
 
   const rowLen = CLASS_COUNT * 2 + bandCols.length + CLASS_COUNT * 2 + 3;
@@ -535,11 +552,25 @@ function secondFeaturesTyped(logP: readonly number[][], scored: readonly boolean
     const row = new Float64Array(rowLen);
     const ok = scored[k] === true;
     let pos = 0;
-    for (let c = 0; c < CLASS_COUNT; c++) row[pos++] = (lpCols[c] as Float64Array)[k] as number;
-    for (let c = 0; c < CLASS_COUNT; c++) row[pos++] = ok ? ((pCols[c] as Float64Array)[k] as number) : Number.NaN;
-    for (let b = 0; b < bandCols.length; b++) row[pos++] = (bandCols[b] as Float64Array)[k] as number;
-    for (let c = 0; c < CLASS_COUNT; c++) row[pos++] = mean[c] as number;
-    for (let c = 0; c < CLASS_COUNT; c++) row[pos++] = sd[c] as number;
+    for (let c = 0; c < CLASS_COUNT; c++) {
+      const v = lpCols[c]?.[k];
+      if (v === undefined) throw noItem(k, epochs);
+      row[pos++] = v;
+    }
+    for (let c = 0; c < CLASS_COUNT; c++) {
+      const v = ok ? pCols[c]?.[k] : Number.NaN;
+      if (v === undefined) throw noItem(k, epochs);
+      row[pos++] = v;
+    }
+    for (let b = 0; b < bandCols.length; b++) {
+      const v = bandCols[b]?.[k];
+      if (v === undefined) throw noItem(k, epochs);
+      row[pos++] = v;
+    }
+    row.set(mean, pos);
+    pos += CLASS_COUNT;
+    row.set(sd, pos);
+    pos += CLASS_COUNT;
     const index = k + 0.5;
     row[pos++] = Math.min((index * STAGE_EPOCH_S) / 3600, HOURS_CAP);
     row[pos++] = Math.min(((epochs - index) * STAGE_EPOCH_S) / 3600, HOURS_CAP);
@@ -549,21 +580,19 @@ function secondFeaturesTyped(logP: readonly number[][], scored: readonly boolean
   return out;
 }
 
-const V3_PRIOR_ADJUST: Float64Array = (() => {
-  const arr = new Float64Array(CLASS_COUNT);
-  for (let c = 0; c < CLASS_COUNT; c++) {
-    arr[c] = (MODEL.priorPower[c] ?? 0) * Math.log(MODEL.prior[c] ?? 1);
-  }
-  return arr;
-})();
+function priorAdjust(c: number): number {
+  return (MODEL.priorPower[c] ?? 0) * Math.log(MODEL.prior[c] ?? 1);
+}
 
-function emission(logP: readonly number[], scored: boolean): number[] {
+const V3_PRIOR_ADJUST: PerClass<number> = [priorAdjust(0), priorAdjust(1), priorAdjust(2), priorAdjust(3)];
+
+function emission(logP: PerClass<number>, scored: boolean): number[] {
   if (!scored) return [1, 1, 1, 1];
   const temper = MODEL.temper;
-  const e0 = temper * ((logP[0] as number) - (V3_PRIOR_ADJUST[0] as number));
-  const e1 = temper * ((logP[1] as number) - (V3_PRIOR_ADJUST[1] as number));
-  const e2 = temper * ((logP[2] as number) - (V3_PRIOR_ADJUST[2] as number));
-  const e3 = temper * ((logP[3] as number) - (V3_PRIOR_ADJUST[3] as number));
+  const e0 = temper * (logP[0] - V3_PRIOR_ADJUST[0]);
+  const e1 = temper * (logP[1] - V3_PRIOR_ADJUST[1]);
+  const e2 = temper * (logP[2] - V3_PRIOR_ADJUST[2]);
+  const e3 = temper * (logP[3] - V3_PRIOR_ADJUST[3]);
   let top = e0 > e1 ? e0 : e1;
   if (e2 > top) top = e2;
   if (e3 > top) top = e3;
@@ -573,7 +602,7 @@ function emission(logP: readonly number[], scored: boolean): number[] {
 function runV3(rows: readonly Sample[], series: EpochSeries, onset: number): {
   features: Float64Array[];
   scored: boolean[];
-  firstLogP: number[][];
+  firstLogP: PerClass<number>[];
   secondTyped: Float64Array[];
   posterior: number[][];
 } {
@@ -581,15 +610,17 @@ function runV3(rows: readonly Sample[], series: EpochSeries, onset: number): {
   const epochs = features.length;
   const scored = new Array<boolean>(epochs);
   for (let k = 0; k < epochs; k++) {
-    scored[k] = Number.isFinite(series.hr[k] as number) && Number.isFinite(series.motion[k] as number);
+    scored[k] = Number.isFinite(series.hr[k]) && Number.isFinite(series.motion[k]);
   }
   const masks = [MODEL.first.motionFrom, MODEL.first.beatsFrom];
   const firstCompiled = compileStandardised(MODEL.first);
   const firstInput = new Float64Array(MODEL.first.features.length + masks.length);
   const firstHidden = new Float64Array(firstCompiled.maxHidden);
-  const firstLogP = new Array<number[]>(epochs);
+  const firstLogP = new Array<PerClass<number>>(epochs);
   for (let k = 0; k < epochs; k++) {
-    standardiseInto(features[k] as Float64Array, firstCompiled, masks, firstInput);
+    const row = features[k];
+    if (row === undefined) throw noItem(k, epochs);
+    standardiseInto(row, firstCompiled, masks, firstInput);
     firstLogP[k] = averageLogSoftmaxCompiled(firstCompiled, firstInput, firstHidden);
   }
   const secondTyped = secondFeaturesTyped(firstLogP, scored);
@@ -599,7 +630,9 @@ function runV3(rows: readonly Sample[], series: EpochSeries, onset: number): {
   const secondHidden = new Float64Array(secondCompiled.maxHidden);
   const em = new Array<number[]>(epochs);
   for (let k = 0; k < epochs; k++) {
-    standardiseInto(secondTyped[k] as Float64Array, secondCompiled, [], secondInput);
+    const row = secondTyped[k];
+    if (row === undefined) throw noItem(k, epochs);
+    standardiseInto(row, secondCompiled, [], secondInput);
     const lp = averageLogSoftmaxCompiled(secondCompiled, secondInput, secondHidden);
     em[k] = emission(lp, scored[k] === true);
   }

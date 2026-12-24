@@ -1,3 +1,4 @@
+import { itemAt, noItem } from './guards';
 import type { Night, Reason, Sample } from './types';
 
 export function sortedUnique(samples: readonly Sample[]): readonly Sample[] {
@@ -81,12 +82,16 @@ export function median(sortedOrNot: readonly number[]): number | null {
   if (k === 0) return null;
   if (k === 1) return sortedOrNot[0] ?? null;
   const v = new Float64Array(k);
-  for (let i = 0; i < k; i++) v[i] = sortedOrNot[i] as number;
+  for (let i = 0; i < k; i++) {
+    const x = sortedOrNot[i];
+    if (x === undefined) throw noItem(i, k);
+    v[i] = x;
+  }
   v.sort();
   const mid = k >> 1;
-  const hi = v[mid] as number;
+  const hi = itemAt(v, mid);
   if ((k & 1) === 1) return hi;
-  return ((v[mid - 1] as number) + hi) / 2;
+  return (itemAt(v, mid - 1) + hi) / 2;
 }
 
 type Measured = Pick<Sample, 'steps'> & Partial<Pick<Sample, 'hr' | 'state' | 'motionG'>>;

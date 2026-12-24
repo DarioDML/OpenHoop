@@ -1,6 +1,8 @@
 import { requireOptionalNativeModule } from 'expo';
 import { inflateSync } from 'fflate';
 
+import { uint32At } from '@openhoop/protocol';
+
 import { crc32, jsEntryDeflater, type Checksum, type EntryDeflate, type EntryDeflater } from './zipStream';
 
 export interface ZipCodecModule {
@@ -29,8 +31,7 @@ function owned(piece: Uint8Array): Uint8Array {
 export function splitSegment(value: unknown): { crc: number; blob: Uint8Array } | null {
   const bytes = asBytes(value);
   if (bytes === null || bytes.length <= CRC_BYTES) return null;
-  const crc = new DataView(bytes.buffer, bytes.byteOffset, CRC_BYTES).getUint32(0, true);
-  return { crc, blob: bytes.subarray(CRC_BYTES) };
+  return { crc: uint32At(bytes, 0), blob: bytes.subarray(CRC_BYTES) };
 }
 
 export function readChecksum(value: unknown): Checksum | null {

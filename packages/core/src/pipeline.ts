@@ -105,13 +105,14 @@ async function fetchBlocks({ store, engine }: Run, run: BlockRun): Promise<void>
   }
   const baseBlock = run.first;
   const rowCount = rows.length;
-  if (rowCount > 0) {
-    let best = rows[0] as RawBlockRow;
+  let best = rows[0];
+  if (best !== undefined) {
     let bestRank = ranks[sourceOf(best.source)];
     let bestState = stateOf(best.state);
     let bestT = best.t;
     for (let i = 1; i < rowCount; i++) {
-      const row = rows[i] as RawBlockRow;
+      const row = rows[i];
+      if (row === undefined) continue;
       const source = sourceOf(row.source);
       const state = stateOf(row.state);
       const rank = ranks[source];

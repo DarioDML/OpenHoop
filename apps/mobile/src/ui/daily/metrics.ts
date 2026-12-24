@@ -1,4 +1,5 @@
 import type { DayRecord, Derived } from '@openhoop/core';
+import { isOneOf } from '@openhoop/protocol/guards';
 
 import type { MetricKey } from '@/data/derived';
 import type { ParityLevel } from '@/data/types';
@@ -34,7 +35,7 @@ export const METRIC_SPECS: Readonly<Record<MetricSlug, MetricSpec>> = {
 };
 
 export function isMetricSlug(value: string | null): value is MetricSlug {
-  return value !== null && (METRIC_SLUGS as readonly string[]).includes(value);
+  return isOneOf(METRIC_SLUGS, value);
 }
 
 export const VITAL_SLUGS = ['hrv', 'resting-heart-rate', 'respiratory-rate', 'blood-oxygen', 'skin-temperature'] as const;
@@ -50,7 +51,7 @@ export const VITAL_OF_METRIC: Readonly<Record<MetricSlug, VitalSlug>> = {
 };
 
 export function isVitalSlug(value: string | null): value is VitalSlug {
-  return value !== null && (VITAL_SLUGS as readonly string[]).includes(value);
+  return isOneOf(VITAL_SLUGS, value);
 }
 
 export function metricOfVital(slug: VitalSlug): MetricSlug {

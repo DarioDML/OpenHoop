@@ -1,3 +1,5 @@
+import { isOneOf } from '@openhoop/protocol/guards';
+
 import { isRecord, type Json } from '@/lib/json';
 import { featureEnabled, type NetworkPrefs } from '@/net/features';
 
@@ -69,11 +71,11 @@ export function defaultCoachPrefs(): CoachPrefs {
 }
 
 function oneOf<T extends string>(value: Json | undefined, options: readonly T[]): T | null {
-  return typeof value === 'string' && (options as readonly string[]).includes(value) ? (value as T) : null;
+  return isOneOf(options, value) ? value : null;
 }
 
 export function isCoachModel(value: Json | undefined): value is CoachModel {
-  return typeof value === 'string' && (COACH_MODELS as readonly string[]).includes(value);
+  return isOneOf(COACH_MODELS, value);
 }
 
 export function isCheckInId(value: Json | undefined): value is string {

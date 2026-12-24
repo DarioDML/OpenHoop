@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import type { BandModel, DonationDay, RemovalCounts } from '@openhoop/core';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import type { BuiltDonation, Language } from '@/data/types';
 
@@ -62,8 +63,8 @@ function built(parts: number, days: string[] = ['2026-11-24']): BuiltDonation {
     models: ['5.0'],
     firmware: ['50.43.2.0'],
     removed: {} as RemovalCounts,
-    firstDay: days[0] as string,
-    lastDay: days[days.length - 1] as string,
+    firstDay: itemAt(days, 0),
+    lastDay: itemAt(days, days.length - 1),
   };
 }
 

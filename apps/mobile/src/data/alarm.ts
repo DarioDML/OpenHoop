@@ -1,4 +1,5 @@
 import { MIN_ALARM_LEAD_S } from '@openhoop/protocol';
+import { isOneOf, isRecord } from '@openhoop/protocol/guards';
 
 export type AlarmMode = 'exact' | 'goal' | 'window';
 
@@ -47,10 +48,6 @@ export function armedAlarmKey(deviceId: number): string {
   return `${ARMED_ALARM_PREFIX}${deviceId}`;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function parseJson(raw: string | null): unknown {
   if (raw === null) return null;
   try {
@@ -61,7 +58,7 @@ function parseJson(raw: string | null): unknown {
 }
 
 function isMode(value: unknown): value is AlarmMode {
-  return typeof value === 'string' && (ALARM_MODES as readonly string[]).includes(value);
+  return isOneOf(ALARM_MODES, value);
 }
 
 function parseDays(value: unknown): readonly number[] {

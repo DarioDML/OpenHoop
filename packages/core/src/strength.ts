@@ -1,3 +1,4 @@
+import { isOneOf, keysOf } from '@openhoop/protocol/guards';
 import { DEFAULT_SET_PHASE, isSetPhase, phaseOf, type SetPhase } from './setPhases';
 import type { SqlDriver, SqlValue } from './store/types';
 
@@ -7,7 +8,7 @@ export const MUSCLE_GROUPS = ['chest', 'back', 'shoulders', 'biceps', 'triceps',
 export type MuscleGroup = (typeof MUSCLE_GROUPS)[number];
 
 export function isMuscleGroup(value: unknown): value is MuscleGroup {
-  return typeof value === 'string' && (MUSCLE_GROUPS as readonly string[]).includes(value);
+  return isOneOf(MUSCLE_GROUPS, value);
 }
 
 
@@ -370,7 +371,7 @@ const PATCH_COLUMNS: Readonly<Record<keyof SetPatch, string>> = {
 
 export async function updateStrengthSet(driver: SqlDriver, id: number, patch: SetPatch): Promise<boolean> {
   if (patch.muscle !== undefined && !isMuscleGroup(patch.muscle)) throw new Error(INVALID);
-  const keys = (Object.keys(PATCH_COLUMNS) as (keyof SetPatch)[]).filter((k) => patch[k] !== undefined);
+  const keys = keysOf(PATCH_COLUMNS).filter((k) => patch[k] !== undefined);
   const columns = keys.map((k) => `${PATCH_COLUMNS[k]} = ?`);
   const values = keys.map((k) => patch[k] ?? null);
   const result = await driver.run(`UPDATE strength_sets SET ${[...columns, "source = 'manual'"].join(', ')} WHERE id = ?`, [...values, id]);

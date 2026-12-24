@@ -1,6 +1,7 @@
 import type { DayRecord } from '@openhoop/core';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import { createFixtureDays } from '@/data/fixtureSource';
 import { latestHeartRateDayIndex } from '@/data/healthDerived';
@@ -31,7 +32,7 @@ import HeartRateScreen from '@/app/health/heart-rate';
 
 const days = createFixtureDays(FIXTURE_NOW);
 const index = latestHeartRateDayIndex(days);
-const shown = days[index] as DayRecord;
+const shown = itemAt(days, index);
 const workout: DayRecord['workouts'][number] = { start: 0, end: 0, zoneSeconds: [0, 0, 0, 0, 0], avgHr: 120, maxHr: 140, source: 'auto', label: null };
 
 function withAwake(awakeAvg: number | null): DayRecord[] {
@@ -155,7 +156,7 @@ function paramsOf(href: unknown): Record<string, string> {
 }
 
 describe('the day the heart rate page opens on', () => {
-  const past = days[index - 3] as DayRecord;
+  const past = itemAt(days, index - 3);
   const shortDay = (d: DayRecord): string => formatShortDay(d.day, 'en');
 
   it('opens on the day in the link', async () => {
@@ -173,20 +174,20 @@ describe('the day the heart rate page opens on', () => {
   });
 
   it('says so when the latest day has no heart rate yet', async () => {
-    const before = days[index - 1] as DayRecord;
+    const before = itemAt(days, index - 1);
     await render(withAppData(<HeartRateScreen />, 'en', { days: withoutHeartRate([index]) }));
     expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(before));
     expect(screen.getByTestId('hr-fallback')).toHaveTextContent(shortDay(shown), { exact: false });
   });
 
   it('steps onto a day without heart rate and off it again', async () => {
-    const without = days[index - 1] as DayRecord;
+    const without = itemAt(days, index - 1);
     await render(withAppData(<HeartRateScreen />, 'en', { days: withoutHeartRate([index - 1]) }));
     await act(async () => fireEvent.press(screen.getByTestId('hr-prev')));
     expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(without));
     expect(screen.queryByTestId('hr-fallback')).toBeNull();
     await act(async () => fireEvent.press(screen.getByTestId('hr-prev')));
-    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(days[index - 2] as DayRecord));
+    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(itemAt(days, index - 2)));
     await act(async () => fireEvent.press(screen.getByTestId('hr-next')));
     expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(without));
   });
@@ -195,13 +196,13 @@ describe('the day the heart rate page opens on', () => {
     mockParams = { day: past.day };
     await render(withAppData(<HeartRateScreen />, 'en', { days: withoutHeartRate([index - 3]) }));
     await act(async () => fireEvent.press(screen.getByTestId('hr-prev')));
-    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(days[index - 1] as DayRecord));
+    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(itemAt(days, index - 1)));
     expect(screen.queryByTestId('hr-fallback')).toBeNull();
   });
 
   it('has no note when no day has heart rate', async () => {
     await render(withAppData(<HeartRateScreen />, 'en', { days: withoutHeartRate(days.map((_, i) => i)) }));
-    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(days[days.length - 1] as DayRecord));
+    expect(screen.getByTestId('hr-day')).toHaveTextContent(shortDay(itemAt(days, days.length - 1)));
     expect(screen.queryByTestId('hr-fallback')).toBeNull();
   });
 

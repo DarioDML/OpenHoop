@@ -1,3 +1,4 @@
+import { isRecord } from './guards';
 import { cleanRrRelative } from './rr';
 import { isValidHr, lowerBound, median, sortedUnique } from './series';
 import { ALGO } from './types';
@@ -269,8 +270,8 @@ function isFiniteNumber(value: unknown): value is number {
 }
 
 function parseWindow(value: unknown): StressWindow | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { t, hr, rmssd, score } = value as { t?: unknown; hr?: unknown; rmssd?: unknown; score?: unknown };
+  if (!isRecord(value)) return null;
+  const { t, hr, rmssd, score } = value;
   if (!isFiniteNumber(t) || !isFiniteNumber(hr) || hr <= 0) return null;
   if (rmssd !== null && (!isFiniteNumber(rmssd) || rmssd < 0)) return null;
   if (score !== null && (!isFiniteNumber(score) || score < 0 || score > STRESS_MAX_SCORE)) return null;
@@ -278,13 +279,8 @@ function parseWindow(value: unknown): StressWindow | null {
 }
 
 export function parseStressDay(value: unknown): StressDay | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const { algo, reason, baselineDays, windows } = value as {
-    algo?: unknown;
-    reason?: unknown;
-    baselineDays?: unknown;
-    windows?: unknown;
-  };
+  if (!isRecord(value)) return null;
+  const { algo, reason, baselineDays, windows } = value;
   if (typeof algo !== 'string' || (reason !== null && !isReason(reason))) return null;
   if (!isFiniteNumber(baselineDays) || baselineDays < 0 || !Array.isArray(windows)) return null;
   const parsed: StressWindow[] = [];

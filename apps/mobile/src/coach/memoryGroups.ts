@@ -1,4 +1,5 @@
 import type { CoachMemoryKind, CoachMemoryNote } from '@openhoop/core';
+import { isOneOf } from '@openhoop/protocol/guards';
 
 import type { TranslationKey } from '@/i18n';
 
@@ -21,7 +22,7 @@ export function groupLabel(group: MemoryGroup): TranslationKey {
 }
 
 function isCategory(group: MemoryGroup): group is MemoryCategory {
-  return (MEMORY_CATEGORIES as readonly string[]).includes(group);
+  return isOneOf(MEMORY_CATEGORIES, group);
 }
 
 export function categoryOfGroup(group: MemoryGroup): MemoryCategory | null {

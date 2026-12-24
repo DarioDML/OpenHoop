@@ -1,6 +1,6 @@
 import type { Profile } from '@openhoop/analytics';
 import type { Command, CommandResult } from '../command';
-import type { Context } from '../context';
+import { profileLimits, type Context } from '../context';
 
 function describe(profile: Profile): string[] {
   return [
@@ -11,10 +11,10 @@ function describe(profile: Profile): string[] {
 }
 
 async function run(ctx: Context): Promise<CommandResult> {
-  const year = new Date(ctx.nowMs()).getFullYear();
-  const birthYear = ctx.args.int('birth-year', 1900, year - 5);
-  const maxHr = ctx.args.int('max-hr', 120, 230);
-  const restingHr = ctx.args.int('resting-hr', 25, 120);
+  const limits = profileLimits(ctx.nowMs());
+  const birthYear = ctx.args.int('birth-year', limits.birthYear.min, limits.birthYear.max);
+  const maxHr = ctx.args.int('max-hr', limits.maxHr.min, limits.maxHr.max);
+  const restingHr = ctx.args.int('resting-hr', limits.restingHr.min, limits.restingHr.max);
   const current = await ctx.loadProfile();
   const changed = birthYear !== undefined || maxHr !== undefined || restingHr !== undefined;
   const profile: Profile = {

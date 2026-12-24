@@ -1,5 +1,7 @@
+import { isOneOf } from '@openhoop/protocol/guards';
+
 import { type CoachPrefs, defaultCoachPrefs, parseCoachPrefs } from '@/coach/prefs';
-import { isRecord, type Json } from '@/lib/json';
+import { isRecord, parseJson, type Json } from '@/lib/json';
 import { defaultNetworkPrefs, type NetworkPrefs, parseNetworkPrefs } from '@/net/features';
 import { parseIsoDate } from '@/lib/dates';
 import { THEME_PREFERENCES, type ThemePreference } from '@/lib/themePreference';
@@ -185,7 +187,7 @@ function textOrNull(value: Json | undefined, maxLength: number): string | null {
 }
 
 function oneOf<T extends string>(value: Json | undefined, options: readonly T[]): T | null {
-  return typeof value === 'string' && (options as readonly string[]).includes(value) ? (value as T) : null;
+  return isOneOf(options, value) ? value : null;
 }
 
 function listOf<T extends string>(value: Json | undefined, options: readonly T[]): T[] {
@@ -276,12 +278,7 @@ export function layoutVersionOf(record: Readonly<Record<string, Json>>): number 
 export function parseUserData(raw: string | null): UserData {
   const base = defaultUserData();
   if (raw === null || raw === '') return base;
-  let parsed: Json;
-  try {
-    parsed = JSON.parse(raw) as Json;
-  } catch {
-    return base;
-  }
+  const parsed = parseJson(raw);
   if (!isRecord(parsed)) return base;
   const notifications = isRecord(parsed.notifications) ? parsed.notifications : {};
   const tiles = listOf(parsed.dashboardTiles, DASHBOARD_TILES);

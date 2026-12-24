@@ -36,6 +36,15 @@ export function sleepEditMaxS(edit: Pick<SleepEdit, 'targetOnset'>): number {
   return periodSource(edit) === 'manual' ? MANUAL_NAP_MAX_S : EDITED_SLEEP_MAX_S;
 }
 
+/**
+ * False for a sleep the app cannot have stored: longer than the longest edit and than the detected night it stands for.
+ * Computing the days of such a sleep, which a damaged table can hold, runs out of memory.
+ */
+export function believableEdit(edit: SleepEdit): boolean {
+  const detectedS = edit.targetOnset === null || edit.targetOffset === null ? 0 : edit.targetOffset + 1 - edit.targetOnset;
+  return edit.removed || edit.offset - edit.onset <= Math.max(EDITED_SLEEP_MAX_S, detectedS);
+}
+
 function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
   return aStart < bEnd && bStart < aEnd;
 }

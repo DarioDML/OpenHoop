@@ -1,8 +1,10 @@
+import { isOneOf } from '@openhoop/protocol/guards';
+
 export const ECG_SYMPTOMS = ['none', 'palpitations', 'dizzy', 'shortBreath', 'chestPain'] as const;
 export type EcgSymptom = (typeof ECG_SYMPTOMS)[number];
 
 export function isEcgSymptom(value: string): value is EcgSymptom {
-  return (ECG_SYMPTOMS as readonly string[]).includes(value);
+  return isOneOf(ECG_SYMPTOMS, value);
 }
 
 export function normalizeEcgSymptoms(symptoms: readonly string[]): EcgSymptom[] {

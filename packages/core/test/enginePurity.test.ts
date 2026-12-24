@@ -10,6 +10,8 @@ import { SCENARIO_PROFILE, dayScenarios } from './dayScenarios';
 const PACKAGES = fileURLToPath(new URL('../..', import.meta.url));
 const ENTRY = join(PACKAGES, 'core/src/engine/index.ts');
 const WORKSPACE: Readonly<Record<string, string>> = { '@openhoop/analytics': join(PACKAGES, 'analytics/src/index.ts') };
+const GUARDS = '@openhoop/protocol/guards';
+const GUARDS_FILE = join(PACKAGES, 'protocol/src/guards.ts');
 const FORBIDDEN_GLOBALS = new Set(['Intl', 'performance', 'crypto', 'process', 'fetch', 'setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask', 'globalThis', 'require']);
 const LOCALE_METHODS = /^(toLocale\w*|localeCompare)$/;
 
@@ -54,7 +56,12 @@ function impurities(source: ts.SourceFile): string[] {
   return out;
 }
 
+function importsNothing(source: ts.SourceFile): boolean {
+  return valueImports(source).length === 0 && !source.statements.some((s) => ts.isImportDeclaration(s) || ts.isImportEqualsDeclaration(s) || (ts.isExportDeclaration(s) && s.moduleSpecifier !== undefined));
+}
+
 function locate(from: string, specifier: string): string | null {
+  if (specifier === GUARDS) return importsNothing(parse(GUARDS_FILE, readFileSync(GUARDS_FILE, 'utf8'))) ? GUARDS_FILE : null;
   if (!specifier.startsWith('.')) return WORKSPACE[specifier] ?? null;
   const base = resolve(dirname(from), specifier);
   return [`${base}.ts`, join(base, 'index.ts')].find((file) => existsSync(file)) ?? null;
@@ -91,12 +98,18 @@ describe('the engine is pure', () => {
     );
   });
 
-  it('uses no package but analytics', () => {
+  it('uses no package but analytics and the type guards, which import nothing', () => {
     expect(outside).toEqual([]);
+    expect(locate(ENTRY, GUARDS)).toBe(GUARDS_FILE);
+    expect(locate(ENTRY, '@openhoop/protocol')).toBeNull();
+  });
+
+  it.each(["import { a } from './a';", "import type { A } from './a';", "import './a';", "export * from './a';", "export type { A } from './a';", "const a = import('./a');"])('would not allow guards with %s', (code) => {
+    expect(importsNothing(parse('guards.ts', code))).toBe(false);
   });
 
   it('never reaches the store, the pipeline, the band or the app', () => {
-    expect(names.filter((name) => name.startsWith('core/src/store/') || !/^(analytics\/src|core\/src)\//.test(name))).toEqual([]);
+    expect(names.filter((name) => name !== shortName(GUARDS_FILE) && (name.startsWith('core/src/store/') || !/^(analytics\/src|core\/src)\//.test(name)))).toEqual([]);
     expect(names).not.toContain('core/src/pipeline.ts');
   });
 

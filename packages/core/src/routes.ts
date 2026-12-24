@@ -92,8 +92,7 @@ export async function listRoutes(driver: SqlDriver, activityIds: readonly number
       `SELECT activity_id, segment, t_ms, lat, lon, alt_m, accuracy_m FROM route_points WHERE activity_id IN (${placeholders}) ORDER BY activity_id, seq`,
       batch,
     );
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i] as Record<string, SqlValue>;
+    for (const row of rows) {
       const activityId = row.activity_id;
       if (typeof activityId !== 'number') throw new Error('Invalid route point in database');
       let list = out.get(activityId);

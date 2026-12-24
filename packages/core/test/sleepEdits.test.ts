@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { sleepPeriods } from '@openhoop/analytics';
 import type { Night, SleepPeriod } from '@openhoop/analytics';
-import { MANUAL_NAP_MAX_S, applySleepEdits, editsTouching, measuredNight, pickMainNight, sleepEditSource, validateSleepEdit } from '../src/index';
+import { EDITED_SLEEP_MAX_S, MANUAL_NAP_MAX_S, applySleepEdits, editsTouching, measuredNight, openStore, pickMainNight, recomputeDays, sleepEditSource, validateSleepEdit } from '../src/index';
 import type { SleepEdit } from '../src/index';
 import { awakeSamples, nightSamples } from './sampleFactory';
+import { openStrictDriver } from './strictDriver';
 
 const HOUR_S = 3_600;
 const T0 = 1_772_000_000;
@@ -185,5 +186,47 @@ describe('sleep roles', () => {
     const promoted = nightAt(MIDNIGHT - 3 * HOUR_S, 2, 'main');
     expect(pickMainNight([promoted], INDEX, UTC)).toBeNull();
     expect(pickMainNight([promoted], INDEX - 1, UTC)).toBe(promoted);
+  });
+});
+
+describe('a stored edit the app cannot make', () => {
+  const DAY_S = 24 * HOUR_S;
+
+  async function storeWithNight(...edits: SleepEdit[]) {
+    const store = await openStore(openStrictDriver());
+    const device = await store.upsertDevice({ bleId: 'AA:BB', name: null, model: '5.0', firmware: null, serial: null, ownerSince: null, configSnapshot: null });
+    await store.insertSamples(night.map((s) => ({ ...s, deviceId: device.id })));
+    for (const e of edits) await store.saveSleepEdit({ ...e, id: null, deviceId: device.id, createdAt: T0 });
+    const recompute = () =>
+      recomputeDays(store, { deviceId: device.id, from: 0, to: Number.MAX_SAFE_INTEGER, nowS: T0 + 11 * HOUR_S, profile: { maxHr: 190, birthYear: null, restingHr: null }, tzOffsetS: 0 });
+    return { store, deviceId: device.id, recompute };
+  }
+
+  it.each([
+    ['a typed sleep', edit({ onset: T0 - 20 * DAY_S, offset: T0 + 8 * HOUR_S, role: 'main' })],
+    ['a corrected night', edit({ targetOnset: main.onset, targetOffset: main.offset, onset: T0 - 20 * DAY_S, offset: T0 + 8 * HOUR_S })],
+  ])('is ignored and kept in the table when %s starts weeks too early', async (_name, damaged) => {
+    const plain = await storeWithNight();
+    const { store, deviceId, recompute } = await storeWithNight(damaged);
+    expect(await recompute()).toEqual(await plain.recompute());
+    expect(await store.listSleepEdits(deviceId)).toEqual([]);
+    expect(await store.driver.all('SELECT onset FROM sleep_edits')).toEqual([{ onset: damaged.onset }]);
+  });
+
+  it('is told apart from the longest edit and from a long detected night', async () => {
+    const longest = edit({ targetOnset: main.onset, targetOffset: main.offset, onset: T0, offset: T0 + EDITED_SLEEP_MAX_S });
+    const detectedSpan = { targetOnset: T0 + 2 * DAY_S, targetOffset: T0 + 2 * DAY_S + 18 * HOUR_S - 1, onset: T0 + 2 * DAY_S, offset: T0 + 2 * DAY_S + 18 * HOUR_S };
+    const { store, deviceId } = await storeWithNight(
+      longest,
+      edit({ ...longest, offset: longest.offset + 1 }),
+      edit({ ...detectedSpan, role: 'nap' }),
+      edit({ ...detectedSpan, onset: detectedSpan.onset - 1, role: 'main' }),
+      edit({ ...detectedSpan, removed: true }),
+    );
+    expect((await store.listSleepEdits(deviceId)).map((e) => [e.offset - e.onset, e.role ?? null, e.removed])).toEqual([
+      [EDITED_SLEEP_MAX_S, null, false],
+      [18 * HOUR_S, 'nap', false],
+      [18 * HOUR_S, null, true],
+    ]);
   });
 });

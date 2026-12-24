@@ -1,6 +1,7 @@
 import { DEFAULT_CALIBRATION, loadModelFor, loadSum, type LoadReference } from '@openhoop/analytics';
 import type { ActivityRow, DayRecord, HourSteps, ObservedMaxHr } from '@openhoop/core';
 import type { AlgoChoices } from '@openhoop/core/calculations';
+import { isRecord } from '@openhoop/protocol/guards';
 
 import { countedWorkouts } from './countedWorkouts';
 import { feelingFirst, type FeelingLogs } from './feelingFirst';
@@ -150,9 +151,10 @@ const HOUR_S = 3_600;
 export function validHourSteps(source: unknown, tzOffsetS: number): source is HourSteps[] {
   if (!Array.isArray(source) || source.length > MAX_HOUR_ENTRIES) return false;
   let previous: number | null = null;
-  for (const entry of source as unknown[]) {
-    if (typeof entry !== 'object' || entry === null) return false;
-    const { t, steps } = entry as Record<string, unknown>;
+  const entries: readonly unknown[] = source;
+  for (const entry of entries) {
+    if (!isRecord(entry)) return false;
+    const { t, steps } = entry;
     if (typeof t !== 'number' || !Number.isInteger(t) || (((t + tzOffsetS) % HOUR_S) + HOUR_S) % HOUR_S !== 0) return false;
     if (typeof steps !== 'number' || !Number.isFinite(steps) || steps < 0) return false;
     if (previous !== null && t <= previous) return false;

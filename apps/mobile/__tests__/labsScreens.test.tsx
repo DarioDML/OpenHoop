@@ -2,6 +2,7 @@ import type { LabResult, LabResultInput } from '@openhoop/core';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import BiomarkerScreen from '@/app/health/biomarker';
 import LabsUploadScreen from '@/app/health/labs-upload';
@@ -82,7 +83,7 @@ describe('labs summary screen', () => {
   });
 
   it('says in range or near a limit going by the range from the report', async () => {
-    await render(withAppData(<LabsScreen />, 'en', { labResults: [glucoseHistory[0] as LabResult] }));
+    await render(withAppData(<LabsScreen />, 'en', { labResults: [itemAt(glucoseHistory, 0)] }));
     expect(within(screen.getByTestId('labs-status-glucose')).getByText('✓ in range')).toBeTruthy();
     await render(withAppData(<LabsScreen />, 'en', { labResults: [lab(9, { value: 5.5, refLow: 3.9, refHigh: 5.6 })] }));
     expect(within(screen.getByTestId('labs-status-glucose')).getByText('near a limit')).toBeTruthy();

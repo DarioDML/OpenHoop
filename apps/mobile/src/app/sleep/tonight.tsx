@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
+import { isOneOf } from '@openhoop/protocol/guards';
 
 import { singleParam } from '@/data/dailyDerived';
 import { useT } from '@/i18n/useT';
@@ -16,7 +17,7 @@ type TonightSection = 'planner' | 'alarm' | 'trip';
 const SECTIONS: readonly TonightSection[] = ['planner', 'alarm', 'trip'];
 
 function isSection(value: string | null): value is TonightSection {
-  return value !== null && (SECTIONS as readonly string[]).includes(value);
+  return isOneOf(SECTIONS, value);
 }
 
 interface Shown {

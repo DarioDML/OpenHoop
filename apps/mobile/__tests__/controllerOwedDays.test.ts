@@ -36,9 +36,9 @@ jest.mock('@openhoop/core', () => {
   };
 });
 
-const mockOpenAppStore = jest.fn();
+const mockOpenAppStore = jest.fn<Promise<unknown>, []>();
 jest.mock('@/data/appStore', () => ({
-  openAppStore: () => mockOpenAppStore() as unknown,
+  openAppStore: () => mockOpenAppStore(),
   keptFiles: () => [],
   keptShelf: () => ({ names: () => [], bytes: () => 0, remove: () => undefined, take: async () => undefined }),
 }));

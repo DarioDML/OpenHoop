@@ -25,8 +25,29 @@ export function spec(index: FieldIndex, name: string): FieldSpec {
   return s;
 }
 
+function present(value: number | undefined, name: string, what: string): number {
+  if (value === undefined) throw new Error(`schema field ${name} has no ${what}`);
+  return value;
+}
+
+export function offsetOf(index: FieldIndex, name: string): number {
+  return present(spec(index, name).offset, name, 'offset');
+}
+
+export function relOf(index: FieldIndex, name: string): number {
+  return present(spec(index, name).rel, name, 'relative offset');
+}
+
+export function maxOf(index: FieldIndex, name: string): number {
+  return present(spec(index, name).max, name, 'maximum');
+}
+
+export function lengthOf(index: FieldIndex, name: string): number {
+  return present(spec(index, name).length, name, 'length');
+}
+
 function specOffset(s: FieldSpec, base: number): number {
-  return base + (s.offset ?? s.rel ?? 0);
+  return base + present(s.offset ?? s.rel, s.name, 'offset');
 }
 
 function round4(v: number): number {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Transport } from '@openhoop/core';
 import { GATT, encodeBiometric, toHex } from '@openhoop/protocol';
+import { itemAt } from '@openhoop/protocol/guards';
 import { CALM, ChaosTransport, SeededRandom, SimClock } from '../src/testing/index';
 
 const NOW_S = 1_800_000_000;
@@ -55,9 +56,9 @@ describe('the link that spoils frames', () => {
     const { source, chaos } = link();
     const [a, b]: [string[], string[]] = [[], []];
     const [stopA, stopB] = await Promise.all([listen(chaos, a), listen(chaos, b)]);
-    source.send(frames[0] as Uint8Array);
+    source.send(itemAt(frames, 0));
     await stopA();
-    source.send(frames[1] as Uint8Array);
+    source.send(itemAt(frames, 1));
     expect({ a, b }).toEqual({ a: [first], b: [first, second] });
     expect(source.listeners.size).toBe(1);
     await stopB();
@@ -71,7 +72,7 @@ describe('the link that spoils frames', () => {
     await source.disconnect();
     await listen(chaos, b);
     await stopA();
-    source.send(frames[2] as Uint8Array);
+    source.send(itemAt(frames, 2));
     expect({ a, b }).toEqual({ a: [], b: [third] });
   });
 
@@ -82,7 +83,7 @@ describe('the link that spoils frames', () => {
       const got: string[] = [];
       await listen(chaos, got);
       chaos.use({ ...CALM, lateDuplicate: 1 });
-      source.send(frames[0] as Uint8Array);
+      source.send(itemAt(frames, 0));
       expect(got).toEqual([first]);
       chaos.use(CALM);
       for (const [i, frame] of frames.slice(1).entries()) {

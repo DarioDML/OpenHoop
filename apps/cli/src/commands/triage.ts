@@ -339,7 +339,7 @@ async function run(ctx: Context): Promise<CommandResult> {
     }
   }
 
-  let session: Session | null = null;
+  const held: { session: Session | null } = { session: null };
   if (!link.up) {
     steps.bond = skipped('not connected');
     steps.session = skipped('not connected');
@@ -347,7 +347,7 @@ async function run(ctx: Context): Promise<CommandResult> {
     steps.bond = await attempt(ctx, '[4/7] Bond', async () => ({ result: await bondWithGuidance(ctx, transport) }));
     steps.session = await attempt(ctx, '[5/7] Open a session', async () => {
       const opened = await openSession(ctx, transport);
-      session = opened.session;
+      held.session = opened.session;
       const described = await describeSession(opened.session, ctx.nowMs() / 1000);
       const s = described.summary;
       const behind = s.dataRange.pagesBehind;
@@ -363,7 +363,7 @@ async function run(ctx: Context): Promise<CommandResult> {
     });
   }
 
-  const open = session as Session | null;
+  const open = held.session;
   if (open === null) {
     steps.featureFlags = skipped('no session');
     steps.deviceConfig = skipped('no session');

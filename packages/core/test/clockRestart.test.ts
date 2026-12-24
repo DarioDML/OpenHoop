@@ -34,7 +34,7 @@ import { openStrictDriver } from './strictDriver';
 const BOUGHT_S = 1_799_990_400;
 const HOUR_S = 3_600;
 const DAY_S = 86_400;
-const STILL = [Array.from({ length: 100 }, () => 0), Array.from({ length: 100 }, () => 0), Array.from({ length: 100 }, () => 4_096)] as [number[], number[], number[]];
+const STILL: [number[], number[], number[]] = [Array.from({ length: 100 }, () => 0), Array.from({ length: 100 }, () => 0), Array.from({ length: 100 }, () => 4_096)];
 
 const DEVICE: Omit<DeviceRow, 'id'> = {
   bleId: 'AA:BB',
@@ -509,6 +509,28 @@ describe('records dated in the future', () => {
     expect(await store.eventsOf(deviceId, [9])).toEqual([]);
     expect((await store.getSyncState(deviceId))?.newestSampleT).toBe(real);
     expect(await repairFutureDates(store, deviceId, real, recompute)).toBe(false);
+  });
+
+  it('leave no day behind whose stored record cannot be read', async () => {
+    await ownedBand();
+    await sync();
+    const real = band.nowS();
+    const state = await store.getSyncState(deviceId);
+    if (state === null) throw new Error('no sync state');
+    await store.setSyncState({ ...state, newestSampleT: real + wrongDate });
+    const inDays = (days: number): string => new Date((real + days * DAY_S) * 1000).toISOString().slice(0, 10);
+    const [today, tomorrow, nextMonth] = [inDays(0), inDays(1), inDays(30)];
+    for (const day of [today, tomorrow, nextMonth]) {
+      await store.driver.run('INSERT INTO daily_metrics (device_id, day, record) VALUES (?, ?, ?)', [deviceId, day, '{"day":']);
+      await store.driver.run('INSERT INTO sleeps (device_id, day, onset, offset, asleep_s, in_bed_s, nap) VALUES (?, ?, 1, 2, 1, 1, 0)', [deviceId, day]);
+      await store.driver.run("INSERT INTO workouts (device_id, day, start, end, zone_seconds, avg_hr, max_hr, source) VALUES (?, ?, 1, 2, '[]', 100, 120, 'auto')", [deviceId, day]);
+    }
+
+    expect(await repairFutureDates(store, deviceId, real, () => Promise.resolve())).toBe(true);
+    for (const table of ['daily_metrics', 'sleeps', 'workouts']) {
+      const rows = await store.driver.all<{ day: string }>(`SELECT day FROM ${table} WHERE device_id = ? ORDER BY day`, [deviceId]);
+      expect(rows.map((row) => row.day), `${table}: a night that started today can already belong to tomorrow`).toEqual([today, tomorrow]);
+    }
   });
 
   it('do not take good readings along when the phone itself runs behind', async () => {

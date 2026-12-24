@@ -1,14 +1,17 @@
 import { HR_SIGNAL_CLEAR, SLEEP_STAGES } from '@openhoop/analytics';
 import type { SleepStage } from '@openhoop/analytics';
+import { isOneOf, isRecord } from '@openhoop/protocol/guards';
 import { ChunkIntegrityError, decodeChunk, encodeChunk } from './chunkCodec';
 import { UNDATED_BEFORE_S } from '../clockDrift';
 import { forgetHistoryProof } from '../clockRestart';
 import { insertSignals } from '../signals';
+import { believableEdit } from '../sleepEdits';
 import { bulkInsert } from './bulk';
 import { migrate } from './migrations';
 import type {
   ConsoleRow,
   DayRecord,
+  Derived,
   DeviceRow,
   EventRow,
   HistoryExtras,
@@ -169,14 +172,33 @@ function toSyncState(row: SyncDb): SyncStateRow {
   };
 }
 
+function isNumberOrNull(value: unknown): value is number | null {
+  return value === null || typeof value === 'number';
+}
+
+function isDerived(value: unknown): value is Derived {
+  return isRecord(value) && isNumberOrNull(value.value);
+}
+
+/** Checks what every version so far has written; later fields are optional and readers treat them as such. */
 function isDayRecord(value: unknown): value is DayRecord {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as { deviceId?: unknown; day?: unknown };
-  return typeof candidate.deviceId === 'number' && typeof candidate.day === 'string';
+  if (!isRecord(value)) return false;
+  const { sleep, heartRate } = value;
+  return (
+    typeof value.day === 'string' &&
+    [value.deviceId, value.start, value.end, value.tzOffsetS].every((n) => typeof n === 'number') &&
+    [value.flags, value.zoneSeconds, value.workouts].every((list) => Array.isArray(list)) &&
+    [value.hrv, value.restingHr, value.respiratoryRate, value.spo2, value.skinTempC, value.skinTempDeviationC, value.readiness, value.load].every(isDerived) &&
+    isRecord(sleep) &&
+    Array.isArray(sleep.periods) &&
+    [sleep.need, sleep.debt, sleep.consistency, sleep.score].every(isDerived) &&
+    isRecord(heartRate) &&
+    [heartRate.min, heartRate.avg, heartRate.max].every(isNumberOrNull)
+  );
 }
 
 function isSleepStage(value: string): value is SleepStage {
-  return (SLEEP_STAGES as readonly string[]).includes(value);
+  return isOneOf(SLEEP_STAGES, value);
 }
 
 function isSleepSource(value: unknown): value is SleepSource {
@@ -184,8 +206,6 @@ function isSleepSource(value: unknown): value is SleepSource {
 }
 
 function withSleepSourcesInPlace(record: DayRecord): DayRecord {
-  const sleep: unknown = record.sleep;
-  if (typeof sleep !== 'object' || sleep === null || !Array.isArray(record.sleep.periods)) return record;
   const periods = record.sleep.periods;
   for (let i = 0; i < periods.length; i++) {
     const p = periods[i];
@@ -198,10 +218,15 @@ function withSleepSourcesInPlace(record: DayRecord): DayRecord {
   return record;
 }
 
-function parseDayRecord(text: string): DayRecord {
-  const parsed: unknown = JSON.parse(text);
-  if (!isDayRecord(parsed)) throw new Error('Stored daily record is malformed');
-  return withSleepSourcesInPlace(parsed);
+/** An unreadable day reads as missing, so the others still load; its row stays until the day is worked out again. */
+function parseDayRecord(text: string): DayRecord | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  return isDayRecord(parsed) ? withSleepSourcesInPlace(parsed) : null;
 }
 
 type SleepEditDb = {
@@ -533,7 +558,8 @@ export function bindStore(driver: SqlDriver): Store {
         [deviceId, from, to],
       );
       const out = new Array<SampleRow>(rows.length);
-      for (let i = 0; i < rows.length; i++) out[i] = toSample(rows[i] as SampleDb);
+      let i = 0;
+      for (const row of rows) out[i++] = toSample(row);
       return out;
     },
 
@@ -626,9 +652,7 @@ export function bindStore(driver: SqlDriver): Store {
         'SELECT record FROM daily_metrics WHERE device_id = ? AND day >= ? AND day <= ? ORDER BY day',
         [deviceId, fromDay, toDay],
       );
-      const out = new Array<DayRecord>(rows.length);
-      for (let i = 0; i < rows.length; i++) out[i] = parseDayRecord((rows[i] as { record: string }).record);
-      return out;
+      return rows.map((row) => parseDayRecord(row.record)).filter((day) => day !== null);
     },
 
     async getSetting(key) {
@@ -639,7 +663,7 @@ export function bindStore(driver: SqlDriver): Store {
     async getSettings(keys) {
       const out: Record<string, string | null> = {};
       if (keys.length === 0) return out;
-      for (let i = 0; i < keys.length; i++) out[keys[i] as string] = null;
+      for (const key of keys) out[key] = null;
       const CHUNK = 900;
       for (let start = 0; start < keys.length; start += CHUNK) {
         const batch = keys.slice(start, start + CHUNK);
@@ -681,7 +705,7 @@ export function bindStore(driver: SqlDriver): Store {
 
     async listSleepEdits(deviceId) {
       const rows = await driver.all<SleepEditDb>('SELECT * FROM sleep_edits WHERE device_id = ? ORDER BY onset, id', [deviceId]);
-      return rows.map(toSleepEdit);
+      return rows.map(toSleepEdit).filter(believableEdit);
     },
 
     async saveSleepEdit(edit) {

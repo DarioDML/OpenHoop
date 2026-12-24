@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Profile } from '@openhoop/analytics';
 import { encodeConsole, encodeEvent } from '@openhoop/protocol';
+import { itemAt } from '@openhoop/protocol/guards';
 import {
   collectBandDayFrames,
   emptyRemovalCounts,
@@ -49,8 +50,8 @@ async function seed(store: Store, bleId: string): Promise<Seeded> {
     const samples = frames.map((frame) => decodeRow(deviceId, frame)).filter((row): row is SampleRow => row !== null);
     chunkIds.push(await commit(store, deviceId, frames, samples));
   }
-  const first = rows[0] as SampleRow;
-  const last = rows[rows.length - 1] as SampleRow;
+  const first = itemAt(rows, 0);
+  const last = itemAt(rows, rows.length - 1);
   await recomputeDays(store, { deviceId, from: first.t, to: last.t + 1, profile: PROFILE, tzOffsetS: TZ_S });
   return { deviceId, rows, records: await store.listDays(deviceId, '0000-01-01', '9999-12-31'), chunkIds };
 }
@@ -68,7 +69,7 @@ describe('donation days', () => {
   beforeEach(async () => {
     store = await openStore(openStrictDriver());
     a = await seed(store, 'AA:01');
-    lastRecord = a.records[a.records.length - 1] as DayRecord;
+    lastRecord = itemAt(a.records, a.records.length - 1);
     nowS = lastRecord.end - 1;
   });
   afterEach(async () => {
@@ -80,7 +81,7 @@ describe('donation days', () => {
     const finished = a.records.slice(0, -1);
     const days = await listDonationDays(store, nowS);
     expect(days.map((d) => d.day)).toEqual(finished.map((r) => r.day).reverse());
-    const newest = finished[finished.length - 1] as DayRecord;
+    const newest = itemAt(finished, finished.length - 1);
     expect(days[0]?.bands).toEqual([
       expect.objectContaining({ deviceId: a.deviceId, model: '5.0', day: newest.day, start: newest.start, end: newest.end }),
     ]);
@@ -136,7 +137,7 @@ describe('the frames of one day', () => {
   beforeEach(async () => {
     store = await openStore(openStrictDriver());
     a = await seed(store, 'AA:01');
-    record = a.records[1] as DayRecord;
+    record = itemAt(a.records, 1);
     band = bandOf(a, record);
     windowRows = a.rows.filter((r) => r.t >= record.start && r.t < record.end);
   });
