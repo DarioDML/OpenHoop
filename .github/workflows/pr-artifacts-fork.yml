@@ -9,18 +9,20 @@ permissions:
   contents: read
 
 jobs:
-  publish:
-    name: Publish PR artifacts (fork PR)
+  resolve:
+    name: Find the fork pull request
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name != github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     continue-on-error: true
     permissions:
-      actions: read
-      contents: write
-      pull-requests: write
+      pull-requests: read
+    outputs:
+      found: ${{ steps.pr.outputs.found }}
+      number: ${{ steps.pr.outputs.number }}
+      base_sha: ${{ steps.pr.outputs.base_sha }}
     steps:
       - name: Resolve verified fork pull request
         id: pr
@@ -43,9 +45,22 @@ jobs:
           echo "number=$num" >> "$GITHUB_OUTPUT"
           echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
 
+  # contents: read for the checkout of this repository's scripts, actions: read to download the run's reports,
+  # pull-requests: write to publish the HTML reports. They carry no images, so nothing here needs more.
+  ci-reports:
+    name: Publish CI reports (fork PR)
+    needs: resolve
+    if: needs.resolve.outputs.found == 'true' && github.event.workflow_run.name == 'CI'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
       # Always check out trusted default-branch code; never execute code from the fork.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.pr.outputs.found == 'true'
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -54,19 +69,17 @@ jobs:
             scripts/pr-artifacts/
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.pr.outputs.found == 'true'
         with:
           node-version: 24
 
       - name: Publish CI artifacts for fork PR
-        if: steps.pr.outputs.found == 'true' && github.event.workflow_run.name == 'CI'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
-          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PR_NUMBER: ${{ needs.resolve.outputs.number }}
           PR_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          BASE_SHA: ${{ steps.pr.outputs.base_sha }}
+          BASE_SHA: ${{ needs.resolve.outputs.base_sha }}
         run: |
           set -euo pipefail
           reports="$RUNNER_TEMP/ci-reports"
@@ -84,21 +97,46 @@ jobs:
             node scripts/pr-artifacts/cli.mjs "${args[@]}"
           fi
 
+  # As above, plus contents: write: gh pr-artifact needs it to upload the screenshots as attachments.
+  app-reports:
+    name: Publish app build reports (fork PR)
+    needs: resolve
+    if: needs.resolve.outputs.found == 'true' && github.event.workflow_run.name == 'App builds'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      # Always check out trusted default-branch code; never execute code from the fork.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/pr-artifacts/
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
       - name: Install gh-pr-artifact extension and Pillow for App builds
-        if: steps.pr.outputs.found == 'true' && github.event.workflow_run.name == 'App builds'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh extension install github/gh-pr-artifact --pin v0.5.1
-          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet pillow || true
+          python3 -m pip install --quiet --user --break-system-packages --require-hashes --only-binary :all: -r scripts/pr-artifacts/requirements.txt \
+            || echo "::warning::Pillow was not installed, so there are no contact sheets."
 
       - name: Publish Android & iOS artifacts for fork PR
-        if: steps.pr.outputs.found == 'true' && github.event.workflow_run.name == 'App builds'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
-          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          PR_NUMBER: ${{ needs.resolve.outputs.number }}
           PR_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail

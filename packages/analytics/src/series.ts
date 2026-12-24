@@ -35,6 +35,31 @@ export function lowerBound(sorted: readonly Sample[], t: number): number {
   return lo;
 }
 
+export interface BeatRun {
+  rr: number[];
+  /** Beats that follow missing seconds, with how many seconds were missing. */
+  gaps: Map<number, number>;
+}
+
+/** The beats in order. The band stores every second, so a jump in time means lost seconds; a jump of `splitS` or more starts a new run. */
+export function beatRuns(samples: readonly Sample[], splitS = Number.POSITIVE_INFINITY): BeatRun[] {
+  let run: BeatRun = { rr: [], gaps: new Map() };
+  const runs = [run];
+  let last: number | null = null;
+  for (const s of samples) {
+    const missing = last === null ? 0 : s.t - last - 1;
+    last = s.t;
+    if (missing >= splitS) {
+      run = { rr: [], gaps: new Map() };
+      runs.push(run);
+    } else if (missing > 0) {
+      run.gaps.set(run.rr.length, (run.gaps.get(run.rr.length) ?? 0) + missing);
+    }
+    for (const x of s.rr) run.rr.push(x);
+  }
+  return runs;
+}
+
 export function periodSlices(sorted: readonly Sample[], night: Night): Sample[][] {
   return night.periods.map((p) => sorted.slice(lowerBound(sorted, p.onset), lowerBound(sorted, p.offset + 1)));
 }

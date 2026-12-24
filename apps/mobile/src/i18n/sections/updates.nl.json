@@ -19,6 +19,7 @@
   "update.offNote": "Zet Updates aan onder Privacy om te horen wanneer er een nieuwe versie is.",
   "update.openPrivacy": "Open Privacy",
   "update.fail.download": "Het downloaden is mislukt. Probeer opnieuw.",
+  "update.fail.signer": "Het gedownloade bestand is niet ondertekend door de maker van deze OpenHoop. Het is verwijderd en er is niets geïnstalleerd.",
   "update.fail.network": "“Nieuwe versies” staat uit bij Privacy, dus er kan niets gedownload worden.",
   "update.fail.install": "Android kon het installatieprogramma niet openen. Download de nieuwe versie via de releasepagina.",
   "update.aboutTitle": "Updates",

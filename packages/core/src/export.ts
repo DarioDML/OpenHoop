@@ -278,8 +278,70 @@ async function eachPageAfterKey(store: Store, table: ExportTable, spec: ExportSp
   }
 }
 
+/** A calendar month in UTC, from its first second up to the first second of the next one. */
+export interface SampleMonth {
+  month: string;
+  from: number;
+  to: number;
+}
+
+function monthOf(t: number): SampleMonth {
+  const date = new Date(t * 1000);
+  const [year, month] = [date.getUTCFullYear(), date.getUTCMonth()];
+  return { month: date.toISOString().slice(0, 7), from: Date.UTC(year, month, 1) / 1000, to: Date.UTC(year, month + 1, 1) / 1000 };
+}
+
+async function sampleMonths(store: Store): Promise<SampleMonth[]> {
+  const devices = await store.driver.all<{ id: number }>('SELECT id FROM devices');
+  const months: SampleMonth[] = [];
+  for (let from = Number.MIN_SAFE_INTEGER; ; ) {
+    let first = Infinity;
+    for (const { id } of devices) {
+      const [row] = await store.driver.all<{ t: number | null }>('SELECT MIN(t) AS t FROM samples_1hz WHERE device_id = ? AND t >= ?', [id, from]);
+      first = Math.min(first, row?.t ?? Infinity);
+    }
+    if (first === Infinity) return months;
+    const month = monthOf(first);
+    months.push(month);
+    from = month.to;
+  }
+}
+
+export interface ExportFile {
+  /** Without an extension. */
+  name: string;
+  month: SampleMonth | null;
+}
+
+/** The files a table is exported as. The per-second samples grow without end, so each month of them is a file of its own. */
+export async function exportFiles(store: Store, table: ExportTable): Promise<ExportFile[]> {
+  exportSpec(table);
+  const months = table === 'samples_1hz' ? await sampleMonths(store) : [];
+  return months.length === 0 ? [{ name: table, month: null }] : months.map((month) => ({ name: `${table}_${month.month}`, month }));
+}
+
+async function eachPageOfMonth(store: Store, spec: ExportSpec, { from, to }: SampleMonth, pageRows: number, onRows: RowsSink): Promise<void> {
+  for (const { id } of await store.driver.all<{ id: number }>('SELECT id FROM devices ORDER BY id')) {
+    let last: SqlValue[] = [from, ''];
+    for (;;) {
+      const rows: Record<string, SqlValue>[] = await store.driver.all<Record<string, SqlValue>>(
+        `SELECT ${spec.select} FROM samples_1hz WHERE device_id = ? AND t < ? AND (t, source) > (?, ?) ORDER BY t, source LIMIT ?`,
+        [id, to, ...last, pageRows],
+      );
+      if (rows.length > 0) await onRows(rows);
+      const final = rows[rows.length - 1];
+      if (rows.length < pageRows || final === undefined) break;
+      last = [final.t ?? null, final.source ?? null];
+    }
+  }
+}
+
 /** Every order ends in a unique key, so consecutive pages neither repeat nor skip a row. */
-async function eachPage(store: Store, table: ExportTable, spec: ExportSpec, pageRows: number, onRows: RowsSink): Promise<void> {
+async function eachPage(store: Store, table: ExportTable, spec: ExportSpec, month: SampleMonth | null, pageRows: number, onRows: RowsSink): Promise<void> {
+  if (month !== null) {
+    if (table !== 'samples_1hz') throw new Error(`Only samples_1hz is exported by month, not ${table}`);
+    return eachPageOfMonth(store, spec, month, pageRows, onRows);
+  }
   if (spec.key !== undefined) return eachPageAfterKey(store, table, spec, spec.key, pageRows, onRows);
   for (let offset = 0; ; offset += pageRows) {
     const rows = await store.driver.all<Record<string, SqlValue>>(`SELECT ${spec.select} FROM ${table} ORDER BY ${spec.order} LIMIT ? OFFSET ?`, [pageRows, offset]);
@@ -288,10 +350,10 @@ async function eachPage(store: Store, table: ExportTable, spec: ExportSpec, page
   }
 }
 
-export async function exportCsvParts(store: Store, table: ExportTable, onPart: ExportPartSink, pageRows = EXPORT_PAGE_ROWS, onRows = ignoreRows): Promise<void> {
+export async function exportCsvParts(store: Store, table: ExportTable, onPart: ExportPartSink, pageRows = EXPORT_PAGE_ROWS, onRows = ignoreRows, month: SampleMonth | null = null): Promise<void> {
   const spec = exportSpec(table);
   await onPart(`${spec.columns.join(',')}\r\n`);
-  await eachPage(store, table, spec, pageRows, async (rows) => {
+  await eachPage(store, table, spec, month, pageRows, async (rows) => {
     await onPart(formatCsvRows(spec.columns, rows));
     onRows(rows.length);
   });
@@ -323,7 +385,7 @@ function serializeJsonValue(value: SqlValue | undefined): string {
   return 'null';
 }
 
-export async function exportJsonParts(store: Store, table: ExportTable, onPart: ExportPartSink, pageRows = EXPORT_PAGE_ROWS, onRows = ignoreRows): Promise<void> {
+export async function exportJsonParts(store: Store, table: ExportTable, onPart: ExportPartSink, pageRows = EXPORT_PAGE_ROWS, onRows = ignoreRows, month: SampleMonth | null = null): Promise<void> {
   const spec = exportSpec(table);
   const cols = spec.columns;
   const nCols = cols.length;
@@ -333,7 +395,7 @@ export async function exportJsonParts(store: Store, table: ExportTable, onPart: 
   }
   let first = true;
   await onPart('[');
-  await eachPage(store, table, spec, pageRows, async (rows) => {
+  await eachPage(store, table, spec, month, pageRows, async (rows) => {
     const nRows = rows.length;
     const objects = new Array<string>(nRows);
     for (let r = 0; r < nRows; r++) {

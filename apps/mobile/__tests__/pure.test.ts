@@ -19,7 +19,7 @@ import {
   parseProfile,
   serializeOptionalInteger,
 } from '@/data/settingsCodec';
-import { isoDaysAgo, ownerSinceToUnix, parseIsoDate, unixToIsoDate } from '@/lib/dates';
+import { isoDaysAgo, ownerSinceToIsoDate, ownerSinceToUnix, parseIsoDate, unixToIsoDate } from '@/lib/dates';
 import { exportFolderName, isExportFolder, isSafeSqlPath, toFileUri, uriToPath } from '@/lib/paths';
 
 jest.mock('@openhoop/core', () => ({
@@ -129,6 +129,11 @@ describe('owner-since date handling', () => {
     expect(unix).toBe(Date.UTC(2026, 10, 15) / 1000 - tz);
     expect(unix === null ? null : unixToIsoDate(unix, tz)).toBe('2026-11-15');
     expect(ownerSinceToUnix('nonsense', tz)).toBeNull();
+  });
+
+  it('shows the owner date that was entered, also after the clocks changed or on a trip', () => {
+    const entered = ownerSinceToUnix('2026-07-15', 2 * 3600) ?? 0;
+    for (const hours of [2, 1, -8, 9]) expect(ownerSinceToIsoDate(entered, hours * 3600)).toBe('2026-07-15');
   });
 
   it('counts days back from now', () => {

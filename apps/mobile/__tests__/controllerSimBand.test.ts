@@ -2,8 +2,10 @@ import { openStore } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import type { SimBand as SimBandType, SimOptions } from '@openhoop/sim';
 
+import { ALARM_PLAN_KEY, DEFAULT_ALARM_PLAN, serializeAlarmPlan } from '@/data/alarm';
 import { AppController } from '@/data/controller';
 import { hrBroadcastKey, parseHrBroadcast } from '@/data/hrBroadcast';
+import { USER_DATA_KEY, defaultUserData, serializeUserData } from '@/data/userData';
 import type { SmartWakeScheduler } from '@/lib/smartWakeNative';
 
 jest.mock('@noble/hashes/sha2.js', () => jest.requireActual('./support/nodeSha256'));
@@ -112,6 +114,31 @@ describe('smart wake on the band', () => {
     await controller.smartWakeCheck();
     expect(band.highFreqEnters).toBe(1);
     expect(band.highFreqSync).toEqual({ periodS: 300, durationS: 7200 });
+  }, 60_000);
+});
+
+describe('removing old raw data after a sync', () => {
+  it('sets the alarm on the band first, so a long or failing clean-up cannot cost the next alarm', async () => {
+    const driver = openNodeDriver(':memory:');
+    const store = await openStore(driver);
+    await store.setSetting(USER_DATA_KEY, serializeUserData({ ...defaultUserData(), rawRetentionDays: 7 }));
+    await store.setSetting(ALARM_PLAN_KEY, serializeAlarmPlan({ ...DEFAULT_ALARM_PLAN, enabled: true }));
+    const all = driver.all.bind(driver);
+    const alarmsAtCleanUp: number[] = [];
+    jest.spyOn(store.driver, 'all').mockImplementation(async (sql, params) => {
+      if (/SELECT( DISTINCT)? chunk_id.* FROM samples_1hz/.test(sql)) {
+        const band = mockBands.at(-1);
+        if (band !== undefined) alarmsAtCleanUp.push(band.alarms.size);
+        throw new Error('stopped during the clean-up');
+      }
+      return all(sql, params);
+    });
+    mockOpenAppStore.mockResolvedValue({ store, driver, databaseName: 'test.db', key: new Uint8Array(32), restoreUndone: false });
+    const controller = new AppController(undefined, undefined, undefined, PHONE_WITH_ALARMS);
+    await controller.start();
+    await controller.sync();
+    expect(alarmsAtCleanUp).toEqual([1]);
+    expect(mockBands.at(-1)?.alarms.size).toBe(1);
   }, 60_000);
 });
 

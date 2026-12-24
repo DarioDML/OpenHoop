@@ -145,6 +145,7 @@ describe('editsTouching', () => {
 });
 
 describe('sleep roles', () => {
+  const UTC = [{ from: 0, offsetS: 0 }];
   const DAY_S = 86_400;
   const INDEX = 20_000;
   const MIDNIGHT = INDEX * DAY_S;
@@ -164,25 +165,25 @@ describe('sleep roles', () => {
     const short = nightAt(MIDNIGHT - HOUR_S, 3);
     const long = nightAt(MIDNIGHT + 3 * HOUR_S, 5);
     const afternoon = nightAt(MIDNIGHT + 15 * HOUR_S, 2);
-    expect(pickMainNight([short, long, afternoon], INDEX, 0)).toBe(long);
+    expect(pickMainNight([short, long, afternoon], INDEX, UTC)).toBe(long);
   });
 
   it('a promoted sleep wins even after the cut-off and when shorter', () => {
     const regular = nightAt(MIDNIGHT - HOUR_S, 8);
     const afternoon = nightAt(MIDNIGHT + 15 * HOUR_S, 1, 'main');
-    expect(pickMainNight([regular, afternoon], INDEX, 0)).toBe(afternoon);
+    expect(pickMainNight([regular, afternoon], INDEX, UTC)).toBe(afternoon);
   });
 
   it('a demoted night is never the main sleep', () => {
     const demoted = nightAt(MIDNIGHT - HOUR_S, 8, 'nap');
     const other = nightAt(MIDNIGHT + 9 * HOUR_S, 1);
-    expect(pickMainNight([demoted, other], INDEX, 0)).toBe(other);
-    expect(pickMainNight([demoted], INDEX, 0)).toBeNull();
+    expect(pickMainNight([demoted, other], INDEX, UTC)).toBe(other);
+    expect(pickMainNight([demoted], INDEX, UTC)).toBeNull();
   });
 
   it('a promoted sleep only counts for the day it ends on', () => {
     const promoted = nightAt(MIDNIGHT - 3 * HOUR_S, 2, 'main');
-    expect(pickMainNight([promoted], INDEX, 0)).toBeNull();
-    expect(pickMainNight([promoted], INDEX - 1, 0)).toBe(promoted);
+    expect(pickMainNight([promoted], INDEX, UTC)).toBeNull();
+    expect(pickMainNight([promoted], INDEX - 1, UTC)).toBe(promoted);
   });
 });

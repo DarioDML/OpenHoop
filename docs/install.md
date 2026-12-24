@@ -32,6 +32,8 @@ If Play Protect says the app is unknown, choose **Install anyway**. It says so b
 
 To check that a file is the real one, compare it with `SHA256SUMS.txt` of the release, or run `gh attestation verify <file> --repo DarioDML/OpenHoop`.
 
+When OpenHoop downloads an update or an add-on itself, it checks the checksum, the package name and the signing key before Android's installer opens. A file that does not match is deleted.
+
 ## iPhone
 
 Apple allows apps from outside the App Store only when they are signed. The `.ipa` is not signed: you sign it yourself, free of charge, with your own Apple ID. You need a computer (Windows, Mac or Linux) once. There are three ways; SideStore is the one we recommend, and the one that was followed on a real iPhone.
