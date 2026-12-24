@@ -38,6 +38,9 @@ export type SyncStop = 'complete' | 'disconnect' | 'abort' | 'idle' | 'locked' |
 // The band answers every request with only the HISTORY_END of a chunk it still holds; after this many, stop asking.
 export const MAX_LONE_HISTORY_ENDS = 3;
 
+/** A real band was seen to send 55 to 90 notifications per chunk, the simulated one 560 records. A longer chunk is stored in parts of this size. */
+export const RECORDS_PER_WRITE = 10_000;
+
 // A chunk can hold only events for a while, so in the middle of one they put off giving up, but not for ever.
 const CHATTER_PATIENCE = 8;
 
@@ -192,7 +195,18 @@ class EventQueue {
   }
 }
 
+/** The part of a long chunk that was stored before its end was seen. */
+interface StoredAhead {
+  records: number;
+  discarded: number;
+  missing: number;
+  newestT: number | null;
+  datedT: number | null;
+  gaps: RecordGaps;
+}
+
 interface ChunkTally {
+  ahead: StoredAhead | null;
   chunk: ChunkBuilder;
   samples: SampleRow[];
   events: EventRow[];
@@ -223,8 +237,9 @@ interface FrameRules {
   nowS: () => number;
 }
 
-function emptyTally(rules: Pick<FrameRules, 'restart' | 'gaps'>): ChunkTally {
+function emptyTally(rules: Pick<FrameRules, 'restart' | 'gaps'>, ahead: StoredAhead | null = null): ChunkTally {
   return {
+    ahead,
     chunk: new ChunkBuilder(),
     samples: [],
     events: [],
@@ -235,8 +250,8 @@ function emptyTally(rules: Pick<FrameRules, 'restart' | 'gaps'>): ChunkTally {
     discarded: 0,
     content: 0,
     recordKeys: [],
-    datedT: rules.restart?.datedT ?? null,
-    gaps: rules.gaps.next(),
+    datedT: ahead === null ? (rules.restart?.datedT ?? null) : ahead.datedT,
+    gaps: (ahead ?? rules).gaps.next(),
     restartOffsetS: null,
     spontaneous: [],
   };
@@ -272,7 +287,7 @@ function carryOver(damaged: ChunkTally, rules: FrameRules): ChunkTally {
 
 /** The same copy, open for more frames after it was encoded. */
 function reopened(copy: ChunkTally, rules: FrameRules): ChunkTally {
-  const out = emptyTally(rules);
+  const out = emptyTally(rules, copy.ahead);
   for (const raw of copy.chunk.frames) addFrame(out, rules, decodeValidatedFrame(raw), raw);
   out.discarded = copy.discarded;
   return out;
@@ -305,7 +320,7 @@ function completedFrom(earlier: readonly HistoryFrame[], copy: ChunkTally, rules
     }
   }
   if (lacking.length === 0 && lackingBefore.size === 0) return copy;
-  const out = emptyTally(rules);
+  const out = emptyTally(rules, copy.ahead);
   const add = (frames: readonly HeldFrame[]): void => {
     for (const { packet, raw } of frames) addFrame(out, rules, packet, raw);
   };
@@ -354,7 +369,7 @@ function addFrameKind(tally: ChunkTally, rules: FrameRules, received: Packet, ra
       tally.chunk.addOwned(raw);
       return;
     }
-    if (rules.ownerFloor !== null && packet.kind === 'record' && t === packet.unixS && (tally.datedT === null || t > tally.datedT)) tally.datedT = t;
+    if (rules.ownerFloor !== null && isHistoryRecord(packet) && t === packet.unixS && (tally.datedT === null || t > tally.datedT)) tally.datedT = t;
     if (t !== packet.unixS) packet = { ...packet, unixS: t };
   }
   switch (packet.kind) {
@@ -397,7 +412,7 @@ function addFrameKind(tally: ChunkTally, rules: FrameRules, received: Packet, ra
   }
 }
 
-function newest(current: number | null, samples: SampleRow[]): number | null {
+function newest(current: number | null, samples: readonly Pick<SampleRow, 't'>[]): number | null {
   let out = current;
   for (const s of samples) if (out === null || s.t > out) out = s.t;
   return out;
@@ -473,16 +488,18 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
 
   const countMissing = async (tally: ChunkTally): Promise<void> => {
     rules.gaps = tally.gaps;
-    if (missing !== null && tally.gaps.missing === 0) return;
-    missing = (missing ?? 0) + tally.gaps.missing;
+    const more = tally.gaps.missing + (tally.ahead?.missing ?? 0);
+    if (missing !== null && more === 0) return;
+    missing = (missing ?? 0) + more;
     await saveMissingRecords(store, deviceId, missing);
   };
 
   const commit = async (tally: ChunkTally, endToken: Uint8Array | null, alsoStore?: (inner: Store) => Promise<void>): Promise<void> => {
-    totals.discardedBeforeOwner += tally.discarded;
+    totals.discardedBeforeOwner += tally.discarded + (tally.ahead?.discarded ?? 0);
     await countMissing(tally);
-    if (tally.content === 0) return history.settle(tally.recordKeys);
-    const candidateNewest = newest(newestSampleT, tally.samples);
+    if (tally.content === 0 && tally.ahead === null) return history.settle(tally.recordKeys);
+    const aheadT = tally.ahead?.newestT ?? null;
+    const candidateNewest = newest(newest(newestSampleT, tally.samples), aheadT === null ? [] : [{ t: aheadT }]);
     const state = syncState(endToken);
     state.newestSampleT = candidateNewest;
     const chunk = {
@@ -549,6 +566,32 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       samples,
       { events, packEvents, console, signals, unknownFrames, syncState: unchanged },
     );
+  };
+  const storeRecords = async (frames: readonly HistoryFrame[]): Promise<void> => {
+    const loose = emptyTally(rules);
+    for (const { packet, raw } of frames) addFrame(loose, rules, packet, raw);
+    await storeApart(loose);
+    history.settle(loose.recordKeys);
+  };
+  /** Bounds the memory that a long chunk takes. Its end still decides whether it may be acknowledged. */
+  const storeAhead = async (): Promise<void> => {
+    await storeApart(tally);
+    history.settle(tally.recordKeys);
+    const { ahead, samples, signals, datedT, gaps } = tally;
+    const records = (ahead?.records ?? 0) + new Set(tally.recordKeys).size;
+    history.noteStoredAhead(records);
+    totals.frames += tally.chunk.frames.length;
+    totals.samples += samples.length;
+    totals.unknownFrames += tally.unknownFrames;
+    totals.signalRange = widen(totals.signalRange, signalRangeOf(signals));
+    tally = emptyTally(rules, {
+      records,
+      discarded: (ahead?.discarded ?? 0) + tally.discarded,
+      missing: (ahead?.missing ?? 0) + gaps.missing,
+      newestT: newest(ahead?.newestT ?? null, samples),
+      datedT,
+      gaps,
+    });
   };
   /** Stores what the band may not send again. */
   const keepEvents = async (unhandled: readonly HeldFrame[]): Promise<void> => {
@@ -649,8 +692,12 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     let earlyEnd: Extract<SyncEvent, { type: 'frame' }> | null = null;
     let sawFrame = false;
     let sawHistory = false;
+    // Events the band sends on its own must not put off giving up on history that never comes.
+    let waitingSince = session.clock.now();
+    let arrivals = 0;
 
     const beginCopy = (): void => {
+      waitingSince = session.clock.now();
       headMissed = false;
       earlyEnd = null;
       integrityBefore = session.integrityErrors;
@@ -681,10 +728,18 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       }
     };
 
+    /** The band still has what could not be stored, so it must not go on sending. */
+    const orAbort = async (write: () => Promise<void>): Promise<void> => {
+      try {
+        await write();
+      } catch (error) {
+        await abortTransfer();
+        throw error;
+      }
+    };
+
     beginCopy();
     request();
-    // Events the band sends on its own must not put off giving up on history that never comes.
-    let waitingSince = session.clock.now();
     let onlyChatter = false;
     let midChunk = false;
     for (;;) {
@@ -704,6 +759,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         throw event.error;
       }
       const linkIsQuiet = event.type === 'idle';
+      const waitedForRest = earlyEnd !== null;
       if (event.type === 'idle') {
         // The end of the chunk can be hidden behind a frame whose own end never came.
         if (started && session.skipCutFrames()) continue;
@@ -739,6 +795,9 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       if (isHistoryRecord(packet) || packet.kind === 'metadata') {
         sawHistory = true;
         midChunk = !isMeta(packet, 'HISTORY_END');
+        // Late copies do not prove that the rest is still on its way.
+        onlyChatter = waitedForRest && !linkIsQuiet && history.arrivals === arrivals;
+        arrivals = history.arrivals;
       } else onlyChatter = true;
 
       if (history.isFull) {
@@ -749,7 +808,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       if (packet.kind === 'metadata' && packet.metaName === 'HISTORY_COMPLETE') {
         requested = false;
         const damaged = integrity > integrityBefore;
-        const nothingLeft = history.isEmpty && !damaged && held === null;
+        const nothingLeft = history.isEmpty && history.storedAhead === 0 && !damaged && held === null;
         if (!started || damaged) tally = carryOver(tally, rules);
         if (tally.content > 0) {
           addFrame(tally, rules, packet, raw);
@@ -768,6 +827,10 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           else if (!mayBeSpontaneous(packet)) continue;
         }
         addFrame(tally, rules, packet, raw);
+        if (tally.recordKeys.length >= RECORDS_PER_WRITE) {
+          await orAbort(storeAhead);
+          progress();
+        }
         continue;
       }
 
@@ -776,6 +839,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       if (endToken !== null && history.wasAcknowledged(endToken) && (started || !reacknowledged)) {
         // Either a late copy of this end or a lost acknowledgement. What came before it may belong to the next chunk.
         if (history.isEmpty) tally = carryOver(tally, rules);
+        else await orAbort(() => storeRecords(history.frames));
         if (!(await acknowledge(endToken))) return breakOff('disconnect');
         if (!started) {
           reacknowledged = true;
@@ -784,8 +848,13 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         continue;
       }
 
-      const intact = started && !headMissed && session.integrityErrors === integrityBefore && history.isCoveredBy(tally.recordKeys);
-      const heldFrames = held !== null && endToken !== null && sameBytes(endToken, held.endToken) && history.isCoveredBy(recordKeysOf(held.frames)) ? held.frames : null;
+      const undamaged = session.integrityErrors === integrityBefore;
+      const storedAhead = tally.ahead?.records ?? 0;
+      const lacksAll = history.mayLackRecords && storedAhead + tally.recordKeys.length === 0;
+      const clean = started && !headMissed && undamaged && !lacksAll;
+      const strays = clean && damagedAttempts >= MAX_DAMAGED_ATTEMPTS - 1 ? history.straysBefore(tally.recordKeys) : [];
+      const intact = clean && history.isCoveredBy([...recordKeysOf(strays), ...tally.recordKeys], storedAhead);
+      const heldFrames = held !== null && undamaged && endToken !== null && sameBytes(endToken, held.endToken) && history.isCoveredBy(recordKeysOf(held.frames)) ? held.frames : null;
       if (intact && heldFrames === null && history.mayEndEarly && !linkIsQuiet) {
         earlyEnd = event;
         continue;
@@ -799,20 +868,15 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           tally = carryOver(tally, rules);
           for (const frame of heldFrames ?? []) addFrame(tally, rules, frame.packet, frame.raw);
         }
-        try {
+        await orAbort(async () => {
+          if (intact && strays.length > 0) await storeRecords(strays);
           await commit(tally, endToken);
           if (!forgotDamage) await forgetDamagedPart(store, deviceId);
           forgotDamage = true;
-        } catch (error) {
-          await abortTransfer();
-          throw error;
-        }
+        });
       } else if (storedEarlier) {
         // This copy may still bring a record that the earlier one lacked without anyone noticing.
-        const leftOver = emptyTally(rules);
-        for (const frame of history.frames) addFrame(leftOver, rules, frame.packet, frame.raw);
-        await storeApart(leftOver);
-        history.settle(leftOver.recordKeys);
+        await storeRecords(history.frames);
         rules.gaps = tally.gaps;
         started = false;
       } else {
@@ -835,12 +899,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         }
         tally = completedFrom(history.frames, tally, rules);
         addFrame(tally, rules, packet, raw);
-        try {
-          await commitSkipped(tally, endToken);
-        } catch (error) {
-          await abortTransfer();
-          throw error;
-        }
+        await orAbort(() => commitSkipped(tally, endToken));
       }
 
       if (!history.isEmpty || (intact && session.integrityErrors !== integrityBefore)) {

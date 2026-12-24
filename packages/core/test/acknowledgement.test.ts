@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { GATT, decodeFrame, encodeBiometric } from '@openhoop/protocol';
+import { GATT, decodeFrame, encodeBiometric, encodeImu } from '@openhoop/protocol';
 import { itemAt } from '@openhoop/protocol/guards';
 import { Session, openStore, probeLock, syncHistory } from '../src/index';
 import type { SqlDriver, SqlValue, Store, SyncResult } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
-import { historyEmptied } from '../src/clockRestart';
-import { noteDamagedPart } from '../src/damagedHistory';
+import { historyEmptied, noteHistoryEmptied, rememberClockRestart } from '../src/clockRestart';
+import { loadSkippedHistory, noteDamagedPart } from '../src/damagedHistory';
+import { RECORDS_PER_WRITE } from '../src/sync';
+import { loadMissingRecords } from '../src/recordGaps';
 import { HistoryLedger, MAX_UNSTORED_RECORDS, recordKey } from '../src/historyLedger';
 import type { HistoryRecord } from '../src/historyLedger';
 import { FakeTransport, VirtualClock, biometricChunk, historyComplete, scriptBand, token } from './fakeTransport';
@@ -16,13 +18,16 @@ const DAY_S = 86_400;
 const ALL = [0, 1, 2, 3];
 const NOTHING_LEFT = [historyComplete(NOW_S)];
 
-const whole = biometricChunk(0, { firstT: T0, count: 4 });
-const S = itemAt(whole, 0);
-const r0 = itemAt(whole, 1);
-const r1 = itemAt(whole, 2);
-const r2 = itemAt(whole, 3);
-const r3 = itemAt(whole, 4);
-const E = itemAt(whole, 5);
+/** Its start, its four records and its end. */
+function chunkOfFour(n: number, opts: { firstT: number; firstIndex?: number }): [Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array] {
+  const frames = biometricChunk(n, { ...opts, count: 4 });
+  return [itemAt(frames, 0), itemAt(frames, 1), itemAt(frames, 2), itemAt(frames, 3), itemAt(frames, 4), itemAt(frames, 5)];
+}
+
+const [S, r0, r1, r2, r3, E] = chunkOfFour(0, { firstT: T0 });
+const whole = [S, r0, r1, r2, r3, E];
+const [nextS, q0, q1, q2, q3, nextE] = chunkOfFour(1, { firstT: T0 + 100, firstIndex: 4 });
+const BOTH = [...ALL, 100, 101, 102, 103];
 
 function bad(frame: Uint8Array): Uint8Array {
   const out = frame.slice();
@@ -48,8 +53,9 @@ beforeEach(async () => {
     },
     transaction: async (work) => {
       const result = await inner.transaction(work);
-      afterCommit?.();
+      const act = afterCommit;
       afterCommit = null;
+      act?.();
       return result;
     },
     close: () => inner.close(),
@@ -78,6 +84,7 @@ interface LinkOptions {
   dropAtAck?: boolean;
   /** What the band sends after an acknowledgement. */
   next?: readonly Uint8Array[];
+  onAck?: (transport: FakeTransport, acknowledgement: number) => readonly Uint8Array[];
 }
 
 /** One connection, on which each request gets the next answer. After an acknowledgement nothing is left. */
@@ -85,6 +92,7 @@ async function connect(answers: readonly (readonly Uint8Array[])[], opts: LinkOp
   const transport = new FakeTransport();
   const storedAtAck: number[][] = [];
   let requests = 0;
+  let acknowledgements = 0;
   scriptBand(transport, {
     clock,
     onCommand: (out, emit) => {
@@ -96,9 +104,11 @@ async function connect(answers: readonly (readonly Uint8Array[])[], opts: LinkOp
       }
       if (out.command !== 23) return false;
       if (opts.dropAtAck === true) transport.dropLink();
+      acknowledgements += 1;
+      const number = acknowledgements;
       void seconds().then((stored) => {
         storedAtAck.push(stored);
-        for (const frame of opts.next ?? NOTHING_LEFT) emit(GATT.dataFromStrap, frame);
+        for (const frame of opts.onAck?.(transport, number) ?? opts.next ?? NOTHING_LEFT) emit(GATT.dataFromStrap, frame);
       });
       return true;
     },
@@ -155,6 +165,11 @@ describe('a chunk is acknowledged only when every record that arrived is stored'
     expect((await connect([[S, r0, r1, r2, E], whole], { probe: true })).storedAtAck).toEqual([ALL]);
   });
 
+  it('does not use the copy that the lock check held when a damaged one brings a record it lacks', async () => {
+    const { storedAtAck, requests } = await connect([[S, r0, r1, r2, E], [S, r0, bad(r1), r2, r3, E], whole], { probe: true });
+    expect({ storedAtAck, requests }).toEqual({ storedAtAck: [ALL], requests: 3 });
+  });
+
   it('does not ask again for a chunk because the end of the one before comes in the middle of it', async () => {
     const second = biometricChunk(1, { firstT: T0 + 100, count: 4 });
     const transport = new FakeTransport();
@@ -208,6 +223,136 @@ describe('a chunk is acknowledged only when every record that arrived is stored'
     expect((await connect([[S, r0, bad(r1), r2, r3, E]])).storedAtAck).toEqual([ALL]);
   });
 
+  it('stores a record that a later copy brings before it acknowledges that chunk again', async () => {
+    const onAck = (_: FakeTransport, acknowledgement: number): readonly Uint8Array[] => (acknowledgement === 1 ? [] : NOTHING_LEFT);
+    const link = await connect([[S, r0, r1, r2, E], whole], { syncs: 2, onAck });
+    expect(link.storedAtAck).toEqual([[0, 1, 2], ALL]);
+  });
+
+  it('stores a late record before it acknowledges again, also when the link drops then', async () => {
+    const onAck = (transport: FakeTransport, acknowledgement: number): readonly Uint8Array[] => {
+      if (acknowledgement === 1) return [r3, E];
+      transport.dropLink();
+      return [];
+    };
+    const link = await connect([[S, r0, r1, r2, E]], { onAck });
+    expect(link).toMatchObject({ storedAtAck: [[0, 1, 2], ALL], results: [{ stoppedBy: 'disconnect' }] });
+  });
+
+  it('is not held up by a record that came after its chunk was erased', async () => {
+    const clean = [nextS, q0, q1, q2, q3, nextE];
+    const onAck = (_: FakeTransport, acknowledgement: number): readonly Uint8Array[] => (acknowledgement === 1 ? [r3, nextS, q0, bad(q1), q2, q3, nextE] : NOTHING_LEFT);
+    const link = await connect([[S, r0, r1, r2, E], clean, clean], { onAck });
+    expect(link).toMatchObject({ storedAtAck: [[0, 1, 2], BOTH], results: [{ stoppedBy: 'complete', chunks: 2 }], requests: 3 });
+  });
+
+  it('is not held up by late records of an erased chunk that come out of order', async () => {
+    const clean = [nextS, q0, q1, q2, q3, nextE];
+    const onAck = (_: FakeTransport, acknowledgement: number): readonly Uint8Array[] => (acknowledgement === 1 ? [nextS, q0, r2, bad(q1), r1, q2, q3, nextE] : NOTHING_LEFT);
+    const link = await connect([[S, r0, r3, E], clean, clean], { onAck });
+    expect(link).toMatchObject({ storedAtAck: [[0, 3], BOTH], results: [{ stoppedBy: 'complete', chunks: 2 }], requests: 3 });
+  });
+
+  it.each([
+    { name: 'a record that every copy lacks, with a gap before it', first: [nextS, q0, bad(q1), q2, q3, nextE], again: [nextS, q3, nextE] },
+    { name: 'the last records', first: [nextS, q0, bad(q1), q2, q3, nextE], again: [nextS, q0, nextE] },
+    { name: 'one after it, and one before it never came', first: [nextS, bad(q0), q1, bad(q2), q3, nextE], again: [nextS, q1, nextE] },
+  ])('does not take a short copy for whole when an earlier one brought $name', async ({ first, again }) => {
+    const onAck = (_: FakeTransport, acknowledgement: number): readonly Uint8Array[] => (acknowledgement === 1 ? first : NOTHING_LEFT);
+    const link = await connect([whole, again, again, again], { onAck });
+    expect(link).toMatchObject({ storedAtAck: [ALL], results: [{ stoppedBy: 'corrupt' }] });
+  });
+
+  it('is not held up by a late record of an erased chunk when the band skipped a number after that', async () => {
+    const [later, ...records] = chunkOfFour(1, { firstT: T0 + 100, firstIndex: 6 });
+    const onAck = (_: FakeTransport, acknowledgement: number): readonly Uint8Array[] => (acknowledgement === 1 ? [r1, later, bad(q0), ...records] : NOTHING_LEFT);
+    const link = await connect([[S, r0, r2, r3, E], [later, ...records], [later, ...records]], { onAck });
+    expect(link).toMatchObject({ storedAtAck: [[0, 2, 3], BOTH], results: [{ stoppedBy: 'complete', chunks: 2 }] });
+  });
+
+  it('does not take the records of this chunk for older ones when the band started counting again', async () => {
+    const [later, n0, n1, ...others] = chunkOfFour(1, { firstT: T0 + 100, firstIndex: 0 });
+    const onAck = (_: FakeTransport, acknowledgement: number): readonly Uint8Array[] => (acknowledgement === 1 ? [later, n0, bad(n1), ...others] : NOTHING_LEFT);
+    const short = [later, n0, nextE];
+    expect(await connect([whole, short, short, short], { onAck })).toMatchObject({ storedAtAck: [ALL], results: [{ stoppedBy: 'corrupt' }] });
+  });
+
+  it('gives the band its full time to answer again after an early end', async () => {
+    const onRequest = (transport: FakeTransport, request: number): void => {
+      if (request === 2) clock.schedule(1_000, () => [bad(r1), E].forEach((frame) => transport.notify(GATT.dataFromStrap, frame)));
+      if (request === 3) clock.schedule(13_000, () => whole.forEach((frame) => transport.notify(GATT.dataFromStrap, frame)));
+    };
+    expect(await connect([[S, r0, ...[r1, r2, r3, E].map(bad), E], [S, r0, E], []], { onRequest })).toMatchObject({ storedAtAck: [ALL], requests: 3 });
+  });
+
+  it('does not take copies that all end early for the whole chunk when they would leave a gap', async () => {
+    const link = await connect([[S, r0, bad(r1), r2, r3, E], [S, r0, E], [S, r0, E], [S, r0, E]]);
+    expect(link).toMatchObject({ storedAtAck: [], results: [{ stoppedBy: 'corrupt' }] });
+  });
+
+  it('does not use the copy that the lock check held when a record that it lacks comes damaged', async () => {
+    const spoiled = [S, r0, r1, r2, bad(r3), E];
+    const link = await connect([[S, r0, r1, r2, E], spoiled, spoiled, spoiled], { probe: true });
+    expect(link).toMatchObject({ storedAtAck: [], results: [{ stoppedBy: 'corrupt' }] });
+  });
+
+  it('does not take a start and an end for the whole chunk after its records came damaged', async () => {
+    expect((await connect([[S, bad(r0), bad(r1), bad(r2), bad(r3), E], [S, E], whole], { probe: true })).storedAtAck).toEqual([ALL]);
+  });
+
+  it('takes a chunk without records for whole when the damage was in the one before', async () => {
+    const onAck = (_: FakeTransport, acknowledgement: number): readonly Uint8Array[] => (acknowledgement === 1 ? [nextS, nextE] : NOTHING_LEFT);
+    expect(await connect([[S, bad(r0), r1, r2, r3, E], whole], { onAck })).toMatchObject({ storedAtAck: [ALL, ALL], results: [{ stoppedBy: 'complete' }], requests: 2 });
+  });
+
+  it('takes a chunk without records for whole when nothing was damaged', async () => {
+    expect(await connect([[S, E], [S, E]], { probe: true })).toMatchObject({ storedAtAck: [[]], results: [{ stoppedBy: 'complete' }] });
+  });
+
+  it.each([
+    { name: 'live records', make: (k: number): Uint8Array => encodeBiometric({ recordIndex: 900 + k, unixS: NOW_S + k, heartRate: 61, packetType: 43 }) },
+    { name: 'copies of a record', make: (): Uint8Array => r0 },
+    { name: 'copies of the end', make: (): Uint8Array => E },
+  ])('does not wait for ever for the rest: $name', async ({ make }) => {
+    let from = 0;
+    let acknowledgedAt: number | null = null;
+    const onRequest = (transport: FakeTransport, request: number): void => {
+      if (request !== 2) return;
+      from = clock.now();
+      for (let k = 1; k <= 120; k++) {
+        clock.schedule(k * 1_000, () => {
+          if (acknowledgedAt === null) transport.notify(GATT.dataFromStrap, make(k));
+        });
+      }
+    };
+    const onAck = (): readonly Uint8Array[] => {
+      acknowledgedAt ??= clock.now();
+      return NOTHING_LEFT;
+    };
+    expect((await connect([[S, r0, bad(r1), r2, r3, E], whole], { onRequest, onAck })).storedAtAck).toEqual([ALL]);
+    expect((acknowledgedAt ?? Number.POSITIVE_INFINITY) - from).toBeLessThanOrEqual(12_000);
+  });
+
+  it('keeps waiting while the rest comes slowly', async () => {
+    const onRequest = (transport: FakeTransport, request: number): void => {
+      if (request !== 2) return;
+      [r1, r2, r3, E].forEach((frame, i) => clock.schedule((i + 1) * 3_500, () => transport.notify(GATT.dataFromStrap, frame)));
+      for (let k = 1; k <= 20; k++) clock.schedule(k * 700, () => transport.notify(GATT.dataFromStrap, r0));
+    };
+    expect(await connect([[S, r0, bad(r1), bad(r2), bad(r3), E], [S, r0, E]], { onRequest })).toMatchObject({ storedAtAck: [ALL], requests: 2 });
+  });
+
+  it('dates the history from after a clock restart when a live record comes in the middle of it', async () => {
+    await noteHistoryEmptied(store, deviceId, T0 - 1_000);
+    const offset = 50_000 - NOW_S;
+    await rememberClockRestart(store, deviceId, offset, NOW_S);
+    const undated = [0, 1, 2].map((k) => encodeBiometric({ recordIndex: 10 + k, unixS: 20_000 + k, heartRate: 70 }));
+    const live = encodeBiometric({ recordIndex: 900, unixS: NOW_S, heartRate: 61, packetType: 43 });
+    expect((await connect([[S, r0, live, ...undated, E]])).storedAtAck).toHaveLength(1);
+    const from = 20_000 - offset;
+    expect((await store.samplesBetween(deviceId, from, from + 10)).map((sample) => sample.t - from)).toEqual([0, 1, 2]);
+  });
+
   it('does not wait when nothing went wrong, with or without a lock check', async () => {
     for (const probe of [false, true]) {
       const chunks = Array.from({ length: 30 }, (_, n) => biometricChunk(n, { firstT: T0 + n * 10, count: 4 }));
@@ -222,6 +367,125 @@ describe('a chunk is acknowledged only when every record that arrived is stored'
       expect(await syncHistory(session, store, { deviceId, heldChunk, released: probe })).toMatchObject({ stoppedBy: 'complete', chunks: 30, samples: 120 });
       expect(manual.now() - before).toBe(0);
     }
+  });
+});
+
+describe('a chunk that is stored in parts because it is long', () => {
+  const long = biometricChunk(0, { firstT: T0, count: RECORDS_PER_WRITE + 5 });
+  const start = itemAt(long, 0);
+  const rest = long.slice(1);
+  const stored = async (): Promise<number> => (await store.driver.all<{ n: number }>('SELECT COUNT(*) AS n FROM samples_1hz'))[0]?.n ?? 0;
+  const counts = async (link: Link): Promise<Record<string, unknown>> => ({ stops: link.results.map((result) => result.stoppedBy), acknowledged: link.storedAtAck.length, requests: link.requests, stored: await stored(), missing: await loadMissingRecords(store, deviceId) });
+  const complete = { stops: ['complete'], acknowledged: 1, stored: RECORDS_PER_WRITE + 5, missing: 0 };
+
+  it('stores all of it and acknowledges it once', async () => {
+    const link = await connect([long]);
+    expect(await counts(link)).toEqual({ ...complete, requests: 1 });
+    expect(link.results[0]).toMatchObject({ chunks: 1, samples: RECORDS_PER_WRITE + 5 });
+    expect(await store.getSyncState(deviceId)).toMatchObject({ lastEndToken: token(0), newestSampleT: T0 + RECORDS_PER_WRITE + 4 });
+  });
+
+  it('remembers the end and the newest reading when nothing comes after the last part', async () => {
+    const link = await connect([biometricChunk(0, { firstT: T0, count: RECORDS_PER_WRITE })]);
+    expect(link.results[0]).toMatchObject({ stoppedBy: 'complete', chunks: 1 });
+    expect(await store.getSyncState(deviceId)).toMatchObject({ lastEndToken: token(0), newestSampleT: T0 + RECORDS_PER_WRITE - 1 });
+  });
+
+  it('acknowledges it when the lock check held it', async () => {
+    expect(await counts(await connect([long, long.slice(-1)], { probe: true }))).toEqual({ ...complete, requests: 3 });
+  });
+
+  it('asks again when a record was damaged', async () => {
+    expect(await counts(await connect([long.map((frame, i) => (i === 7 ? bad(frame) : frame)), long]))).toEqual({ ...complete, requests: 2 });
+  });
+
+  it('counts a record that the band skipped once, also when it lies in the first part', async () => {
+    const skipped = long.filter((_, i) => i !== 7);
+    expect(await counts(await connect([skipped]))).toEqual({ ...complete, requests: 1, stored: RECORDS_PER_WRITE + 4, missing: 1 });
+  });
+
+  it('does not take a short copy for the whole chunk after the stored records were forgotten', async () => {
+    const damaged = [start, bad(r0), ...rest.slice(1, RECORDS_PER_WRITE + 1), E];
+    const short = [S, r1, r2, r3, E];
+    expect(await counts(await connect([damaged, short, short, short], { syncs: 2 }))).toMatchObject({ stops: ['corrupt', 'complete'], acknowledged: 0 });
+  });
+
+  it('counts what a previous owner recorded in the first part', async () => {
+    const earlier = biometricChunk(0, { firstT: T0 - 1_003, count: RECORDS_PER_WRITE + 5 });
+    expect((await connect([earlier])).results[0]).toMatchObject({ stoppedBy: 'complete', discardedBeforeOwner: 3, samples: RECORDS_PER_WRITE + 2 });
+  });
+
+  it('reports the raw signals of the first part', async () => {
+    const still: [number[], number[], number[]] = [[0], [0], [0]];
+    const motion = encodeImu({ recordIndex: 0, unixS: T0, accel: still, gyro: still });
+    expect((await connect([[start, motion, ...rest.slice(1)]])).results[0]?.signalRange).toEqual({ from: T0, to: T0 });
+  });
+
+  it('dates what comes in a later part after a clock restart', async () => {
+    await noteHistoryEmptied(store, deviceId, T0 - 1_000);
+    const offset = 50_000 - NOW_S;
+    await rememberClockRestart(store, deviceId, offset, NOW_S);
+    const undated = encodeBiometric({ recordIndex: 1, unixS: 40_000, heartRate: 70 });
+    await connect([[...long.slice(0, RECORDS_PER_WRITE + 1), undated, E]]);
+    expect(await store.samplesBetween(deviceId, 40_000 - offset, 40_001 - offset)).toHaveLength(1);
+  });
+
+  it('passes a damaged record over in the end, also when that is all that comes after the first part', async () => {
+    for (let day = 3; day > 0; day--) await noteDamagedPart(store, deviceId, token(0), T0 - day * DAY_S);
+    const damaged = [...long.slice(0, RECORDS_PER_WRITE + 1), bad(r0), E];
+    expect(await counts(await connect([damaged, damaged, damaged]))).toEqual({ ...complete, requests: 3, stored: RECORDS_PER_WRITE });
+    expect(await store.getSyncState(deviceId)).toMatchObject({ lastEndToken: token(0), newestSampleT: T0 + RECORDS_PER_WRITE - 1 });
+    expect(await loadSkippedHistory(store, deviceId)).toMatchObject({ parts: 1 });
+  });
+
+  it('completes the last part from several damaged copies and still counts what the first part lacked', async () => {
+    for (let day = 3; day > 0; day--) await noteDamagedPart(store, deviceId, token(0), T0 - day * DAY_S);
+    const without = (index: number): Uint8Array[] => long.flatMap((frame, i) => (i === 7 ? [] : [i === index ? bad(frame) : frame]));
+    const answers = [without(RECORDS_PER_WRITE + 3), without(RECORDS_PER_WRITE + 4), without(RECORDS_PER_WRITE + 4)];
+    expect(await counts(await connect(answers))).toEqual({ ...complete, requests: 3, stored: RECORDS_PER_WRITE + 4, missing: 1 });
+  });
+
+  it('acknowledges the next chunk after a long one that was damaged', async () => {
+    const next = biometricChunk(1, { firstT: T0 + 20_000, count: 4, firstIndex: RECORDS_PER_WRITE + 5 });
+    const onAck = (_: FakeTransport, acknowledgement: number): readonly Uint8Array[] => (acknowledgement === 1 ? next : NOTHING_LEFT);
+    const link = await connect([long.map((frame, i) => (i === 7 ? bad(frame) : frame)), long], { onAck });
+    expect(link).toMatchObject({ requests: 2, results: [{ stoppedBy: 'complete', chunks: 2 }] });
+    expect(link.storedAtAck).toHaveLength(2);
+  });
+
+  it('does not take the first part for the whole chunk after two parts were stored', async () => {
+    const two = biometricChunk(0, { firstT: T0, count: 2 * RECORDS_PER_WRITE });
+    const damaged = [...two.slice(0, -1), bad(r0), E];
+    const short = [...two.slice(0, RECORDS_PER_WRITE + 1), E];
+    expect(await counts(await connect([damaged, short, short]))).toMatchObject({ stops: ['corrupt'], acknowledged: 0 });
+  });
+
+  it('does not take twice the first part for more than that', async () => {
+    const twice = [start, ...rest.slice(0, RECORDS_PER_WRITE - 1), r0, bad(r0), E];
+    const once = [start, ...rest.slice(0, RECORDS_PER_WRITE - 1), E];
+    expect(await counts(await connect([twice, once]))).toMatchObject({ stops: ['complete'], acknowledged: 1, requests: 2 });
+  });
+
+  it('acknowledges nothing when the end does not come', async () => {
+    expect(await counts(await connect([long.slice(0, -1), [S, r0, E], [S, r0, E], [S, r0, E]], { syncs: 2 }))).toMatchObject({ stops: ['idle', 'corrupt'], acknowledged: 0 });
+  });
+
+  it('does not believe that the band is empty when it says so in the middle of it', async () => {
+    const first = biometricChunk(1, { firstT: T0 - 100, count: 4 });
+    const link = await connect([first], { next: [...long.slice(0, RECORDS_PER_WRITE + 1), ...NOTHING_LEFT] });
+    expect(link.results[0]?.stoppedBy).toBe('complete');
+    expect(await historyEmptied(store, deviceId, T0 - 1_000)).toBe(false);
+  });
+
+  it('waits for the rest when a record comes while the last part is being stored', async () => {
+    const onRequest = (transport: FakeTransport): void => {
+      afterCommit = () => {
+        afterCommit = () => transport.notify(GATT.dataFromStrap, itemAt(long, long.length - 2));
+      };
+    };
+    const link = await connect([[...long.slice(0, -2), ...long.slice(-1)]], { onRequest });
+    expect(await counts(link)).toEqual({ ...complete, requests: 1 });
+    expect(link.results[0]).toMatchObject({ chunks: 1, samples: RECORDS_PER_WRITE + 5 });
   });
 });
 
