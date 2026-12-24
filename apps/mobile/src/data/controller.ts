@@ -1867,6 +1867,7 @@ export class AppController {
         signal: abort.signal,
         broadcast: this.liveBroadcast(conn),
         bandStream: this.lockState === 'locked' ? undefined : conn.session,
+        onWriteError: (error) => this.fail(error),
         onBeat: (heartRate, rrMs) =>
           this.patch({ live: nextLive(this.snapshot.live, heartRate, rrMs, Date.now()) }),
       }).then(

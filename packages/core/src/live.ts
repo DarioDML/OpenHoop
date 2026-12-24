@@ -7,6 +7,8 @@ import type { Transport } from './transport';
 
 export const BROADCAST_SILENCE_MS = 3_000;
 export const BAND_STREAM_WAIT_MS = REALTIME_WAIT_MS;
+/** Six hours of seconds: what stays in memory while the phone cannot write. */
+export const LIVE_KEEP_ROWS = 21_600;
 
 /** The band only sends on 0x2A37 while its generic heart rate profile is on; a silent band gets it switched on for this run only. */
 export interface HeartRateBroadcast {
@@ -18,6 +20,8 @@ export interface RecordHeartRateOptions {
   deviceId: number;
   signal: AbortSignal;
   onBeat?: (hr: number, rrMs: number[]) => void;
+  /** Called once when writing starts to fail; the seconds are kept and written again with the next batch. */
+  onWriteError?: (error: unknown) => void;
   clock?: Clock;
   flushIntervalMs?: number;
   broadcast?: HeartRateBroadcast;
@@ -42,6 +46,7 @@ export async function recordHeartRate(
 
   let current: Bucket | null = null;
   let ready: SampleRow[] = [];
+  let unsaved: SampleRow[] = [];
   let seconds = 0;
   let writing: Promise<void> = Promise.resolve();
   let failure: unknown = null;
@@ -70,13 +75,17 @@ export async function recordHeartRate(
   const flush = (): Promise<void> => {
     const batch = ready;
     ready = [];
-    if (batch.length === 0) return writing;
     writing = writing.then(async () => {
-      if (failure !== null) return;
+      const rows = [...unsaved, ...batch];
+      if (rows.length === 0) return;
       try {
-        await store.insertSamples(batch);
-        seconds += batch.length;
+        await store.insertSamples(rows);
+        seconds += rows.length;
+        unsaved = [];
+        failure = null;
       } catch (error) {
+        unsaved = rows.slice(-LIVE_KEEP_ROWS);
+        if (failure === null) opts.onWriteError?.(error);
         failure = error;
       }
     });
