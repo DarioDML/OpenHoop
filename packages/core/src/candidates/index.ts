@@ -57,7 +57,7 @@ export const SLOTS: Slots = {
 
 export type ActiveVersions = { [K in keyof Slots]: Slots[K]['current'] };
 
-function choose<I, O>(slot: AlgoSlot<I, O>, algo: string | undefined): AlgoVersion<I, O> {
+function choose<I, O, B>(slot: AlgoSlot<I, O, B>, algo: string | undefined): AlgoVersion<I, O, B> {
   return slot.candidates.find((c) => c.algo === algo) ?? slot.current;
 }
 
