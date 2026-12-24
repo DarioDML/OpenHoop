@@ -31,7 +31,7 @@ export function CaloriesTile({ day, href, index }: { day: DayRecord; href: Href;
     <Pressable
       testID="calories-tile"
       accessibilityRole="button"
-      accessibilityLabel={termName('calories', t)}
+      accessibilityLabel={estimate === null ? termName('calories', t) : `${termName('calories', t)}, ${fmt(estimate.totalKcal)} ${t('calories.unit')}, ${t('calories.estimate')}`}
       onPress={() => detail({ term: 'calories', index, shown: { value: estimate === null ? null : fmt(estimate.totalKcal), unit: t('calories.unit'), reason: view.reason }, href })}
       style={({ pressed }) => ({ flex: 1, gap: 10, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>

@@ -131,7 +131,7 @@ describe('load screens', () => {
     expect(screen.getByTestId('hr-max')).toBeTruthy();
     expect(screen.getByText(/^Time in each heart-rate zone/)).toBeTruthy();
     expect(screen.getByTestId('load-zone-1')).toBeTruthy();
-    expect(screen.getByTestId('calories-tile')).toBeTruthy();
+    expect(screen.getByTestId('calories-tile').props.accessibilityLabel).toBe('Calories');
     if (latest && latest.workouts.length > 0) expect(screen.getByTestId(`entry-w:${latest.workouts[0]?.start}`)).toBeTruthy();
     else expect(screen.getByText('No workouts on this day.')).toBeTruthy();
   });
