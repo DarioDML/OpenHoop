@@ -1614,9 +1614,9 @@ export class AppController {
       if (result.stoppedBy === 'complete') this.backlogPages = 0;
       const computeStarted = Date.now();
       await this.recompute(deviceId, previousNewest === null ? null : previousNewest - INCREMENTAL_RECOMPUTE_BACK_S);
+      await this.syncAlarm(conn);
       await this.pruneRaw();
       await this.loadBandReports(deviceId);
-      await this.syncAlarm(conn);
       if (result.signalRange !== null) {
         await this.afterSignalsFor(deviceId, result.signalRange, conn.session.clockOffsetS() ?? 0).catch((error: unknown) => {
           this.fail(error);
