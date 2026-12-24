@@ -1994,7 +1994,8 @@ export class AppController {
 
   private async liveReachable(): Promise<boolean> {
     const bleId = this.deviceRow?.bleId;
-    if (bleId === undefined) return true;
+    // The demo band does not use the phone's Bluetooth, so that says nothing about it.
+    if (bleId === undefined || this.snapshot.settings.dataSource !== 'band') return true;
     const problem = await this.reachProblem(bleId).catch((): ReachProblem => 'bluetooth-off');
     if (problem !== null && problem !== 'bluetooth-off') this.forgetLiveWish();
     return problem === null;
