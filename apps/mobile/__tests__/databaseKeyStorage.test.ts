@@ -1,4 +1,4 @@
-import { openAppStore, openStagingDatabase } from '@/data/appStore';
+import { openAppStore, openStagingDatabase, storeStagingKey } from '@/data/appStore';
 import { DatabaseKeyError } from '@/data/databaseKey';
 
 const mockFiles: string[] = [];
@@ -52,6 +52,8 @@ describe('a phone that has the database but not its key', () => {
 
   it('can still put a backup back, which makes a new key', async () => {
     await openStagingDatabase();
+    expect(mockKeys.size).toBe(0);
+    await storeStagingKey();
     expect([...mockKeys.values()]).toEqual(['07'.repeat(32)]);
     expect(mockOpened).toEqual(['openhoop-staging.db']);
   });

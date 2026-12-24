@@ -69,6 +69,8 @@ export type RestoreFailure =
   | 'damaged'
   | 'too-new'
   | 'restore-failed'
+  /** The restore stopped, and the phone may not hold the key of the data in use any more. */
+  | 'key-not-kept'
   /** A kept database still does not open. */
   | 'still-unreadable'
   /** Putting a copy back would keep a third unreadable database. */
