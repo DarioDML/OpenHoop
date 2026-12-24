@@ -102,61 +102,77 @@ export function int16At(bytes: Uint8Array, offset: number): number {
   return (uint16At(bytes, offset) << 16) >> 16;
 }
 
-const FLOAT_BITS = new DataView(new ArrayBuffer(4));
+const FLOAT_BYTES = new Uint8Array(4);
+const FLOAT_BITS = viewOf(FLOAT_BYTES);
 
 export function float32At(bytes: Uint8Array, offset: number): number {
-  FLOAT_BITS.setUint32(0, uint32At(bytes, offset));
-  return FLOAT_BITS.getFloat32(0);
+  const b0 = bytes[offset];
+  const b1 = bytes[offset + 1];
+  const b2 = bytes[offset + 2];
+  const b3 = bytes[offset + 3];
+  if (b0 === undefined || b1 === undefined || b2 === undefined || b3 === undefined) throw new ByteBoundsError(offset, 4, bytes.length);
+  FLOAT_BYTES[0] = b0;
+  FLOAT_BYTES[1] = b1;
+  FLOAT_BYTES[2] = b2;
+  FLOAT_BYTES[3] = b3;
+  return FLOAT_BITS.getFloat32(0, true);
 }
 
+/** Reads up to `end`, so that a trailer such as a checksum cannot be read as data. */
 export class ByteReader {
+  readonly length: number;
   private readonly view: DataView;
 
-  constructor(raw: Uint8Array, end: number = raw.length) {
-    this.view = new DataView(raw.buffer, raw.byteOffset, Math.min(end, raw.length));
+  constructor(
+    private readonly raw: Uint8Array,
+    end: number = raw.length,
+  ) {
+    this.length = Math.min(end, raw.length);
+    this.view = new DataView(raw.buffer, raw.byteOffset, this.length);
   }
 
-  get length(): number {
-    return this.view.byteLength;
-  }
-
-  private require(o: number, wanted: number): void {
-    if (!fits(o, wanted, this.view.byteLength)) throw new ByteBoundsError(o, wanted, this.view.byteLength);
-  }
-
+  // Whole numbers go through the array: without a JIT that costs less than a bounds check plus a DataView call.
   u8(o: number): number {
-    this.require(o, 1);
-    return this.view.getUint8(o);
+    const b0 = this.raw[o];
+    if (b0 === undefined || o >= this.length) throw new ByteBoundsError(o, 1, this.length);
+    return b0;
   }
 
   i8(o: number): number {
-    this.require(o, 1);
-    return this.view.getInt8(o);
+    return (this.u8(o) << 24) >> 24;
   }
 
   u16(o: number): number {
-    this.require(o, 2);
-    return this.view.getUint16(o, true);
+    const b0 = this.raw[o];
+    const b1 = this.raw[o + 1];
+    if (b0 === undefined || b1 === undefined || o + 2 > this.length) throw new ByteBoundsError(o, 2, this.length);
+    return b0 | (b1 << 8);
   }
 
   i16(o: number): number {
-    this.require(o, 2);
-    return this.view.getInt16(o, true);
+    return (this.u16(o) << 16) >> 16;
   }
 
   u32(o: number): number {
-    this.require(o, 4);
-    return this.view.getUint32(o, true);
+    return this.i32(o) >>> 0;
   }
 
   i32(o: number): number {
-    this.require(o, 4);
-    return this.view.getInt32(o, true);
+    const b0 = this.raw[o];
+    const b1 = this.raw[o + 1];
+    const b2 = this.raw[o + 2];
+    const b3 = this.raw[o + 3];
+    if (b0 === undefined || b1 === undefined || b2 === undefined || b3 === undefined || o + 4 > this.length) throw new ByteBoundsError(o, 4, this.length);
+    return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24);
   }
 
   f32(o: number): number {
     this.require(o, 4);
     return this.view.getFloat32(o, true);
+  }
+
+  private require(o: number, wanted: number): void {
+    if (!fits(o, wanted, this.length)) throw new ByteBoundsError(o, wanted, this.length);
   }
 
   private requireArray(o: number, count: number, size: number): void {
@@ -165,32 +181,38 @@ export class ByteReader {
 
   i16Array(o: number, count: number): number[] {
     this.requireArray(o, count, 2);
+    const view = this.view;
     const out = new Array<number>(count);
-    for (let i = 0; i < count; i++) out[i] = this.view.getInt16(o + 2 * i, true);
+    for (let i = 0; i < count; i++) out[i] = view.getInt16(o + 2 * i, true);
     return out;
   }
 
   /** Signed 18-bit samples, each in the low bits of three big-endian bytes. */
   i18Array(o: number, count: number): number[] {
     this.requireArray(o, count, 3);
+    const raw = this.raw;
     const out = new Array<number>(count);
-    for (let i = 0; i < count; i++) {
-      const at = o + 3 * i;
-      out[i] = (((this.view.getUint8(at) << 16) | this.view.getUint16(at + 1)) << 14) >> 14;
+    for (let i = 0, at = o; i < count; i++, at += 3) {
+      const high = raw[at];
+      const middle = raw[at + 1];
+      const low = raw[at + 2];
+      if (high === undefined || middle === undefined || low === undefined) throw new ByteBoundsError(at, 3, this.length);
+      out[i] = (((high << 16) | (middle << 8) | low) << 14) >> 14;
     }
     return out;
   }
 
   i32Array(o: number, count: number): number[] {
     this.requireArray(o, count, 4);
+    const view = this.view;
     const out = new Array<number>(count);
-    for (let i = 0; i < count; i++) out[i] = this.view.getInt32(o + 4 * i, true);
+    for (let i = 0; i < count; i++) out[i] = view.getInt32(o + 4 * i, true);
     return out;
   }
 
   bytes(o: number, n: number): Uint8Array {
     this.require(o, n);
-    return new Uint8Array(this.view.buffer, this.view.byteOffset + o, n).slice();
+    return this.raw.slice(o, o + n);
   }
 }
 

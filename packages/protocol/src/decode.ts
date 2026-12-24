@@ -1,4 +1,4 @@
-import { ByteBoundsError, ByteReader, attempt, readSlice, uint16At, uint32At, uint8At } from './bytes';
+import { ByteBoundsError, ByteReader, attempt, readSlice, uint16At, uint32At } from './bytes';
 import { commandName } from './commands';
 import type { FirmwareVersion, SigprocVersion } from './firmware';
 import { validateFrame } from './framing';
@@ -358,8 +358,8 @@ const REC_SUBSEC_END = REC_SUBSEC_OFF + 2;
 
 function decodeDataRecordDirect(raw: Uint8Array, packetType: 43 | 47): Packet {
   const bodyEnd = raw.length - 4;
-  if (bodyEnd < REC_REQUIRED_END) return unknownPacket(packetType);
-  const layout = uint8At(raw, REC_LAYOUT_OFF);
+  const layout = raw[REC_LAYOUT_OFF];
+  if (bodyEnd < REC_REQUIRED_END || layout === undefined) return unknownPacket(packetType);
   const recordIndex = uint32At(raw, REC_INDEX_OFF);
   const unixS = uint32At(raw, REC_UNIX_S_OFF);
   const subsec = bodyEnd >= REC_SUBSEC_END ? uint16At(raw, REC_SUBSEC_OFF) : 0;
@@ -374,6 +374,7 @@ function decodeDataRecordDirect(raw: Uint8Array, packetType: 43 | 47): Packet {
   };
 }
 
+const PACKET_TYPE_AT = 8;
 const SHORTEST_FRAME = 13;
 
 export function decodeFrame(raw: Uint8Array): Packet {
@@ -383,8 +384,8 @@ export function decodeFrame(raw: Uint8Array): Packet {
 
 // Only for frames that already passed validateFrame, such as the ones Reassembler hands out; anything else must go through decodeFrame.
 export function decodeValidatedFrame(raw: Uint8Array): Packet {
-  if (raw.length < SHORTEST_FRAME) throw new ByteBoundsError(0, SHORTEST_FRAME, raw.length);
-  const packetType = uint8At(raw, 8);
+  const packetType = raw[PACKET_TYPE_AT];
+  if (raw.length < SHORTEST_FRAME || packetType === undefined) throw new ByteBoundsError(0, SHORTEST_FRAME, raw.length);
   if (packetType === 47 || packetType === 43) {
     return decodeDataRecordDirect(raw, packetType);
   }

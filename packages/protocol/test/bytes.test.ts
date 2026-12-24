@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ByteBoundsError, ByteReader, attempt, float32At, int16At, readSlice, readUint16LE, readUint32LE, readUint8, uint8At, uint16At, uint32At } from '../src/index';
+import { crc16ModbusRange, crc32Range } from '../src/crc';
 import type { ReadResult } from '../src/index';
 
 const DATA = Uint8Array.of(0x01, 0x82, 0x03, 0xff, 0xfe);
@@ -150,5 +151,20 @@ describe('ByteReader', () => {
   it('is caught by attempt, and by callers that expect a RangeError', () => {
     expect(attempt(() => r.u8(4))).toBeNull();
     expect(thrownBy(() => r.u8(4))).toBeInstanceOf(RangeError);
+  });
+});
+
+describe('checksum ranges', () => {
+  const data = Uint8Array.from({ length: 40 }, (_, i) => (i * 37 + 5) & 0xff);
+
+  it.each([[0, 40], [3, 40], [7, 24], [5, 5], [40, 40]])('covers exactly bytes %i to %i', (start, end) => {
+    const own = data.slice(start, end);
+    expect(crc32Range(data, start, end)).toBe(crc32Range(own, 0, own.length));
+    expect(crc16ModbusRange(data, start, end)).toBe(crc16ModbusRange(own, 0, own.length));
+  });
+
+  it.each([[-1, 4], [0, 41], [9, 8], [0.5, 4], [0, Number.NaN], [41, 41]])('refuses bytes %d to %d instead of reading past the data', (start, end) => {
+    expect(() => crc32Range(data, start, end)).toThrow(RangeError);
+    expect(() => crc16ModbusRange(data, start, end)).toThrow(RangeError);
   });
 });

@@ -1,4 +1,4 @@
-import { ByteReader, float32At, int16At, uint16At, uint8At } from './bytes';
+import { ByteReader, float32At, int16At, uint16At } from './bytes';
 import { maxOf, offsetOf, readValue, relOf, schema, spec } from './schema';
 
 export type BandState = 'WAKE' | 'STILL' | 'SLEEP' | 'UP';
@@ -155,9 +155,15 @@ const ECG_QUALITY_OFF = offsetOf(schema.ecgRaw.status, 'quality');
 const ECG_COUNT_OFF = offsetOf(schema.ecgRaw.status, 'sample_count');
 
 function decodeBiometricRaw(raw: Uint8Array, bodyEnd: number): RecordBody {
-  const stateBits = uint8At(raw, BIO_STATE_BITS_OFF);
-  const byte82 = uint8At(raw, BIO_SPO2_82_OFF);
-  const activityRaw = uint8At(raw, BIO_ACTIVITY_OFF);
+  const stateBits = raw[BIO_STATE_BITS_OFF];
+  const byte82 = raw[BIO_SPO2_82_OFF];
+  const activityRaw = raw[BIO_ACTIVITY_OFF];
+  const rrCount = raw[BIO_RR_COUNT_OFF];
+  const heartRate = raw[BIO_HR_OFF];
+  const hrQuality = raw[BIO_HR_QUALITY_OFF];
+  if (stateBits === undefined || byte82 === undefined || activityRaw === undefined || rrCount === undefined || heartRate === undefined || hrQuality === undefined) {
+    return LENGTH_ERROR;
+  }
   const bandIndex = (stateBits >> BIO_BAND_SHIFT) & BIO_BAND_MASK;
   const skinSensorC = round4(uint16At(raw, BIO_SKIN_TEMP_OFF) * BIO_SKIN_TEMP_SCALE);
   const skinTempC =
@@ -173,7 +179,6 @@ function decodeBiometricRaw(raw: Uint8Array, bodyEnd: number): RecordBody {
     (tempAux1Scaled < BIO_TEMP_AUX1_LO || tempAux1Scaled > BIO_TEMP_AUX1_HI)
       ? null
       : tempAux1Scaled;
-  const rrCount = uint8At(raw, BIO_RR_COUNT_OFF);
   const rrLimit = rrCount < BIO_RR_MAX ? rrCount : BIO_RR_MAX;
   const rrMs: number[] = [];
   for (let i = 0; i < rrLimit; i++) {
@@ -184,7 +189,7 @@ function decodeBiometricRaw(raw: Uint8Array, bodyEnd: number): RecordBody {
   }
   return {
     type: 'biometric',
-    heartRate: uint8At(raw, BIO_HR_OFF),
+    heartRate,
     rrMs,
     stepCounter: uint16At(raw, BIO_STEPS_OFF),
     activityClass: BIO_ACTIVITY_ENUM[String(activityRaw)] ?? `raw_${activityRaw}`,
@@ -197,7 +202,7 @@ function decodeBiometricRaw(raw: Uint8Array, bodyEnd: number): RecordBody {
     bandState: BAND_STATES[bandIndex] ?? 'WAKE',
     stateBits,
     tempAux1C,
-    hrQuality: uint8At(raw, BIO_HR_QUALITY_OFF),
+    hrQuality,
   };
 }
 
