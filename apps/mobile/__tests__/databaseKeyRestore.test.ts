@@ -16,7 +16,7 @@ const REPLACED_ITEM = 'openhoop.database.key.replaced';
 const DAMAGED = 'ab'.repeat(20);
 
 const mockKeys = new Map<string, string>();
-const mockKeyStore = { reads: 0, writes: 0, silent: false };
+const mockKeyStore = { reads: 0, writes: 0, silent: false, broken: false };
 const mockPhone = { dir: '', nextKey: 1 };
 const mockOpen = new Set<{ close(): Promise<void> }>();
 
@@ -36,6 +36,7 @@ jest.mock('expo-secure-store', () => ({
   },
   setItemAsync: async (item: string, value: string) => {
     mockKeyStore.writes += 1;
+    if (mockKeyStore.broken) throw new Error('key store full');
     mockKeys.set(item, value);
   },
   deleteItemAsync: async (item: string) => void mockKeys.delete(item),
@@ -189,7 +190,7 @@ beforeEach(() => {
   mockPhone.dir = mockFs.mkdtempSync(mockPath.join(tmpdir(), 'openhoop-key-'));
   mockPhone.nextKey = 1;
   mockKeys.clear();
-  mockKeyStore.silent = false;
+  Object.assign(mockKeyStore, { silent: false, broken: false });
 });
 
 afterEach(async () => {
@@ -265,6 +266,29 @@ describe('a restore while the database is open', () => {
     mockKeyStore.silent = false;
     expect(await bandInUse(await start())).toBe(OLD_BAND);
     expect(storedKey()).toBe(key);
+  });
+
+  it.each([
+    ['cannot be written', () => void (mockKeyStore.broken = true)],
+    ['gives nothing back', () => void (mockKeyStore.silent = true)],
+  ])('says so when it stops and the key store %s', async (_name, breakStore) => {
+    const { running, key } = await phoneInUse();
+    lose();
+    const stopped = await running
+      .restore({
+        during: () => {
+          breakStore();
+          fail();
+        },
+      })
+      .catch((error: unknown) => error);
+    expect(stopped).toMatchObject({ name: 'DatabaseKeyNotKeptError' });
+    expect(String(stopped)).not.toContain(key);
+    expect(await bandInUse(running)).toBe(OLD_BAND);
+    Object.assign(mockKeyStore, { broken: false, silent: false });
+    await expect(running.restore({ during: fail })).rejects.toThrow('the restore was stopped');
+    expect(storedKey()).toBe(key);
+    expect(await bandInUse(await start())).toBe(OLD_BAND);
   });
 
   it('waits for an open that is still running', async () => {

@@ -14,7 +14,7 @@ import { STRAVA_ITEMS } from '@/strava/vault';
 import { STAGING_DATABASE, newestFirst, openNewest, parseUndone, removeNewer, serializeUndone, type DatabaseFolder } from './backup/databaseFiles';
 import { folderOf } from './backup/files';
 import { KEEP_KEY, KEPT_FOLDER, parseKeep, serializeKeep, settleAfterOpen, type KeptShelf } from './backup/keptDatabases';
-import { DATABASE_KEY_BYTES, loadOrCreateDatabaseKey, storeDatabaseKey, type DatabaseKeyStore } from './databaseKey';
+import { DATABASE_KEY_BYTES, DatabaseKeyNotKeptError, loadOrCreateDatabaseKey, storeDatabaseKey, type DatabaseKeyStore } from './databaseKey';
 import { openExpoDriver, type ExpoDriver } from './expoSqliteDriver';
 import { keyToHex, parseKeyHex } from './keyHex';
 
@@ -140,8 +140,14 @@ export async function storeStagingKey(): Promise<void> {
 
 /** After a restore that did not take over, the key store must still hold the key of the database in use. */
 async function settleStagingKey(): Promise<void> {
-  if (stagingKey !== null && openedKey !== null && !swapping) await storeDatabaseKey(keyStore, openedKey).catch(() => undefined);
+  const tookPart = stagingKey !== null;
   stagingKey = null;
+  if (!tookPart || openedKey === null || swapping) return;
+  try {
+    await storeDatabaseKey(keyStore, openedKey);
+  } catch {
+    throw new DatabaseKeyNotKeptError();
+  }
 }
 
 /** While a restore is being built, opening the store must leave its file alone. */

@@ -148,6 +148,8 @@
   "copyRestore.read.body": "Probeer het opnieuw, of kies een ander bestand.",
   "copyRestore.failed.title": "De kopie kon niet teruggezet worden",
   "copyRestore.failed.body": "Je gegevens zijn zoals ze waren. Probeer opnieuw.",
+  "copyRestore.keyNotKept.title": "Maak een kopie voor je OpenHoop sluit",
+  "copyRestore.keyNotKept.body": "De kopie is niet teruggezet en deze telefoon heeft de sleutel van je gegevens misschien niet meer. Nu gaan ze nog open, maar misschien niet meer als je de app sluit. Maak nu een kopie van deze telefoon en probeer het daarna opnieuw.",
   "copyRestore.busy.title": "Er wordt nog een kopie gemaakt",
   "copyRestore.busy.body": "Probeer opnieuw als die klaar is.",
   "copyRestore.stillUnreadable.title": "Hij gaat nog steeds niet open",
