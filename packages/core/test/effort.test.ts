@@ -149,6 +149,16 @@ describe('effort stage', () => {
     expect(recovery?.events[0]).toMatchObject({ stopT: dayStartAt(TODAY) + 4_000, peakHr: 175, hrr60: 45, hrr120: 45 });
   });
 
+  it('counts movement without steps while awake, not in sleep', () => {
+    const start = dayStartAt(TODAY);
+    const samples = day([calm(3_600), { seconds: 3_600, hr: 85, spm: 0, motion: 0.13 }, { seconds: 3_600, hr: 85, spm: 0, motion: 0.13 }]);
+    const period = { onset: start + 7_200, offset: start + 10_800, asleepS: 3_600, inBedS: 3_600, nap: true, source: 'detected' as const, editId: null };
+    const moved = effortValues(inputs({ samples }), null).activeMinutes?.moveMlPerKg;
+    const napped = effortValues(inputs({ samples, periods: [period] }), null).activeMinutes?.moveMlPerKg;
+    expect(moved).toBeCloseTo(120 * 0.8 * 3.5, 0);
+    expect(napped).toBeCloseTo(60 * 0.8 * 3.5, 0);
+  });
+
   it('stores cadence minutes', () => {
     const samples = day([calm(600), { seconds: 900, hr: 100, spm: 120, motion: 0.2 }, { seconds: 300, hr: 140, spm: 140, motion: 0.3 }, calm(600)]);
     expect(effortValues(inputs({ samples }), null).cadence).toEqual({ algo: ALGO.cadence, briskMin: 20, vigorousMin: 5, measuredMin: 40 });

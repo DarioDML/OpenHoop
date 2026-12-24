@@ -49,6 +49,11 @@ export function CaloriesTile({ day, href, index }: { day: DayRecord; href: Href;
           {fmt(estimate.totalKcal)}
         </Num>
       )}
+      {estimate === null ? null : (
+        <AppText variant="caption" muted testID="calories-estimate">
+          {t('calories.estimate')}
+        </AppText>
+      )}
       <AppText variant="caption" muted testID="calories-split">
         {estimate === null ? t('loadScreen.calories.caption') : t('training.calories.split', { resting: fmt(estimate.restingKcal), active: fmt(estimate.activeKcal) })}
       </AppText>

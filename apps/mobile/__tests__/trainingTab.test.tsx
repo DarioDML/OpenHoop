@@ -116,6 +116,7 @@ describe('Training tab, Day', () => {
     if (estimate === null) throw new Error('fixture has no estimate');
     await render(withAppData(<TrainingScreen />, 'en', { userData: BODY, profile: PROFILE }));
     expect(screen.getByTestId('calories-total')).toHaveTextContent(`${formatNumber(estimate.totalKcal, 0, 'en')} kcal`);
+    expect(screen.getByTestId('calories-estimate')).toHaveTextContent('Estimate');
     expect(screen.getByTestId('calories-split')).toHaveTextContent(`resting ${formatNumber(estimate.restingKcal, 0, 'en')} + active ${formatNumber(estimate.activeKcal, 0, 'en')}`);
   });
 
