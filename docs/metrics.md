@@ -1,6 +1,6 @@
 # Metrics
 
-How the main numbers are made, in one line each. Code paths are under `packages/analytics/src` unless they say otherwise. Values that are plain sums or come straight from a sensor, such as steps or route distance, are in the [list of levels](metrics/levels.md) instead. A value the data cannot support is left out, with the reason instead. [Evidence](evidence.md) lists the studies, how deeply each was read and what rests on it.
+How the main numbers are made, in one line each. Code paths are under `packages/analytics/src` unless they say otherwise. Values that are plain sums or come straight from a sensor, such as steps or route distance, are in the [list of levels](metrics/levels.md) instead. A value the data cannot support is left out, with the reason instead. [Evidence](evidence.md) lists the studies, how deeply each was read and what rests on it. The formulas and constants of Sleep, HRV, Readiness and Load are written out in [Algorithms](ALGORITHMS.md).
 
 **Level** says how a value relates to the vendor's equivalent: **A** measured by the band, **B** own model calibrated against the vendor's output, **C** own method with a different result, **D** raw data or your own entry. [What the levels mean, with the full list.](metrics/levels.md)
 
