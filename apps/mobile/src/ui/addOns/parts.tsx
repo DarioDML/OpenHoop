@@ -88,6 +88,8 @@ function problemOf(step: InstallStep): Problem | null {
       return { title: 'addOns.fail.download.title', body: 'addOns.fail.download.body' };
     case 'hash-mismatch':
       return { title: 'addOns.fail.hash.title', body: 'addOns.fail.hash.body' };
+    case 'not-ours':
+      return { title: 'addOns.fail.signer.title', body: 'addOns.fail.signer.body' };
     case 'install-failed':
       return { title: 'addOns.fail.android.title', body: 'addOns.fail.installer.body' };
   }
