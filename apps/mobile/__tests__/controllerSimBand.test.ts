@@ -104,6 +104,64 @@ describe('what the app takes from the hello reply at a connection', () => {
   }, 60_000);
 });
 
+describe('the band clock before a sync', () => {
+  it('is measured before it is set when it had restarted', async () => {
+    Object.assign(mockOptions, { clockOffsetS: 5_000 - Math.floor(Date.now() / 1000) });
+    const { controller, band, store } = await connected();
+    const order: string[] = [];
+    const setSetting = store.setSetting.bind(store);
+    jest.spyOn(store, 'setSetting').mockImplementation(async (key, value) => {
+      if (key.startsWith('clock.restart.') && value !== '') order.push(`remembered with ${band.clockSets.length} clock sets`);
+      await setSetting(key, value);
+    });
+    await controller.sync();
+    expect(order[0]).toBe('remembered with 0 clock sets');
+    expect(band.clockSets).toHaveLength(1);
+  }, 60_000);
+
+  it('is read again on a link that stayed open, so a corrected phone date reaches the band', async () => {
+    const { controller, band } = await connected();
+    await controller.sync();
+    expect(band.clockSets).toHaveLength(0);
+    const now = Date.now();
+    const spy = jest.spyOn(Date, 'now').mockReturnValue(now - 30 * 86_400_000);
+    Object.defineProperty(band, 'now', { value: () => now / 1000 });
+    await controller.sync();
+    spy.mockRestore();
+    expect(band.clockSets.length).toBeGreaterThan(0);
+  }, 60_000);
+});
+
+describe('days in the future', () => {
+  it('are left out, so the app opens on the newest real day', async () => {
+    const { controller, store } = await connected();
+    await controller.sync();
+    const deviceId = (await store.listDevices())[0]?.id ?? 0;
+    const newest = controller.getSnapshot().days.at(-1);
+    if (newest === undefined) throw new Error('no day');
+    const ahead = 30 * 86_400;
+    const day = new Date((newest.start + ahead) * 1000).toISOString().slice(0, 10);
+    await store.replaceDay({ ...newest, day, start: newest.start + ahead, end: newest.end + ahead });
+    await controller.sync();
+    expect(await store.getDay(deviceId, day)).not.toBeNull();
+    expect(controller.getSnapshot().days.at(-1)?.day).toBe(newest.day);
+  }, 60_000);
+
+  it('do not stop new days: the first sync puts the newest second right and calculates again', async () => {
+    const { controller, store } = await connected();
+    await controller.sync();
+    const deviceId = (await store.listDevices())[0]?.id ?? 0;
+    const state = await store.getSyncState(deviceId);
+    if (state === null) throw new Error('no sync state');
+    const nowS = Math.floor(Date.now() / 1000);
+    await store.setSyncState({ ...state, newestSampleT: nowS + 30 * 86_400 });
+    await store.clearDerived(deviceId);
+    await controller.sync();
+    expect(controller.getSnapshot().days.length).toBeGreaterThan(0);
+    expect((await store.getSyncState(deviceId))?.newestSampleT ?? 0).toBeLessThanOrEqual(nowS + 120);
+  }, 60_000);
+});
+
 describe('smart wake on the band', () => {
   it('asks for a sync every 5 minutes for 2 hours, in a body the band accepts', async () => {
     const { controller, band } = await connected();
