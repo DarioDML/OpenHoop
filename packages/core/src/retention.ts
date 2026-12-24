@@ -79,12 +79,31 @@ export interface WipeResult {
   tables: number;
 }
 
-// Every table is emptied in one transaction. Foreign keys are checked at commit, when no rows are left, so the order does not matter.
+async function linkedTablesFirst(driver: SqlDriver): Promise<string[]> {
+  const tables = await driver.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY rowid DESC");
+  const links = await driver.all<{ child: string; parent: string }>(
+    `SELECT DISTINCT m.name AS child, f."table" AS parent FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f
+     WHERE m.type = 'table' AND m.name <> f."table"`,
+  );
+  const ordered: string[] = [];
+  let left = tables.map((table) => table.name);
+  while (left.length > 0) {
+    const waiting = new Set(links.filter((link) => left.includes(link.child)).map((link) => link.parent));
+    const free = left.filter((name) => !waiting.has(name));
+    const next = free.length > 0 ? free : left;
+    ordered.push(...next);
+    left = left.filter((name) => !next.includes(name));
+  }
+  return ordered;
+}
+
+// Every table is emptied in one transaction. For each row that is deleted SQLite looks for rows that still point to it, and that link has no index:
+// a table is emptied only after the tables that point to it, or a long history takes hours.
 export async function wipeAllData(driver: SqlDriver): Promise<WipeResult> {
-  const tables = await driver.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
+  const tables = await linkedTablesFirst(driver);
   await driver.transaction(async (tx) => {
     await tx.exec('PRAGMA defer_foreign_keys = ON');
-    for (const { name } of tables) await tx.run(`DELETE FROM "${name.replace(/"/g, '""')}"`);
+    for (const name of tables) await tx.run(`DELETE FROM "${name.replace(/"/g, '""')}"`);
   });
   return { tables: tables.length };
 }

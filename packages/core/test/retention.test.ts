@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SCHEMA_VERSION, exportJson, openStore, pruneRawBefore, rebuildFromRaw, storageStats, wipeAllData } from '../src/index';
-import type { DeviceRow, SampleRow, Store, SyncStateRow } from '../src/index';
+import type { DeviceRow, SampleRow, SqlDriver, Store, SyncStateRow } from '../src/index';
 import { openStrictDriver } from './strictDriver';
 import { decodeRow, simulateDays, toFrame } from './sampleFactory';
 
@@ -107,6 +107,26 @@ describe('raw data retention', () => {
     expect(version?.user_version).toBe(SCHEMA_VERSION);
     expect(await store.listDevices()).toEqual([]);
     expect(await store.getSetting('user.data')).toBeNull();
+  });
+
+  it('empties the tables that point to another table before that table, whatever tables exist', async () => {
+    const statements: string[] = [];
+    const watched: SqlDriver = {
+      ...store.driver,
+      transaction: (fn) => store.driver.transaction((tx) => fn({ ...tx, run: (sql, params) => (statements.push(sql), tx.run(sql, params)) })),
+    };
+    await store.driver.exec('CREATE TABLE added_later (id INTEGER PRIMARY KEY, up INTEGER REFERENCES added_later(id), chunk_id INTEGER REFERENCES raw_chunks(id))');
+    await store.driver.exec('CREATE TABLE a_parent_made_last (id INTEGER PRIMARY KEY); ALTER TABLE added_later ADD COLUMN late INTEGER REFERENCES a_parent_made_last(id)');
+    await wipeAllData(watched);
+    const emptied = statements.flatMap((sql) => /^DELETE FROM "(.+)"$/.exec(sql)?.[1] ?? []);
+    const links = await store.driver.all<{ child: string; parent: string }>(
+      `SELECT DISTINCT m.name AS child, f."table" AS parent FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f WHERE m.type = 'table' AND m.name <> f."table"`,
+    );
+    expect(links.filter((link) => link.parent === 'raw_chunks').map((link) => link.child).sort()).toEqual(
+      ['added_later', 'battery_pack_events', 'console_log', 'events', 'imu_blocks', 'optical_bursts', 'samples_1hz'],
+    );
+    expect(links.filter((link) => emptied.indexOf(link.child) > emptied.indexOf(link.parent))).toEqual([]);
+    expect(emptied).toContain('raw_chunks');
   });
 
   it('wipes the stored band signal strength with everything else', async () => {
