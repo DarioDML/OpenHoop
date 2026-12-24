@@ -16,7 +16,7 @@ import { emptySignals, mergeSignals, signalRangeOf, signalsFromPacket } from './
 import type { SignalRows } from './signals';
 import { CommandFailedError, DisconnectedError, LINK_QUIET_MAX_MS, LINK_QUIET_MS } from './session';
 import { bindStore } from './store/store';
-import type { ConsoleRow, EventRow, PackEventRow, SampleRow, Store, SyncStateRow } from './store/types';
+import type { ConsoleRow, EventRow, PackEventRow, SampleRow, SqlDriver, Store, SyncStateRow } from './store/types';
 
 export { MAX_CLOCK_OFFSET_S };
 export const MAX_DAMAGED_ATTEMPTS = 3;
@@ -174,6 +174,13 @@ class EventQueue {
     });
   }
 
+  /** The frames that arrived but were not handled yet. */
+  rest(): HeldFrame[] {
+    const left = this.items.splice(0).slice(this.itemsHead);
+    this.itemsHead = 0;
+    return left.flatMap((event) => (event.type === 'frame' ? [{ packet: event.packet, raw: event.raw }] : []));
+  }
+
   close(): void {
     for (const cleanup of this.cleanups) cleanup();
     this.waiter = null;
@@ -261,7 +268,7 @@ function addFrame(tally: ChunkTally, rules: FrameRules, packet: Packet, raw: Uin
 }
 
 function mayBeSpontaneous(packet: Packet): boolean {
-  return packet.kind === 'event' || packet.kind === 'console';
+  return packet.kind === 'event' || packet.kind === 'packEvent' || packet.kind === 'console';
 }
 
 function carryOver(damaged: ChunkTally, rules: FrameRules): ChunkTally {
@@ -284,6 +291,19 @@ function withHead(head: readonly HistoryFrame[], copy: ChunkTally, rules: FrameR
   for (const raw of copy.chunk.frames) addFrame(out, rules, decodeValidatedFrame(raw), raw);
   out.discarded += copy.discarded;
   return out;
+}
+
+/** Whether the store has the event or console line that is the only content of this tally. */
+async function hasRowOf({ events, packEvents, console: lines }: ChunkTally, driver: SqlDriver): Promise<boolean> {
+  for (const [table, rows] of [['events', events], ['battery_pack_events', packEvents]] as const) {
+    for (const { deviceId, t, event, payloadHex } of rows) {
+      return (await driver.all(`SELECT id FROM ${table} WHERE device_id = ? AND t = ? AND event = ? AND payload_hex = ?`, [deviceId, t, event, payloadHex])).length > 0;
+    }
+  }
+  for (const { deviceId, t, sequence } of lines) {
+    return (await driver.all('SELECT id FROM console_log WHERE device_id = ? AND t = ? AND sequence = ?', [deviceId, t, sequence])).length > 0;
+  }
+  return true;
 }
 
 function historyFrames(tally: ChunkTally): HistoryFrame[] {
@@ -591,6 +611,29 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
     }
   };
 
+  /** Stores what the band may not send again. Nothing is acknowledged and the sync state stays, so the next sync asks for the same chunk. */
+  const keepEvents = async (): Promise<void> => {
+    for (const { packet, raw } of queue.rest()) addFrame(tally, rules, packet, raw);
+    const loose = emptyTally(rules);
+    for (const { packet, raw } of tally.spontaneous) {
+      const alone = emptyTally(rules);
+      addFrame(alone, rules, packet, raw);
+      if (!(await hasRowOf(alone, store.driver))) addFrame(loose, rules, packet, raw);
+    }
+    if (loose.content === 0) return;
+    const { events, packEvents, console } = loose;
+    const unchanged = (await store.getSyncState(deviceId)) ?? { deviceId, lastEndToken: null, lastSyncAt: null, newestSampleT: null, readPage: null, writePage: null, trimPage: null, totalPages: null };
+    await store.commitChunk(
+      { deviceId, endToken: null, frames: loose.chunk.frames, encoded: await loose.chunk.encodeWith(opts.compressChunk), clockOffsetS: session.clockOffsetS(), restartOffsetS: loose.restartOffsetS, receivedAt: nowS() },
+      [],
+      { events, packEvents, console, signals: loose.signals, unknownFrames: 0, syncState: unchanged },
+    );
+  };
+  const breakOff = async (stoppedBy: SyncStop): Promise<SyncResult> => {
+    await keepEvents();
+    return finish(stoppedBy);
+  };
+
   let held = opts.heldChunk ?? null;
   const released = opts.released === true || held !== null;
   let askAgain = released;
@@ -655,10 +698,10 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
       onlyChatter = false;
       const patienceMs = askAgain && !sawHistory ? Math.min(idleTimeoutMs, RELEASED_FIRST_FRAME_WAIT_MS) : idleTimeoutMs;
       const event = await queue.next(patienceMs - Math.max(0, session.clock.now() - waitingSince));
-      if (event.type === 'disconnect') return finish('disconnect');
+      if (event.type === 'disconnect') return breakOff('disconnect');
       if (event.type === 'abort') {
         await abortTransfer();
-        return finish('abort');
+        return breakOff('abort');
       }
       if (event.type === 'failed') {
         if (sawFrame) continue;
@@ -672,7 +715,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
         if (askAgain && !sawHistory) {
           askAgain = false;
           const drained = await drainUntilQuiet();
-          if (drained !== 'quiet') return finish(drained);
+          if (drained !== 'quiet') return breakOff(drained);
           request();
           continue;
         }
@@ -681,14 +724,14 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           try {
             await session.helloStatus();
           } catch (error) {
-            if (error instanceof DisconnectedError) return finish('disconnect');
+            if (error instanceof DisconnectedError) return breakOff('disconnect');
             throw error;
           }
         }
         const hello = session.hello;
-        if (!silent || hello === null) return finish('idle');
-        if (hello.lockUninitialized === true) return { ...finish('idle'), lockUninitialized: true };
-        return finish(hello.locked === true || isDataLockFirmware(hello.firmware) ? 'locked' : 'idle');
+        if (!silent || hello === null) return breakOff('idle');
+        if (hello.lockUninitialized === true) return { ...(await breakOff('idle')), lockUninitialized: true };
+        return breakOff(hello.locked === true || isDataLockFirmware(hello.firmware) ? 'locked' : 'idle');
       }
       sawFrame = true;
       const { packet, raw, integrity } = event;
@@ -722,7 +765,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
             try {
               await session.acknowledgeHistory(token);
             } catch (error) {
-              if (error instanceof DisconnectedError) return finish('disconnect');
+              if (error instanceof DisconnectedError) return breakOff('disconnect');
               throw error;
             }
             // Answering a request with only the pending HISTORY_END ends that transfer, so the next chunk needs a new one.
@@ -736,7 +779,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
             try {
               await session.acknowledgeHistory(token);
             } catch (error) {
-              if (error instanceof DisconnectedError) return finish('disconnect');
+              if (error instanceof DisconnectedError) return breakOff('disconnect');
               throw error;
             }
             request();
@@ -747,11 +790,11 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           if (loneEnds >= MAX_LONE_HISTORY_ENDS) {
             if (broken === null || broken.onlyHeadMissed || token === undefined || !sameBytes(token, broken.endToken)) {
               await abortTransfer();
-              return finish('pending');
+              return breakOff('pending');
             }
             if (!(await noteDamagedPart(store, deviceId, token, nowS()))) {
               await abortTransfer();
-              return finish('corrupt');
+              return breakOff('corrupt');
             }
             for (const { packet: later, raw: bytes } of tally.spontaneous.slice(broken.tally.spontaneous.length)) addFrame(broken.tally, rules, later, bytes);
             addFrame(broken.tally, rules, packet, raw);
@@ -772,7 +815,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
             try {
               await session.acknowledgeHistory(token);
             } catch (error) {
-              if (error instanceof DisconnectedError) return finish('disconnect');
+              if (error instanceof DisconnectedError) return breakOff('disconnect');
               throw error;
             }
             request();
@@ -780,7 +823,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           }
           // The head of this chunk was sent before our request opened the transfer, so acknowledging it would trim unread data.
           const stop = await restart();
-          if (stop !== null) return finish(stop);
+          if (stop !== null) return breakOff(stop);
         } else if (isMeta(packet, 'HISTORY_COMPLETE')) {
           requested = false;
           if (tally.content > 0) {
@@ -813,12 +856,12 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           }
           if (damagedAttempts < MAX_DAMAGED_ATTEMPTS) {
             const stop = await restart();
-            if (stop !== null) return finish(stop);
+            if (stop !== null) return breakOff(stop);
             continue;
           }
           if (endToken === null || !(await noteDamagedPart(store, deviceId, endToken, nowS()))) {
             await abortTransfer();
-            return finish('corrupt');
+            return breakOff('corrupt');
           }
         }
         addFrame(tally, rules, packet, raw);
@@ -852,7 +895,7 @@ export async function syncHistory(session: Session, store: Store, opts: SyncOpti
           try {
             await session.acknowledgeHistory(endToken);
           } catch (error) {
-            if (error instanceof DisconnectedError) return finish('disconnect');
+            if (error instanceof DisconnectedError) return breakOff('disconnect');
             throw error;
           }
         }
