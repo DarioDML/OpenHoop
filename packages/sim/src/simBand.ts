@@ -5,6 +5,7 @@ import {
   Reassembler,
   commandClass,
   concat,
+  decodeFrame,
   encodeCommandResponse,
   encodeDataRangeBody,
   encodeEcgFiltered,
@@ -28,6 +29,7 @@ import {
 import type { FirmwareVersion } from '@openhoop/protocol';
 import { simulateSecond } from './physiology';
 import { DEFAULT_PAGES_PER_CHUNK, HistoryRing, PAGE_RECORDS, RING_PAGES, batteryPercentAt } from './ring';
+import type { Timeline } from './ring';
 
 export interface SimOptions {
   seed: number;
@@ -50,6 +52,8 @@ export interface SimOptions {
     corruptEveryNthFragment?: number;
     /** On the first abort, the last n frames of the aborted chunk stay in flight and arrive just before the next transfer. */
     strayTailFramesAfterAbort?: number;
+    /** What becomes of a history record each time it is sent. */
+    historyRecord?: (recordIndex: number, sent: HistoryCopy) => 'whole' | 'damaged' | 'missing';
   };
   ecgUnsupported?: boolean;
   ecgIntervalMs?: number;
@@ -58,6 +62,16 @@ export interface SimOptions {
   rawRefuse?: readonly number[];
   rawIntervalMs?: number;
   highFreqUnsupported?: boolean;
+  /** Sends a chunk whole only once per connection, as an MG does; later requests bring only its end. */
+  chunkOncePerLink?: boolean;
+  /** What the history holds, instead of the ordinary simulated days. */
+  timeline?: Timeline;
+}
+
+/** Which connection a chunk is sent on, and how often it was sent on that connection before. Both count from 1. */
+export interface HistoryCopy {
+  link: number;
+  copy: number;
 }
 
 export interface HistoryBacklog {
@@ -65,6 +79,7 @@ export interface HistoryBacklog {
   fromAbs: number;
   toAbs: number;
   startS: number;
+  timeline: Timeline;
 }
 
 export interface WireEntry {
@@ -138,6 +153,12 @@ interface Outgoing {
 interface Pending {
   endAbs: number;
   token: Uint8Array;
+}
+
+interface ServedChunk {
+  fromAbs: number;
+  endAbs: number;
+  copies: number;
 }
 
 const NO_GEN = -1;
@@ -283,6 +304,10 @@ export class SimBand implements Transport {
   private serving = false;
   private pending: Pending | null = null;
   private histGen = 0;
+  private readonly chunkOncePerLink: boolean;
+  private readonly historyRecord: NonNullable<SimOptions['faults']>['historyRecord'];
+  private links = 0;
+  private served: ServedChunk | null = null;
   private realtimeOn = false;
   private cursors = new Map<number, number>();
   private readonly subs = new Map<string, Set<Notify>>();
@@ -318,6 +343,8 @@ export class SimBand implements Transport {
     this.bondRefused = opts.bondRefused === true;
     this.clockOffsetS = opts.clockOffsetS ?? 0;
     this.highFreqUnsupported = opts.highFreqUnsupported === true;
+    this.chunkOncePerLink = opts.chunkOncePerLink === true;
+    this.historyRecord = opts.faults?.historyRecord;
     this.mtu = opts.mtu ?? DEFAULT_MTU;
     if (this.mtu - 3 < 1) throw new RangeError('mtu too small');
     this.chunkPages =
@@ -339,7 +366,7 @@ export class SimBand implements Transport {
     this.dropAckPending = opts.faults?.dropAckOnce === true;
     this.strayTailFrames = Math.max(0, Math.floor(opts.faults?.strayTailFramesAfterAbort ?? 0));
     const startS = Math.floor(opts.now()) + this.clockOffsetS - Math.floor(opts.historyDays * 86400) + 1;
-    this.ring = new HistoryRing(opts.seed, startS);
+    this.ring = new HistoryRing(opts.seed, startS, opts.timeline);
   }
 
   async scan(_timeoutMs: number): Promise<DiscoveredDevice[]> {
@@ -349,6 +376,8 @@ export class SimBand implements Transport {
   async connect(id: string): Promise<void> {
     if (id !== this.deviceId) throw notFound(`device ${id}`);
     this.connected = true;
+    this.links += 1;
+    this.served = null;
   }
 
   async disconnect(): Promise<void> {
@@ -1104,11 +1133,37 @@ export class SimBand implements Transport {
       this.enqueueFrame(GATT.dataFromStrap, encodeMetadata({ meta: 'HISTORY_COMPLETE', unixS: now }), this.histGen);
       return;
     }
-    const endAbs = Math.min(trim + this.chunkPages, write);
+    const again = this.served !== null && this.served.fromAbs === trim ? this.served : null;
+    const endAbs = again !== null && this.chunkOncePerLink ? again.endAbs : Math.min(trim + this.chunkPages, write);
+    this.served = { fromAbs: trim, endAbs, copies: (again?.copies ?? 0) + 1 };
     this.pending = { endAbs, token: this.ring.token(endAbs) };
-    for (const frame of this.ring.chunkFrames(trim, endAbs)) {
-      this.enqueueFrame(GATT.dataFromStrap, frame, this.histGen);
+    const frames = this.ring.chunkFrames(trim, endAbs);
+    if (again !== null && this.chunkOncePerLink) {
+      this.serving = false;
+      frames.splice(0, frames.length - 1);
     }
+    for (const frame of this.withFaults(frames, this.served.copies)) this.enqueueFrame(GATT.dataFromStrap, frame, this.histGen);
+  }
+
+  private withFaults(frames: Uint8Array[], copy: number): Uint8Array[] {
+    const { historyRecord } = this;
+    if (historyRecord === undefined) return frames;
+    return frames.flatMap((frame) => {
+      const packet = decodeFrame(frame);
+      const fate = packet.kind === 'record' ? historyRecord(packet.recordIndex, { link: this.links, copy }) : 'whole';
+      if (fate === 'whole') return [frame];
+      if (fate === 'missing') return [];
+      const broken = frame.slice();
+      broken[broken.length - 1] = (broken[broken.length - 1] ?? 0) ^ 0xff;
+      return [broken];
+    });
+  }
+
+  /** The band loses power for a moment: the link drops and its clock starts again at `bandS`. */
+  restartClock(bandS: number): void {
+    if (this.connected) this.dropLink();
+    this.ring.setClock(this.bandNow(), bandS);
+    this.clockOffsetS = bandS - Math.floor(this.now());
   }
 
   private onAck(seq: number, args: Uint8Array): void {
@@ -1135,7 +1190,7 @@ export class SimBand implements Transport {
     const fromAbs = this.ring.clampTrim(now);
     const toAbs = this.ring.writeAbs(now) - Math.ceil(Math.max(0, keepRecords) / PAGE_RECORDS);
     if (toAbs <= fromAbs) return null;
-    return { seed: this.seed, fromAbs, toAbs, startS: this.ring.startS };
+    return { seed: this.seed, fromAbs, toAbs, startS: this.ring.startS, timeline: this.ring.timeline };
   }
 
   /** Drops history up to page `abs`, as an acknowledgement would, once the caller has stored it. */

@@ -185,6 +185,25 @@ describe('probeLock', () => {
     expect(transport.commandsSent()).toContain(20);
   });
 
+  it('stops listening when the transfer cannot be aborted', async () => {
+    const { transport, session, clock } = await band({ firmware: '50.38.1.0', pagesBehind: 40, onCommand: servesOneRecordThen(() => undefined) });
+    const write = transport.write.bind(transport);
+    transport.write = (service, characteristic, data) => (data[10] === 20 ? Promise.reject(new Error('write failed')) : write(service, characteristic, data));
+    let listeners = 0;
+    const listen = session.onPacket.bind(session);
+    session.onPacket = (callback) => {
+      const stop = listen(callback);
+      listeners += 1;
+      return () => {
+        listeners -= 1;
+        stop();
+      };
+    };
+    await expect(probeLock(session)).rejects.toThrow('write failed');
+    clock.advance(LINK_QUIET_MAX_MS);
+    expect(listeners).toBe(0);
+  });
+
   it('uses realtime heart rate when nothing is behind', async () => {
     const { transport, session } = await band({
       firmware: '50.43.2.0',
