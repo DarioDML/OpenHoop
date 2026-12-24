@@ -129,6 +129,7 @@ async function settledState(): Promise<BleState> {
 export class BleManagerTransport implements Transport {
   private peripheralId: string | null = null;
   private mtu = DEFAULT_MTU;
+  private fast: boolean | null = null;
   private started = false;
   private readonly listeners = new Map<string, Set<Listener>>();
   private readonly disconnectCallbacks = new Set<() => void>();
@@ -203,6 +204,7 @@ export class BleManagerTransport implements Transport {
 
   async connect(id: string): Promise<void> {
     await this.prepare();
+    this.fast = null;
     let linked = false;
     try {
       await connectInTime(id);
@@ -215,11 +217,17 @@ export class BleManagerTransport implements Transport {
       throw connectFailure(error);
     }
     this.mtu = await negotiatedMtu(id);
-    if (Platform.OS !== 'android') return;
+    await this.setTransferSpeed(true);
+  }
+
+  async setTransferSpeed(fast: boolean): Promise<void> {
+    const id = this.peripheralId;
+    if (Platform.OS !== 'android' || id === null || this.fast === fast) return;
     try {
-      await BleManager.requestConnectionPriority(id, ConnectionPriority.high);
+      await BleManager.requestConnectionPriority(id, fast ? ConnectionPriority.high : ConnectionPriority.balanced);
+      this.fast = fast;
     } catch {
-      // the default connection interval still works, only slower
+      this.fast = null;
     }
   }
 

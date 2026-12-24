@@ -66,6 +66,7 @@ function setup(opts: Partial<SimOptions> = {}, settings = new Map<string, string
       settings.set(key, value);
     },
     busy: () => busy,
+    matchLinkSpeed: async () => undefined,
     storeImu: (_deviceId, second) => {
       stored.push(second);
     },
