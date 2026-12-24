@@ -72,7 +72,7 @@ Only documentation changed? Then you can leave these to the checks on the pull r
 
 ## Tests
 
-The packages and the command line are tested with Vitest (`packages/*/test`, `apps/cli/test`), the app with Jest (`apps/mobile/__tests__`). One file or folder: add its path, as in `npm test -- packages/protocol`. A fix comes with a test that fails without it. Use the simulated band (`packages/sim`) rather than hand-made bytes where you can, and remember that it cannot show what a real band does.
+The packages and the command line are tested with Vitest (`packages/*/test`, `apps/cli/test`), the app with Jest (`apps/mobile/__tests__`). One file or folder: add its path, as in `npm test -- packages/protocol` from the repository root, or `npm test -- __tests__/<file>` from `apps/mobile` for the app. A fix comes with a test that fails without it. Use the simulated band (`packages/sim`) rather than hand-made bytes where you can, and remember that it cannot show what a real band does.
 
 A change to reassembly, decoding or history sync also has to pass the replay and fuzz tests in `packages/sim`. They use fixed seeds and run with `npx vitest run`; a failure prints its seed and the command that runs only that one. `packages/sim/README.md` describes them.
 

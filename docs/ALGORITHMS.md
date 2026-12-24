@@ -211,7 +211,7 @@ score = clamp(100 · e^z, 0, 100)
 
 ## Load
 
-`load.ts`. The model works on 0 to 21. The app shows round(load · 100 / 21), from 0 to 100 (`apps/mobile/src/lib/loadDisplay.ts`); exports keep 0 to 21.
+`load.ts`. The model works on 0 to 21. The app and the days JSON export show round(load · 100 / 21), from 0 to 100 (`apps/mobile/src/lib/loadDisplay.ts`, `packages/core/src/daysJson.ts`); the other exports keep 0 to 21.
 
 **Minutes.** The day is cut into minutes from its start. A minute has a heart rate when it has at least 30 samples; its value is their mean (`minuteMeans`). A day needs 600 such minutes (`LOAD_MIN_VALID_MINUTES`). With fewer there is no Load; the day record keeps a separate "so far" value from the minutes it has, which is how the running day fills up.
 
@@ -322,7 +322,7 @@ S        = 60 · 23.220 = 1,393.2
 Load     = 0.78115 · 1,393.2^0.40855 = 15.04   → shown as 72
 ```
 
-One minute less of data (599) gives `low-coverage`. The same day under `load.sigmoid@1`: r = 0.6767, rate = 1.6613 per second, D = 0.008652, **Load 15.26**.
+With 599 valid minutes instead of these 660, one short of the 600 a day needs, the result is `low-coverage`. The same day under `load.sigmoid@1`: r = 0.6767, rate = 1.6613 per second, D = 0.008652, **Load 15.26**.
 
 ## Assumptions and limits
 

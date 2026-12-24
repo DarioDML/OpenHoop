@@ -78,7 +78,7 @@ flowchart LR
 
 ## History sync
 
-The rule that matters: **store first, acknowledge second.** The band trims what has been acknowledged, so nothing is acknowledged until it is on disk.
+The rule that matters: **store first, acknowledge second.** The band trims what has been acknowledged, so a record that should be kept is on disk before its chunk is acknowledged. Acknowledged does not mean that every record is on disk, though: records from before the owner date are left out on purpose, and a chunk that stays damaged is acknowledged after its readable records are stored (see below).
 
 ```mermaid
 sequenceDiagram

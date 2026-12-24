@@ -40,7 +40,9 @@ Implemented in `packages/protocol/src/framing.ts` (`wrapFrame`, `validateFrame`,
 | 8 | n | Body, zero-padded to a multiple of 4 |
 | end − 4 | 4 | CRC32 (the zlib polynomial) of the body from offset 8 up to here |
 
-A valid frame is 16 to 4096 bytes, has a declared length that matches the received length, and a padded body whose length is a multiple of 4 (`(declared − 4) % 4 == 0`). `wrapFrame` defaults to destination `0x01`, source `0x00`; `buildCommand` uses destination `0x00`, source `0x01`.
+A valid frame is at least 16 bytes, has a declared length that matches the received length, and a padded body whose length is a multiple of 4 (`(declared − 4) % 4 == 0`). `wrapFrame` defaults to destination `0x01`, source `0x00`; `buildCommand` uses destination `0x00`, source `0x01`.
+
+The upper limit of 4096 bytes is a rule of `Reassembler`, which every frame from the band passes. `validateFrame` has no upper limit and accepts a longer frame that is otherwise valid.
 
 A frame may arrive split over several notifications, or several frames in one. `Reassembler` keeps a buffer per characteristic, looks for `AA 01`, and checks the length and both checksums. When a candidate fails, it moves on one byte and counts the skipped bytes in `discardedBytes`. A candidate that is still incomplete but whose header checksum is wrong fails at once, so a damaged length does not hold back the frames behind it. A frame that was cut off after a good header is given up with `skipCut`.
 
@@ -281,7 +283,7 @@ Three cases lose nothing, but nothing more is acknowledged until the next connec
 
 The sync also counts the records the band numbered that never arrived (`recordGaps.ts`). The count is for information only.
 
-`probeLock` (`packages/core/src/lockProbe.ts`) tells whether history is being withheld without acknowledging anything: it reads the lock status and data range, asks for history, aborts once the first chunk has come, and if nothing comes, tries live heart rate. A chunk that arrived undamaged, with every record that came, is handed to the next sync, because the band may not send it again on the same connection. Its waits are 8 s for history, 6 s for heart rate and 10 s for the end of a chunk. It reports `open`, `locked` or `no-data`.
+`probeLock` (`packages/core/src/lockProbe.ts`) tells whether history is being withheld without acknowledging anything: it reads the lock status and data range. If pages are behind, or the band does not say how many, it asks for history and aborts once the first chunk has come. Only when no pages are behind does it try live heart rate instead; history that was asked for and does not come is not followed by a heart rate check. A chunk that arrived undamaged, with every record that came, is handed to the next sync, because the band may not send it again on the same connection. Its waits are 8 s for history, 6 s for heart rate and 10 s for the end of a chunk. It reports `open`, `locked` or `no-data`.
 
 *Provenance: metadata and acknowledgement layouts are not verified on own hardware. The silence of a locked band after a history request was captured on an MG.*
 
@@ -290,7 +292,7 @@ The sync also counts the records the band numbered that never arrived (`recordGa
 `recordHeartRate` in `packages/core/src/live.ts`.
 
 - It listens on the standard `2a37` characteristic. When a session is passed, it also turns on the band's own stream (`TOGGLE_REALTIME_HR`, packet 40) and turns it off afterwards.
-- If the standard characteristic stays silent for 3 s, the band's heart rate broadcast (`TOGGLE_GENERIC_HR_PROFILE`) is switched on for this run only.
+- If no heart rate has come from either source after 6 s, the band's heart rate broadcast (`TOGGLE_GENERIC_HR_PROFILE`) is switched on for this run only. Without a session there is only the standard characteristic, and the wait is 3 s. Once packet 40 arrives, a silent standard characteristic does not switch it on. The caller has to pass `broadcast` for this.
 - Whichever source sends first is used. Readings are gathered into one-second rows with source `hrm` and written at most every 10 s. A failed write is tried again with the next batch, and at most 21,600 seconds wait in memory. When the link is lost, the app tries to start the stream again, first after 5 s, then doubling up to 60 s.
 
 `parseHeartRateMeasurement` (`hrm.ts`) reads the flags byte (`0x01` 16-bit heart rate, `0x08` energy field, `0x10` R-R present) and reads R-R values as milliseconds. The Bluetooth specification says 1/1024 s; the reference project's captures say otherwise for this band. *Not verified on own hardware.*
