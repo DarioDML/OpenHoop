@@ -40,7 +40,7 @@ import { applySleepEdits, editsTouching, measuredNight } from './sleepEdits';
 import type { MergedSleepPeriod } from './sleepEdits';
 import { emptyWornSeconds, loadWearChanges, phaseAt, wornSeconds } from './wear';
 import type { WearChange } from './wear';
-import { bindStore, parseRr, toSampleSource, toSampleState, writeDayInTx, writeSleepStagesInTx } from './store/store';
+import { bindStore, deleteDayInTx, parseRr, toSampleSource, toSampleState, writeDayInTx, writeSleepStagesInTx } from './store/store';
 import { MAIN_NIGHT_LATEST_TOD_S, MAIN_NIGHT_SCAN_AFTER_S, SKIN_BASELINE_MIN_DAYS } from './thresholds';
 import { loadTzTimeline, localDayStart, nightOffsetS, timeOfDay, tzOffsetAt, tzOffsetsBetween } from './tzTimeline';
 import type { TzTimeline } from './tzTimeline';
@@ -71,6 +71,7 @@ const CLOCK_OFFSET_LIMIT_S = 120;
 const PARTIAL_DAY_SAMPLES = 20 * HOUR_S;
 export { SKIN_BASELINE_MIN_DAYS };
 const EARLIEST_DAY = '0000-01-01';
+const LATEST_DAY = '9999-12-31';
 
 export const SOURCE_RANK: Readonly<Record<SampleSource, number>> = { history: 0, live: 1, hrm: 2 };
 
@@ -572,6 +573,27 @@ async function firstAffectedDay(ctx: Context, from: number): Promise<number | nu
   return null;
 }
 
+/** A stored day whose readings all went to other days would count them twice. Days without readings, and what the wearer added by hand, are kept. */
+async function removeReplacedDays(ctx: Context, computed: readonly ShadowDay[], fromDay: string, toDay: string): Promise<void> {
+  const { store, deviceId } = ctx;
+  const written = new Set(computed.map((d) => d.day));
+  const placedEdits = new Set(computed.flatMap((d) => d.record.sleep.periods.map((p) => p.editId)));
+  const unplaced = new Set(ctx.edits.filter((e) => !e.removed && !placedEdits.has(e.id)).map((e) => e.id));
+  const replaced: string[] = [];
+  const keys = await store.driver.all<{ day: string }>('SELECT day FROM daily_metrics WHERE device_id = ? AND day >= ? AND day <= ?', [deviceId, fromDay, toDay]);
+  for (const { day: key } of keys) {
+    const day = written.has(key) || ctx.manualDays.has(key) ? null : await store.getDay(deviceId, key);
+    if (day === null || day.start > ctx.last) continue;
+    if (day.sleep.periods.some((p) => p.editId !== null && unplaced.has(p.editId))) continue;
+    const rows = await store.driver.all('SELECT 1 FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? LIMIT 1', [deviceId, day.start, day.end]);
+    if (rows.length > 0) replaced.push(day.day);
+  }
+  if (replaced.length === 0) return;
+  await store.driver.transaction(async (tx) => {
+    for (const day of replaced) await deleteDayInTx(tx, deviceId, day);
+  });
+}
+
 type DayMode = 'store' | 'shadow';
 
 async function runDays(
@@ -646,7 +668,8 @@ async function runDays(
         }
       });
     };
-    for (let index = firstIndex; ; index++) {
+    let index = firstIndex;
+    for (; ; index++) {
       const { start, end } = await dayWindow(ctx, index);
       if (start >= to || start > last) break;
       onProgress?.(Math.min(index - firstIndex, total), total);
@@ -664,6 +687,7 @@ async function runDays(
       out.push({ day: record.day, start, end, record, active, values: collector?.values() ?? {} });
     }
     await flushWrites();
+    if (mode === 'store') await removeReplacedDays(ctx, out, formatDayIndex(firstIndex), to > last ? LATEST_DAY : formatDayIndex(index - 1));
     onProgress?.(total, total);
     return out;
   }
