@@ -264,7 +264,8 @@ export function buildAnalyticsReport(opts = {}) {
   const headSnapshot = readJson(opts.headSnapshotFile);
   const diff = diffSnapshots(baseSnapshot, headSnapshot);
   const notCompared = headSnapshot !== null && !diff.hasBaseline;
-  const deltaBadge = (count) => (notCompared ? 'not compared' : `${count} Δ`);
+  const snapshotMissing = headSnapshot === null;
+  const deltaBadge = (count) => (snapshotMissing ? 'no snapshot' : notCompared ? 'not compared' : `${count} Δ`);
   const headBenchmarks = parseBenchReports(opts.benchFiles ?? []);
   const baseBenchmarks = parseBenchReports(opts.baseBenchFiles ?? []);
   const benchCmp = compareBenchmarks(baseBenchmarks, headBenchmarks);
@@ -372,15 +373,17 @@ ${
 </div>`
       : '<div class="callout">No Vitest benchmarks ran for the packages modified in this pull request.</div>';
 
-  const status = benchCmp.regressions > 0 ? 'fail' : notCompared || diff.changedCells > 0 ? 'warn' : 'pass';
+  const status = benchCmp.regressions > 0 ? 'fail' : snapshotMissing ? 'info' : notCompared || diff.changedCells > 0 ? 'warn' : 'pass';
   const statusLabel =
     benchCmp.regressions > 0
       ? `${benchCmp.regressions} perf regression(s)`
-      : notCompared
-        ? 'Values NOT compared with base'
-        : diff.changedCells > 0
-          ? `${diff.changedCells} metric delta${diff.changedCells === 1 ? '' : 's'}`
-          : 'No score drift';
+      : snapshotMissing
+        ? 'Snapshot unavailable'
+        : notCompared
+          ? 'Values NOT compared with base'
+          : diff.changedCells > 0
+            ? `${diff.changedCells} metric delta${diff.changedCells === 1 ? '' : 's'}`
+            : 'No score drift';
 
   const html = renderHtmlDocument({
     title: 'OpenHoop Analytics & Performance Impact',
@@ -397,9 +400,9 @@ ${
       },
       {
         label: 'Score / Vital Deltas',
-        value: notCompared ? '—' : `${diff.changedCells}`,
-        sub: notCompared ? 'NOT compared with base' : diff.hasBaseline ? `${diff.changedDays} day(s) shifted` : 'No baseline',
-        tone: notCompared || diff.changedCells > 0 ? 'warn' : 'pass',
+        value: snapshotMissing || notCompared ? '—' : `${diff.changedCells}`,
+        sub: snapshotMissing ? 'Snapshot unavailable' : notCompared ? 'NOT compared with base' : diff.hasBaseline ? `${diff.changedDays} day(s) shifted` : 'No baseline',
+        tone: snapshotMissing ? 'neutral' : notCompared || diff.changedCells > 0 ? 'warn' : 'pass',
       },
       {
         label: 'Benchmarks',
@@ -447,6 +450,7 @@ ${
       changedCells: diff.changedCells,
       changedDays: diff.changedDays,
       notCompared,
+      snapshotMissing,
       benchmarksCount: benchCmp.rows.length,
       benchRegressions: benchCmp.regressions,
     },

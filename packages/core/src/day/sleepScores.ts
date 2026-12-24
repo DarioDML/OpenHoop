@@ -2,26 +2,27 @@ import {
   ALGO,
   STAGE_EPOCH_S,
   debtMs,
+  explainSleepBank,
+  explainSleepConsistency,
+  explainSleepNeed,
   heartRateDip,
-  sleepBankS,
-  sleepConsistency,
   sleepEfficiencyPct,
   sleepMeanHr,
-  sleepNeedMs,
   sleepRegularity,
   sleepStateRuns,
 } from '@openhoop/analytics';
-import type { ConsistencyNight, Night, SleepStateRun } from '@openhoop/analytics';
-import { dayNumber } from '../previewSummary';
+import type { ConsistencyNight, Night, SleepBankBreakdown, SleepStateRun } from '@openhoop/analytics';
+import type { SleepDayBreakdown } from '../engine/breakdown';
+import { dayNumber } from '../engine/calendar';
+import { phaseAt } from '../engine/wear';
 import { CONSISTENCY_WINDOW_DAYS } from '../thresholds';
 import { nightOffsets } from '../tzTimeline';
-import { phaseAt } from '../wear';
 import type { DayRecord } from '../store/types';
 import { derive, missing } from './derive';
 import { carryOverDay, nextNightNeedInputs } from './nightNeed';
 import type { DayInputs } from './inputs';
 import { regularityRuns, regularityWindowEnd } from './regularity';
-import { runSlot } from './shadow';
+import { explainSlot } from './shadow';
 
 const BANK_NIGHTS = 14;
 
@@ -56,7 +57,7 @@ function ownNeedS(need: number | null, carriedDebtS: number | null): number | nu
   return need === null ? null : need - (carriedDebtS ?? 0);
 }
 
-function bankOf(d: DayInputs, tonight: { needS: number | null; asleepS: number | null }): DayRecord['sleep']['bank'] {
+function bankOf(d: DayInputs, tonight: { needS: number | null; asleepS: number | null }): SleepBankBreakdown {
   const todayNum = dayNumber(d.key);
   const nights = new Array<{ needS: number | null; asleepS: number | null }>(BANK_NIGHTS);
   nights[0] = tonight;
@@ -73,7 +74,7 @@ function bankOf(d: DayInputs, tonight: { needS: number | null; asleepS: number |
       nights[offset] = { needS: ownNeedS(h.sleep.need.value, carried), asleepS: h.sleep.asleepS };
     }
   }
-  return derive(sleepBankS(nights));
+  return explainSleepBank(nights);
 }
 
 function efficiencyOf(d: DayInputs, main: Night, wakeCount: number): number | null {
@@ -93,7 +94,7 @@ function hrDipOf(d: DayInputs): DayRecord['sleep']['hrDip'] {
   return derive(heartRateDip(night, awake));
 }
 
-export function sleepScores(d: DayInputs): SleepScoresPart {
+export function explainSleep(d: DayInputs): { part: SleepScoresPart; breakdown: SleepDayBreakdown } {
   const { main, history, calibration } = d;
   const wakeEpochs: number[] = [];
   for (let i = 0; i < d.stageEpochs.length; i++) {
@@ -104,19 +105,23 @@ export function sleepScores(d: DayInputs): SleepScoresPart {
   const windowEnd = regularityWindowEnd(d.start, d.periods);
   const regularity = derive(sleepRegularity(regularityRuns(history, stateRuns, windowEnd), windowEnd));
   if (main === null) {
-    return {
+    const bank = bankOf(d, { needS: null, asleepS: null });
+    const part: SleepScoresPart = {
       need: missing('no-sleep', ALGO.sleepNeed),
       debt: missing('no-sleep', ALGO.sleepNeed),
       consistency: missing('no-sleep', ALGO.sleepConsistency),
       score: missing('no-sleep', d.versions.sleepScore.algo),
       stateRuns,
       regularity,
-      bank: bankOf(d, { needS: null, asleepS: null }),
+      bank: derive(bank.outcome),
       hrDip: missing('no-sleep', ALGO.hrDip),
     };
+    return { part, breakdown: { value: part.score, night: null, need: null, needFrom: null, debt: part.debt, consistency: null, score: null, bank } };
   }
-  const carried = nextNightNeedInputs(carryOverDay(history[history.length - 1] ?? null, d.key));
-  const needMs = sleepNeedMs(carried, calibration);
+  const previous = carryOverDay(history[history.length - 1] ?? null, d.key);
+  const carried = nextNightNeedInputs(previous);
+  const need = explainSleepNeed(carried, calibration);
+  const needMs = need.totalMs;
   const asleepMs = main.asleepS * 1000;
 
   const nightClock = ({ onset, offset }: { onset: number; offset: number }): ConsistencyNight => ({ onset, offset, ...nightOffsets(d.zones, onset, offset) });
@@ -129,17 +134,36 @@ export function sleepScores(d: DayInputs): SleepScoresPart {
   }
   recentThree.reverse();
   recentThree.push(nightClock(main));
-  const consistency = sleepConsistency(recentThree);
-  const input = { asleepMs, needMs, consistency: consistency.ok ? consistency.value : null, efficiency: efficiencyOf(d, main, wakeEpochs.length), calibration };
-  const score = runSlot(d.slots.sleepScore, d.versions.sleepScore, input, 'sleepScore', d.shadow);
-  return {
+  const consistency = explainSleepConsistency(recentThree);
+  const efficiency = efficiencyOf(d, main, wakeEpochs.length);
+  const input = { asleepMs, needMs, consistency: consistency.outcome.ok ? consistency.outcome.value : null, efficiency, calibration };
+  const score = explainSlot(d.slots.sleepScore, d.versions.sleepScore, input, 'sleepScore', d.shadow);
+  const bank = bankOf(d, { needS: (needMs - carried.debtMs) / 1000, asleepS: main.asleepS });
+  const part: SleepScoresPart = {
     need: { value: needMs / 1000, reason: null, coverage: 1, algo: ALGO.sleepNeed },
     debt: { value: debtMs(needMs, asleepMs, calibration) / 1000, reason: null, coverage: 1, algo: ALGO.sleepNeed },
-    consistency: derive(consistency),
-    score: derive(score, d.versions.sleepScore.algo),
+    consistency: derive(consistency.outcome),
+    score: derive(score.output, d.versions.sleepScore.algo),
     stateRuns,
     regularity,
-    bank: bankOf(d, { needS: (needMs - carried.debtMs) / 1000, asleepS: main.asleepS }),
+    bank: derive(bank.outcome),
     hrDip: hrDipOf(d),
   };
+  return {
+    part,
+    breakdown: {
+      value: part.score,
+      night: { onset: main.onset, offset: main.offset, asleepS: main.asleepS, inBedS: main.inBedS, efficiencyPct: efficiency },
+      need,
+      needFrom: previous?.day ?? null,
+      debt: part.debt,
+      consistency,
+      score: score.breakdown,
+      bank,
+    },
+  };
+}
+
+export function sleepScores(d: DayInputs): SleepScoresPart {
+  return explainSleep(d).part;
 }

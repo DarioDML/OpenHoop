@@ -281,6 +281,14 @@ describe('put a copy back', () => {
     expect(screen.getByTestId('restore-warn-unreadable')).toHaveTextContent(/ze worden apart bewaard/);
   });
 
+  it('asks for a copy when the phone did not keep the key, and does not claim that nothing changed', async () => {
+    const backup = view({ restore: { kind: 'confirm', file: ENCRYPTED, contents, current, pairAgain: false, otherPhone: false }, restoreProblem: 'key-not-kept' });
+    await render(withAppData(<RestoreScreen />, 'en', { backup }));
+    expect(screen.getByTestId('restore-problem-key-not-kept')).toHaveTextContent(/Make a copy of this phone now/);
+    expect(screen.getByTestId('restore-problem-key-not-kept')).not.toHaveTextContent(/Nothing on this phone has changed/);
+    expect(screen.getByTestId('restore-copy-first')).toBeTruthy();
+  });
+
   it('refuses a third kept database and leads to the kept ones', async () => {
     const backup = view({ restore: { kind: 'confirm', file: ENCRYPTED, contents, current: null, pairAgain: false, otherPhone: false }, restoreProblem: 'kept-full' });
     await render(withAppData(<RestoreScreen />, 'en', { backup, storageProblem: { kind: 'unavailable' } }));

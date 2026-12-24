@@ -57,12 +57,30 @@ export function loadTrendSeries(doses: readonly (number | null)[], running: bool
   });
 }
 
-export function loadTrend(doses: readonly (number | null)[], running: boolean): Outcome<LoadTrend> {
-  const days = running ? doses.slice(0, -1) : doses;
+export interface LoadTrendBreakdown {
+  outcome: Outcome<LoadTrend>;
+  /** Calendar days up to the last finished one, gaps included. */
+  days: number;
+  neededDays: number;
+  /** Days with a dose among the last 28. */
+  measuredDays: number;
+  neededMeasuredDays: number;
+}
+
+function trendOutcome(days: readonly (number | null)[], measured: number): Outcome<LoadTrend> {
   if (days.length < LOAD_TREND_SEED_DAYS) return fail('needs-history', ALGO.loadTrend);
-  const measured = days.slice(-LOAD_TREND_SEED_DAYS).filter((d) => dose(d) !== null).length;
   if (measured < LOAD_TREND_MIN_DOSES) return fail('low-coverage', ALGO.loadTrend);
   const last = loadTrendSeries(days, false).at(-1);
   if (last === undefined) return fail('needs-history', ALGO.loadTrend);
   return succeed({ ...last, state: trendState(last.fatigue, last.fitness) }, measured / LOAD_TREND_SEED_DAYS, ALGO.loadTrend);
+}
+
+export function explainLoadTrend(doses: readonly (number | null)[], running: boolean): LoadTrendBreakdown {
+  const days = running ? doses.slice(0, -1) : doses;
+  const measuredDays = days.slice(-LOAD_TREND_SEED_DAYS).filter((d) => dose(d) !== null).length;
+  return { outcome: trendOutcome(days, measuredDays), days: days.length, neededDays: LOAD_TREND_SEED_DAYS, measuredDays, neededMeasuredDays: LOAD_TREND_MIN_DOSES };
+}
+
+export function loadTrend(doses: readonly (number | null)[], running: boolean): Outcome<LoadTrend> {
+  return explainLoadTrend(doses, running).outcome;
 }

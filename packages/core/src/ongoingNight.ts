@@ -1,6 +1,6 @@
 import { classifyRecentStages, groupNights, isAsleepSample, sleepPeriods, withoutAwakeTails } from '@openhoop/analytics';
 import type { Sample, SleepStage } from '@openhoop/analytics';
-import { samplesFromRows } from './pipeline';
+import { samplesFromRows } from './engine/samples';
 import type { Store } from './store/types';
 import { ONGOING_GAP_S } from './thresholds';
 

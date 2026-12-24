@@ -28,6 +28,8 @@ export * from './ongoingNight';
 export * from './candidates/index';
 export * from './algoChoices';
 export * from './pipeline';
+export { computeDays } from './engine/index';
+export type { ComputeDaysInput, ComputedDay, DayBreakdown, HrvDayBreakdown, LoadDayBreakdown, ReadinessDayBreakdown, RestingHrSource, SleepDayBreakdown } from './engine/index';
 export * from './recomputeOwed';
 export * from './tzTimeline';
 export type * from './day/inputs';

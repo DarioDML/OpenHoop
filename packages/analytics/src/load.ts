@@ -2,6 +2,8 @@ import { DEFAULT_CALIBRATION } from './calibration';
 import type { Calibration } from './calibration';
 import { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
 import type { Outcome } from './types';
+import { zoneIndex } from './zones';
+import type { ZoneFloors } from './zones';
 
 export const LOAD_MAX = 21;
 export const LOAD_MIN_VALID_MINUTES = 600;
@@ -113,6 +115,43 @@ export function loadSum(
   return { sum, valid };
 }
 
+export interface DoseBreakdown {
+  outcome: Outcome<number>;
+  rest: number;
+  max: number;
+  /** The dose of the measured minutes, also when they are too few for an outcome. */
+  sum: number;
+  validMinutes: number;
+  totalMinutes: number;
+  neededMinutes: number;
+}
+
+function doseOutcome(rest: number, max: number, { sum, valid }: LoadSum, minutes: number, algo: string): Outcome<number> {
+  if (!Number.isFinite(rest) || !Number.isFinite(max) || max <= rest) return fail('missing-signal', algo);
+  if (minutes === 0 || valid === 0) return fail('no-data', algo);
+  if (valid < LOAD_MIN_VALID_MINUTES) return fail('low-coverage', algo);
+  return succeed(sum, valid / minutes, algo);
+}
+
+export function explainDayDose(
+  minuteHr: readonly (number | null)[],
+  rest: number,
+  max: number,
+  c: Calibration = DEFAULT_CALIBRATION,
+  model: LoadModel = DSE_LOAD_MODEL,
+): DoseBreakdown {
+  const counted = loadSum(minuteHr, rest, max, c, model);
+  return {
+    outcome: doseOutcome(rest, max, counted, minuteHr.length, model.algo),
+    rest,
+    max,
+    sum: counted.sum,
+    validMinutes: counted.valid,
+    totalMinutes: minuteHr.length,
+    neededMinutes: LOAD_MIN_VALID_MINUTES,
+  };
+}
+
 export function dayDose(
   minuteHr: readonly (number | null)[],
   rest: number,
@@ -120,12 +159,34 @@ export function dayDose(
   c: Calibration = DEFAULT_CALIBRATION,
   model: LoadModel = DSE_LOAD_MODEL,
 ): Outcome<number> {
-  if (!Number.isFinite(rest) || !Number.isFinite(max) || max <= rest) return fail('missing-signal', model.algo);
-  if (minuteHr.length === 0) return fail('no-data', model.algo);
-  const { sum, valid } = loadSum(minuteHr, rest, max, c, model);
-  if (valid === 0) return fail('no-data', model.algo);
-  if (valid < LOAD_MIN_VALID_MINUTES) return fail('low-coverage', model.algo);
-  return succeed(sum, valid / minuteHr.length, model.algo);
+  return explainDayDose(minuteHr, rest, max, c, model).outcome;
+}
+
+export interface ZoneDose {
+  zone: number;
+  minutes: number;
+  dose: number;
+}
+
+/** Where a day's dose came from: measured minutes and dose per heart-rate zone, 0 to 5. */
+export function doseByZone(
+  minuteHr: readonly (number | null)[],
+  rest: number,
+  max: number,
+  floors: ZoneFloors | null = null,
+  c: Calibration = DEFAULT_CALIBRATION,
+  model: LoadModel = DSE_LOAD_MODEL,
+): ZoneDose[] {
+  const zones: ZoneDose[] = [0, 1, 2, 3, 4, 5].map((zone) => ({ zone, minutes: 0, dose: 0 }));
+  if (!(max > rest)) return zones;
+  for (const h of minuteHr) {
+    if (h === null || !Number.isFinite(h)) continue;
+    const at = zones[zoneIndex(h, rest, max, floors)];
+    if (at === undefined) continue;
+    at.minutes++;
+    at.dose += model.minuteTerm(h, rest, max, c);
+  }
+  return zones;
 }
 
 export function dayLoad(
@@ -135,6 +196,9 @@ export function dayLoad(
   c: Calibration = DEFAULT_CALIBRATION,
   model: LoadModel = DSE_LOAD_MODEL,
 ): Outcome<number> {
-  const dose = dayDose(minuteHr, rest, max, c, model);
+  return loadOutcome(dayDose(minuteHr, rest, max, c, model), c, model);
+}
+
+export function loadOutcome(dose: Outcome<number>, c: Calibration = DEFAULT_CALIBRATION, model: LoadModel = DSE_LOAD_MODEL): Outcome<number> {
   return dose.ok ? succeed(model.loadFromDose(dose.value, c), dose.coverage, model.algo) : dose;
 }
