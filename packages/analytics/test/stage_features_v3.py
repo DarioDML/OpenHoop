@@ -1,6 +1,6 @@
-"""Per-epoch inputs of the alternative finished-night stage model (stages.nn-ctx-hmm30s@3), the reference for stagesV3.ts.
+"""Per-epoch inputs of the standard finished-night stage model (stages.nn-ctx-hmm30s@3), the reference for stagesV3.ts.
 
-The model reads the inputs of the standard night model (stage_features.py) plus:
+The model reads the inputs of version 2's night model (stage_features.py) plus:
 - short movements inside each epoch (4),
 - motion, heart rate and variability measures, each against the night itself (20),
 - changes in the beat measures (4),
@@ -33,7 +33,7 @@ MOTION_NAMES = set(MOVE_NAMES + NIGHT_NAMES[:6] + [n for n in CTX_NAMES if n.sta
 
 
 def names():
-    """Input columns in order: hr and motion of the standard model, the new inputs before the beats, the standard beats, the new beat inputs."""
+    """Input columns in order: hr and motion of version 2, the new inputs before the beats, version 2's beats, the new beat inputs."""
     hr, motion, beats = feature_names(False)
     before = hr + motion + MOVE_NAMES + NIGHT_NAMES + CTX_NAMES
     return before, beats + BEAT_NAMES + BEAT_CTX_NAMES
@@ -72,7 +72,7 @@ def percentile90(v):
 
 
 def new_inputs(hr1, motion1, base):
-    """hr1, motion1: 1 Hz values of the night; base: the standard night inputs (features(..., live=False)).
+    """hr1, motion1: 1 Hz values of the night; base: version 2's night inputs (features(..., live=False)).
     Returns (before_beats, after_beats) matrices of the new columns."""
     k_count = len(base)
     hr1, motion1 = hr1[:k_count * EPOCH_S], motion1[:k_count * EPOCH_S]
@@ -136,7 +136,7 @@ def new_inputs(hr1, motion1, base):
 
 
 def assemble(base, before, after):
-    """The model's input row: standard hr and motion, new inputs, standard beats, new beat inputs."""
+    """The model's input row: version 2's hr and motion, new inputs, version 2's beats, new beat inputs."""
     at = len(feature_names(False)[0]) + len(feature_names(False)[1])
     return np.hstack([base[:, :at], before, base[:, at:], after])
 

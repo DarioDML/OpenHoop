@@ -46,7 +46,7 @@ Licence: Open Data Commons Attribution License v1.0 (ODC-By), https://opendataco
 
 The dataset itself is not in this repository. Derived from it:
 
-- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts`, fitted by `packages/analytics/test/train_stages.py`.
+- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts` and `packages/analytics/src/stagesModelV3.ts`, fitted by `packages/analytics/test/train_stages.py` and `packages/analytics/test/train_stages_v3.py`.
 - The validation numbers in `docs/metrics/sleep-stages.md`.
 
 ## The Bitbrain Open Access Sleep (BOAS) dataset
@@ -56,7 +56,7 @@ Licence: CC0 1.0 Universal, as stated in the dataset's `dataset_description.json
 
 The dataset itself is not in this repository. Derived from it:
 
-- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts`, fitted by `packages/analytics/test/train_stages.py`, which reads its finger pulse wave, head motion and consensus stages.
+- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts` and `packages/analytics/src/stagesModelV3.ts`, fitted by `packages/analytics/test/train_stages.py` and `packages/analytics/test/train_stages_v3.py`, which read its finger pulse wave, head motion and consensus stages.
 - The validation numbers in `docs/metrics/sleep-stages.md`.
 
 ## Haaglanden Medisch Centrum sleep staging database
@@ -68,7 +68,7 @@ Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://cre
 
 The dataset itself is not in this repository. Derived from it:
 
-- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts`, fitted by `packages/analytics/test/train_stages.py`, which reads its ECG and stages.
+- The sleep stage coefficients in `packages/analytics/src/stagesModel.ts` and `packages/analytics/src/stagesModelV3.ts`, fitted by `packages/analytics/test/train_stages.py` and `packages/analytics/test/train_stages_v3.py`, which read its ECG and stages.
 - The validation numbers in `docs/metrics/sleep-stages.md`.
 
 ## A Multi-Night Instantaneous Heart Rate and Accelerometry Dataset with EEG Sleep Stage Labels (BIDSleep)

@@ -1,4 +1,4 @@
-"""Fit the alternative finished-night stage model (stages.nn-ctx-hmm30s@3) and write src/stagesModelV3.ts and
+"""Fit the standard finished-night stage model (stages.nn-ctx-hmm30s@3) and write src/stagesModelV3.ts and
 test/fixtures/stages-v3-parity.json.
 
 Data and licences: see stage_data.py. Inputs: see stage_features_v3.py. Not run in CI. Needs numpy and scipy.
@@ -10,7 +10,7 @@ Recipe: one network of 48 hidden units (three averaged) on the inputs, trained o
 its own output bias (dropped from the model), so the headband's scoring habit stays out of it, and its labels count as 15 % uncertain.
 Nights with motion but no beats are also shown once without motion (a fifth of their weight). A second network of 24 hidden units
 reads the first network's log-probabilities over the 20 minutes around each epoch; it is trained on log-probabilities from people
-the first network did not see (four folds). The hidden Markov smoothing and the awake rule are those of the standard model, with
+the first network did not see (four folds). The hidden Markov smoothing and the awake rule are those of version 2, with
 class shares and transitions from sleep-accel and the decoder settings fixed beforehand on held-out HMC and BOAS people.
 """
 import json
