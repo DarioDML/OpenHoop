@@ -27,6 +27,7 @@ const FAILURE_TEXT: Record<InstallFailure, TranslationKey> = {
   'network-off': 'update.fail.network',
   'download-failed': 'update.fail.download',
   'hash-mismatch': 'update.fail.download',
+  'not-ours': 'update.fail.signer',
   'install-failed': 'update.fail.install',
 };
 

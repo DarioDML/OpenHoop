@@ -87,6 +87,17 @@ export function restartedTime(restart: ClockRestart, unixS: number, datedT: numb
   return t > datedT && t <= nowS ? t : null;
 }
 
+/**
+ * Where the next sync can start to add history, or null when that can be anywhere. Records from after a clock restart
+ * are placed after the last dated one, which can be before the newest one that is stored.
+ */
+export async function earliestNewHistory(store: Store, deviceId: number): Promise<number | null> {
+  const newest = (await store.getSyncState(deviceId))?.newestSampleT ?? null;
+  const restart = await loadClockRestart(store, deviceId);
+  if (newest === null || restart === null) return newest;
+  return restart.datedT === null ? null : Math.min(newest, restart.datedT);
+}
+
 /** Gives a stored frame the time it was stored under. `restartOffsetS` comes with its raw chunk. */
 export function placedPacket(packet: Packet, restartOffsetS: number | null): Packet {
   if (restartOffsetS === null || !('unixS' in packet) || packet.unixS <= 0 || packet.unixS >= UNDATED_BEFORE_S) return packet;

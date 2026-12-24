@@ -12,6 +12,7 @@ import {
 import {
   Session,
   deleteDataBefore,
+  earliestNewHistory,
   forgetHistoryProof,
   imuBetween,
   loadClockRestart,
@@ -24,6 +25,7 @@ import {
   syncBandClock,
   syncHistory,
 } from '../src/index';
+import { saveClockRestart } from '../src/clockRestart';
 import type { DeviceRow, SampleRow, Store, SyncResult } from '../src/index';
 import type { Emit, Outgoing } from './fakeTransport';
 import { FakeTransport, VirtualClock, helloBody, historyComplete, rangeBody, reply, token } from './fakeTransport';
@@ -314,6 +316,24 @@ describe('history recorded after the band clock restarted', () => {
     expect(await store.listChunkIds(deviceId)).toEqual([id]);
     await pruneRawBefore(store, deviceId, real + 1);
     expect(await store.listChunkIds(deviceId)).toEqual([]);
+  });
+});
+
+describe('the days that are calculated after a sync', () => {
+  const newestStored = async (t: number): Promise<void> => {
+    await store.setSyncState({ deviceId, lastSyncAt: t, lastEndToken: null, newestSampleT: t, readPage: null, writePage: null, trimPage: null, totalPages: null });
+  };
+  const restarted = { offsetS: -1_000_000_000, bandS: 500, at: BOUGHT_S + 9_000, afterT: null };
+
+  it('go back to where history from after a clock restart can begin', async () => {
+    const t = BOUGHT_S + 5_000;
+    expect(await earliestNewHistory(store, deviceId)).toBeNull();
+    await newestStored(t);
+    expect(await earliestNewHistory(store, deviceId)).toBe(t);
+    await saveClockRestart(store, deviceId, { ...restarted, datedT: t - 3_000 });
+    expect(await earliestNewHistory(store, deviceId)).toBe(t - 3_000);
+    await saveClockRestart(store, deviceId, { ...restarted, datedT: null });
+    expect(await earliestNewHistory(store, deviceId)).toBeNull();
   });
 });
 

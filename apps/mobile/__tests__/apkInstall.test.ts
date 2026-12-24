@@ -25,6 +25,8 @@ function deps(overrides: Partial<InstallDeps> = {}): InstallDeps & { removed: st
     download: async (url) => (url.endsWith(APK_NAME) ? 'file:///cache/updates/OpenHoop-android.apk' : 'file:///cache/updates/SHA256SUMS.txt'),
     readText: async () => `${GOOD}  ${APK_NAME}\n${'d'.repeat(64)}  OpenHoop-ios-unsigned.ipa\n`,
     sha256: async () => GOOD,
+    ownIdentity: () => ({ packageName: 'app.openhoop', certificates: ['aa'] }),
+    inspect: async () => ({ packageName: 'app.openhoop', certificates: ['aa'] }),
     remove: async (uri) => {
       removed.push(uri);
     },
@@ -52,6 +54,25 @@ describe('installUpdate', () => {
     expect(await installUpdate(release(), d, (f) => progress.push(f))).toEqual({ ok: true });
     expect(d.opened).toEqual(['file:///cache/updates/OpenHoop-android.apk']);
     expect(d.removed).toEqual(['file:///cache/updates/SHA256SUMS.txt']);
+  });
+
+  it.each([
+    ['another signer', { packageName: 'app.openhoop', certificates: ['bb'] }],
+    ['an extra signer', { packageName: 'app.openhoop', certificates: ['aa', 'bb'] }],
+    ['no signer', { packageName: 'app.openhoop', certificates: [] }],
+    ['another package', { packageName: 'app.other', certificates: ['aa'] }],
+    ['no readable package', null],
+  ])('deletes a download with %s and never opens the installer', async (_, identity) => {
+    const d = deps({ inspect: async () => identity });
+    expect(await installUpdate(release(), d, () => undefined)).toEqual({ ok: false, reason: 'not-ours' });
+    expect(d.opened).toEqual([]);
+    expect(d.removed).toContain('file:///cache/updates/OpenHoop-android.apk');
+  });
+
+  it('installs nothing when the app cannot read its own signer', async () => {
+    const d = deps({ ownIdentity: () => null });
+    expect(await installUpdate(release(), d, () => undefined)).toEqual({ ok: false, reason: 'not-ours' });
+    expect(d.opened).toEqual([]);
   });
 
   it('compares hashes without caring about case', async () => {
