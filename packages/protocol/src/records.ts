@@ -1,4 +1,4 @@
-import { ByteReader, viewOf } from './bytes';
+import { ByteReader } from './bytes';
 import { maxOf, offsetOf, readValue, relOf, schema, spec } from './schema';
 import { float32Unchecked, int16Unchecked, uint16Unchecked } from './uncheckedReads';
 
@@ -248,7 +248,7 @@ function decodeBiometricRaw(raw: Uint8Array, bodyEnd: number): RecordBody {
 
 function decodeOptical(raw: Uint8Array): RecordBody {
   const r = new ByteReader(raw, raw.length - 4);
-  const view = viewOf(raw);
+  const { view } = r;
   r.require(0, OPT_HEADERS_END);
   const { slotARel, slotBRel } = schema.optical;
   const blocks: OpticalBlock[] = [];

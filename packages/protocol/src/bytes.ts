@@ -124,7 +124,8 @@ export function float32At(bytes: Uint8Array, offset: number): number {
 /** Reads up to `end`, so that a trailer such as a checksum cannot be read as data. */
 export class ByteReader {
   readonly length: number;
-  private readonly view: DataView;
+  /** Ends where the reader ends, for a run of reads that `require` has checked as a whole. */
+  readonly view: DataView;
 
   constructor(
     private readonly raw: Uint8Array,
