@@ -5,7 +5,7 @@
 # OpenHoop
 
 **Your band. Your phone. Your numbers.**<br>
-OpenHoop reads a WHOOP 5.0 or MG and works out sleep, HRV, readiness and load on the phone itself, and shows you how.<br>
+OpenHoop is an open-source, local-first app for the WHOOP 5.0 and MG. It reads the band over Bluetooth, works out sleep, HRV, readiness and load on the phone itself, and shows you how.<br>
 No account, no server, no subscription.
 
 [![CI](https://github.com/DarioDML/OpenHoop/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/DarioDML/OpenHoop/actions/workflows/ci.yml)
@@ -13,7 +13,7 @@ No account, no server, no subscription.
 [![Android and iPhone](https://img.shields.io/badge/platform-Android%20%C2%B7%20iPhone-3557B7)](docs/install.md)
 [![No telemetry](https://img.shields.io/badge/telemetry-none-3557B7)](PRIVACY.md)
 
-[Install](#install) · [What it does](#what-it-does) · [How each number is made](docs/metrics.md) · [Try it without a band](#try-it-without-a-band) · [Ask a question](https://github.com/DarioDML/OpenHoop/discussions)
+[Install](#install) · [What it does](#what-it-does) · [What works today](#what-works-today) · [How each number is made](docs/metrics.md) · [Try it without a band](#try-it-without-a-band) · [Ask a question](https://github.com/DarioDML/OpenHoop/discussions)
 
 <img src="assets/openhoop.webp" width="800" alt="The app on an iPhone in dark mode as its history grows, one dot for each night. Day 1: Readiness counts the nights it still needs and HRV has no usual range yet. Day 9: the first Readiness score, and each night compared with your usual range. Week 5: a seven-day HRV trend against your normal. Year 1: after two nights with faster breathing and warmer skin, Readiness is low and What stood out says why; then sleep, a strength set with its rest timer, workouts found on their own, the alarm, widgets, the PDF report, the coach that stays off until you allow it, and the You and settings menu, where by default nothing leaves the phone. December: the year story, told from your own nights.">
 
@@ -56,6 +56,31 @@ The [full list, with the known limits](docs/features.md).
 
 OpenHoop has its own scores and does not reproduce the vendor's. Every value carries a level that says how it relates to the vendor's version, and shows the reason instead of a number when the data does not support one. [How each number is made.](docs/metrics.md)
 
+## What works today
+
+*Implemented* means it is in the app or the command line and covered by the tests. It does not mean it was tried on every band and phone: that is in [the status note above](#openhoop) and [provenance.md](docs/provenance.md). *Experimental* means built, but not yet shown to work where it matters. *Not yet* links the open issue.
+
+| Feature | Status | Code |
+| --- | --- | --- |
+| History sync that stores a chunk before acknowledging it | Implemented | [`packages/core/src/sync.ts`](packages/core/src/sync.ts) |
+| Sleep, HRV, Readiness and Load, [with the formulas](docs/ALGORITHMS.md) | Implemented | [`packages/analytics`](packages/analytics/src) |
+| Live heart rate | Implemented | [`packages/core/src/live.ts`](packages/core/src/live.ts) |
+| Band alarm; smart wake on Android | Implemented | [`apps/mobile/src/data/smartWake.ts`](apps/mobile/src/data/smartWake.ts) |
+| Activities, GPS routes, strength sessions | Implemented | [`packages/core/src/activities.ts`](packages/core/src/activities.ts), [`strength.ts`](packages/core/src/strength.ts) |
+| Raw ECG trace on the MG, never interpreted | Implemented | [`packages/core/src/ecg.ts`](packages/core/src/ecg.ts) |
+| Encrypted database, export, passphrase backup | Implemented | [`apps/mobile/src/data`](apps/mobile/src/data) |
+| Health Connect; Apple Health (needs a paid Apple developer account) | Implemented | [`healthConnectSync.ts`](apps/mobile/src/data/healthConnectSync.ts), [`appleHealthApi.ts`](apps/mobile/src/data/appleHealthApi.ts) |
+| Widgets, Strava upload, coach with your own API key | Implemented | [`widgets`](apps/mobile/src/widgets), [`strava`](apps/mobile/src/strava), [`coach`](apps/mobile/src/coach) |
+| Command line with a simulated band | Implemented | [`apps/cli`](apps/cli), [`packages/sim`](packages/sim) |
+| Laptop Bluetooth (run on Windows; macOS and Linux not tested) | Experimental | [`packages/ble-node`](packages/ble-node) |
+| Background sync on iPhone | Experimental | [`modules/smart-wake/ios`](apps/mobile/modules/smart-wake/ios) |
+| Smart wake on iPhone (never tried on a real iPhone) | Experimental | [`modules/smart-wake/ios`](apps/mobile/modules/smart-wake/ios) |
+| Skin temperature corrected with the second sensor, a calculation you can choose | Experimental | [`temperature.ts`](packages/analytics/src/temperature.ts) |
+| Optional account with encrypted backup | Not yet ([#28](https://github.com/DarioDML/OpenHoop/issues/28)) | |
+| Community plug-in | Not yet ([#23](https://github.com/DarioDML/OpenHoop/issues/23)) | |
+
+**Bands:** used with one MG on firmware 50.43.2.0 and one WHOOP 5.0, on one Android phone. WHOOP 4.0 and other devices are not supported. A band on firmware 50.43 or later is reported to give its history only while its vendor certificate lasts, and OpenHoop cannot change that ([the data lock](docs/band.md#the-data-lock)).
+
 ## Small experiments
 
 Things we found while checking the numbers, with the data and the script next to them:
@@ -75,7 +100,7 @@ Nederlands: [OpenHoop installeren](docs/install.nl.md).
 
 ### Try it without a band
 
-On a laptop with Node 22.13 or newer, the simulated band fills a database and prints the days:
+You need Git and Node 22.13 or newer, no hardware. On a laptop, the simulated band fills a database and prints the days:
 
 ```
 git clone https://github.com/DarioDML/OpenHoop && cd OpenHoop && npm install
@@ -83,20 +108,28 @@ npm run openhoop -- sim --days 9 --db ./openhoop-data/demo.db
 npm run openhoop -- days --db ./openhoop-data/demo.db
 ```
 
-Readiness appears after seven complete nights, because it compares a night with your own earlier ones. [More commands.](docs/building.md)
+Readiness appears after seven complete nights, because it compares a night with your own earlier ones. The data is synthetic, and the database the command line writes is not encrypted. [More commands.](docs/building.md)
+
+To run the tests of the packages and the command line, also without a band:
+
+```
+npm test
+```
+
+The app has its own tests; [CONTRIBUTING.md](CONTRIBUTING.md) has every check.
 
 ## Privacy
 
-Nothing leaves the phone unless you ask for it. There is no telemetry. Network access is off until you switch on one feature (coach, maps or Strava), and then goes only to that feature's fixed address. Details in [PRIVACY.md](PRIVACY.md).
+Nothing leaves the phone unless you ask for it. There is no telemetry. Network access is off until you switch it on, feature by feature (coach, reading lab reports with Claude, maps, Strava or update checks), and then goes only to that feature's fixed addresses. Details in [PRIVACY.md](PRIVACY.md).
 
 ## Documentation
 
 | For | Read |
 | --- | --- |
 | Using it | [Features](docs/features.md) · [Install](docs/install.md) · [The band](docs/band.md) · [Integrations](docs/integrations.md) · [Your own AI assistant](docs/ai-assistant.md) |
-| Understanding the numbers | [Metrics](docs/metrics.md) · [Evidence](docs/evidence.md) · [Levels](docs/metrics/levels.md) |
-| Building it | [Building](docs/building.md) · [Releasing](docs/releasing.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) |
-| The protocol | [Provenance](docs/provenance.md): the source and test status of every fact |
+| Understanding the numbers | [Metrics](docs/metrics.md) · [Algorithms](docs/ALGORITHMS.md) · [Evidence](docs/evidence.md) · [Levels](docs/metrics/levels.md) |
+| Building it | [Architecture](docs/ARCHITECTURE.md) · [Building](docs/building.md) · [Releasing](docs/releasing.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) |
+| The protocol | [BLE protocol](docs/BLE_PROTOCOL.md): frames, records and sync · [Provenance](docs/provenance.md): the source and test status of every fact |
 | The rules | [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Legal](LEGAL.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) |
 
 ## Help out
