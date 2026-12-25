@@ -1,10 +1,12 @@
 <div align="center">
 
-<h1><picture><source media="(max-width: 600px)" srcset="assets/readme/hero-phone.webp"><img src="assets/readme/hero.webp" width="100%" alt="OpenHoop, the band app that shows its work. Open source, for WHOOP 5.0 and MG. Three scores from the demo band, each with how it is made: Sleep score 90, the sleep you got against the sleep you needed and how regular, sleepNeed.ts. Readiness 16, low: HRV, resting heart rate and sleep against your last 28 nights, readiness.ts. Load 13 of 100: every minute of heart rate, weighted by how hard it was, load.ts."></picture></h1>
+<picture><source media="(max-width: 600px)" srcset="assets/readme/hero-phone.webp"><img src="assets/readme/hero.webp" width="100%" alt="The band app that shows its work. Three scores from the demo band, each with how it is made and the file that makes it. Sleep score 90: how much of your sleep need you met, and how regular your times were. Readiness 16, low: HRV, resting heart rate and sleep, against up to 28 earlier nights. Load 13 of 100: minutes of heart rate, weighted by how hard they were."></picture>
 
-OpenHoop reads your band over Bluetooth and works out sleep, HRV, readiness and load on the phone itself.<br>
-**Open any score to see how it was made, from what, and how certain it is.**<br>
-Free and open source. No account, no server, no subscription.
+# OpenHoop
+
+OpenHoop reads a WHOOP 5.0 or MG band over Bluetooth and works out your sleep, heart rate variability (HRV), readiness and load on the phone itself.
+**Open any score to see how it was made, from what, and how certain it is.**
+No account, no server, no subscription.
 
 [![CI](https://github.com/DarioDML/OpenHoop/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/DarioDML/OpenHoop/actions/workflows/ci.yml)
 [![Stars](https://img.shields.io/github/stars/DarioDML/OpenHoop?color=3557B7)](https://github.com/DarioDML/OpenHoop/stargazers)
@@ -27,7 +29,7 @@ Free and open source. No account, no server, no subscription.
 <summary><b>More screens:</b> Today, Load, backup and settings</summary>
 <br>
 
-| <img src="assets/screenshots/today.png" width="180" alt="Today, with the three scores, the morning brief and what stood out"> | <img src="assets/screenshots/load.png" width="180" alt="Load, 64 of 100, with the target for the day"> | <img src="assets/screenshots/copy.png" width="180" alt="Backup and files, with a locked copy, import and export"> | <img src="assets/screenshots/you.png" width="180" alt="You and settings, one searchable menu"> |
+| <img src="assets/screenshots/today.png" width="180" alt="Today, with the three scores, the morning brief and what stood out"> | <img src="assets/screenshots/load.png" width="180" alt="Load, 64 of 100, with the target for the day"> | <img src="assets/screenshots/copy.png" width="180" alt="Backup and files, to make, check or put back a locked copy and to import or export data"> | <img src="assets/screenshots/you.png" width="180" alt="You and settings, one searchable menu"> |
 | :---: | :---: | :---: | :---: |
 | Today | Load, 0 to 100 | Copy of your data | You & settings |
 
@@ -35,39 +37,39 @@ Free and open source. No account, no server, no subscription.
 
 **From the first morning to a year of nights**, in under a minute:
 
-<a href="assets/openhoop.webp"><picture><source media="(max-width: 600px)" srcset="assets/readme/film-poster.webp"><img src="assets/openhoop.webp" width="100%" alt="The app on an iPhone in dark mode as its history grows, one dot for each night. Day 1: Readiness counts the nights it still needs and HRV has no usual range yet. Day 9: the first Readiness score, and each night compared with your usual range. Week 5: a seven-day HRV trend against your normal. Year 1: after two nights with faster breathing and warmer skin, Readiness is low and What stood out says why; then sleep, a strength set with its rest timer, workouts found on their own, the alarm, widgets, the PDF report, the coach that stays off until you allow it, and the You and settings menu, where by default nothing leaves the phone. December: the year story, told from your own nights."></picture></a>
+<a href="assets/openhoop.webp"><picture><source media="(max-width: 600px)" srcset="assets/readme/film-poster.webp"><img src="assets/openhoop.webp" width="100%" alt="The app on an iPhone in dark mode as its history grows, one dot for each night. Day 1: Readiness counts the nights it still needs and HRV has no usual range yet. Day 9: the first Readiness score, and each night compared with your usual range. Week 5: a seven-day HRV trend against your normal. Year 1: after two nights with faster breathing and warmer skin, Readiness is low, and What stood out shows both changes; then sleep, a strength set with its rest timer, workouts found on their own, the alarm, widgets, the PDF report, the coach that stays off until you allow it, and the You and settings menu, where by default nothing leaves the phone. December: the year story, told from your own nights."></picture></a>
 
 <sub>Every screen on this page comes from the demo band, with invented data.</sub>
 
 ## Why it is different
 
-- **It shows its work.** Every score comes with its method and the studies behind it. Two ways to calculate something? Compare them on your own nights and pick one.
+- **It shows its work.** Each score says how it was calculated. The docs list the sources, the studies behind them and the choices we made ourselves. Two ways to calculate something? Compare them on your own nights and pick one.
 - **It says "I don't know".** When a night has too little data, you get the reason instead of a guess.
-- **It compares you with you.** A night is set against your own earlier nights, not against other people.
+- **It compares you with you.** Readiness and What stood out look at your own earlier nights, not at other people.
 - **It lets you hide the scores.** Stealth mode keeps recording while you find out how you feel first.
 - **It gives your data back.** Encrypted on the phone, and you can take all of it out, down to your sleep stage for every 30 seconds.
 
+> [!TIP]
+> Like where this is going? **Star the repository** to find it again, or choose **Watch → Custom → Releases** to hear about new versions. A star also helps other band owners find it.
+
 ### Checked against a sleep lab, misses included
 
-The sleep stage model was run on 31 public nights that a sleep lab had scored, each time on a person it had not been trained on:
+A sleep lab scored 31 nights of 31 people. The sleep stage model was run on each of them after training without that person:
 
 | | Sleep lab | OpenHoop |
 | --- | ---: | ---: |
-| Same stage, in 24,498 pieces of 30 seconds | | **74 %** |
-| Deep sleep a night | 57 min | **70 min**, too much |
+| Same stage, over 24,498 stretches of 30 seconds | | **74 %** |
+| Average deep sleep a night | 57 min | **70 min**, too much |
 
 Those people wore another watch. On a WHOOP band the stages are still untested. [All results and where they fall short.](docs/metrics/sleep-stages.md)
 
-[How each number is made](docs/metrics.md) · [The studies](docs/evidence.md) · [An experiment: typing on a keyboard throws off a watch's heart rate](docs/findings/typing-heart-rate.md)
-
-> [!TIP]
-> Want to follow where this goes? **Star the repository** to find it again, or choose **Watch → Custom → Releases** to hear about new versions. A star also helps other band owners find it.
+[How each number is made](docs/metrics.md) · [The studies](docs/evidence.md) · An experiment with 21 people: [typing on a keyboard throws off a smartwatch's heart rate](docs/findings/typing-heart-rate.md), typing on a phone does not
 
 ## Try it without a band
 
 **On your phone:** [install the app](docs/install.md) and choose the demo band.
 
-**On a laptop:** a simulated band speaks the real protocol. With Git and Node 22.13, 24.3 or 26 and newer (not 23 or 25), this takes a minute or two:
+**On a laptop:** a simulated band speaks the real protocol. With Git and Node 22.13, 24.3 or 26 and newer (not 23 or 25), this takes a minute or two. Planning to contribute? Fork the repository first and clone your fork instead.
 
 ```
 git clone --depth 1 https://github.com/DarioDML/OpenHoop
@@ -91,13 +93,15 @@ Missing values and flags:
   2026-12-25  flag: partial-day
 ```
 
-Readiness starts after seven complete nights, because it compares a night with your own earlier ones. Until then the table says why it is missing. The data is synthetic, and the database the command line writes is not encrypted.
+Readiness starts after seven complete nights, because it compares a night with your own earlier ones. Until then the table says why it is missing. The command line shows Load from 0 to 21; the app shows the same value from 0 to 100. The data is synthetic, and the database the command line writes is not encrypted.
 
 More to try: `npm run openhoop -- triage --sim` holds a whole conversation with the simulated band, and [`decode`](docs/PROTOCOL.md#try-it-without-a-band) takes one Bluetooth frame apart. [All commands.](docs/building.md)
 
+<a id="help-out"></a>
+
 ## Contribute
 
-**Your first pull request is in that table.** It shows Load from 0 to 21, while the app shows 0 to 100. [Issue #331](https://github.com/DarioDML/OpenHoop/issues/331) says where to look and when it is done. No band needed.
+**Your first pull request is in that table.** Make its Load column show 0 to 100, as the app does: [issue #331](https://github.com/DarioDML/OpenHoop/issues/331) says where to look and when it is done. No band needed.
 
 | You like | Start here |
 | --- | --- |
@@ -114,6 +118,8 @@ Thank you to everyone who sent code:
 
 <a href="https://github.com/DarioDML/OpenHoop/graphs/contributors"><img src="https://contrib.rocks/image?repo=DarioDML/OpenHoop" alt="Profile pictures of the people who contributed code to OpenHoop"></a>
 
+<a id="does-it-work-with-my-band"></a>
+
 ## Will my band work?
 
 > [!WARNING]
@@ -128,7 +134,7 @@ Thank you to everyone who sent code:
 | WHOOP 4.0 | Not supported yet. **[Help wanted](https://github.com/DarioDML/OpenHoop/issues/359)** from somebody who has one |
 | WHOOP 3.0 and older | Not supported |
 | Android 8.0 or later | Used every day on one phone. **Other phones wanted** |
-| iPhone, iOS 16.4 or later | Pairing and syncing with the app open work on one real iPhone; background sync is still being tested. **Reports wanted** |
+| iPhone, iOS 16.4 or later | Checked on simulated iPhones and on one real iPhone, installed with SideStore. Pairing and syncing with the app open work; background sync is still being tested. **Reports wanted** |
 | Laptop command line | Windows. **macOS and Linux wanted**: not tried with a real band |
 | No band | The demo band in the app and the simulated band on a laptop need no hardware |
 
@@ -136,11 +142,9 @@ Thank you to everyone who sent code:
 
 ## Install
 
-| | |
-| --- | --- |
-| Android | [Install the APK](docs/install.md#android) |
-| iPhone | [Sign and install the IPA yourself](docs/install.md#iphone) |
-| No band yet | Choose the demo band in the app, or run the [simulated band on a laptop](#try-it-without-a-band) |
+- **Android:** [install the APK](docs/install.md#android)
+- **iPhone:** [sign and install the IPA yourself](docs/install.md#iphone)
+- **No band yet:** choose the demo band in the app, or run the [simulated band on a laptop](#try-it-without-a-band)
 
 Nederlands: [OpenHoop installeren](docs/install.nl.md).
 
@@ -179,10 +183,10 @@ OpenHoop has its own scores and does not reproduce the vendor's. Some constants 
 | Cost | Free, no paid tier | [A membership](https://www.whoop.com/us/en/membership/) |
 | Without a membership | The app keeps working, but on recent firmware the band stops giving history when [its certificate runs out](docs/band.md#the-data-lock). Live heart rate stays | WHOOP [no longer collects, uploads or analyses your data](https://support.whoop.com/s/article/Canceling-Your-Membership?language=en_US) |
 | Where the numbers are made | On your phone | With WHOOP, after an upload |
-| Getting your data out | The whole database, one CSV per main table, or JSON, on the phone at any time | [CSV files by email](https://support.whoop.com/s/article/How-to-Export-Your-Data) |
+| Getting your data out | The whole database, one CSV per main table, or JSON, on the phone at any time | [CSV files, through a link by email](https://support.whoop.com/s/article/How-to-Export-Your-Data) |
 | How a score is made | [Method, studies and source code](docs/metrics.md) | The vendor's own scores |
 | Firmware updates for the band | Never | Yes |
-| Bands it was tried on | Two | All of them |
+| Bands | Tried on one MG and one 5.0 | The app from the maker of the band |
 | Install | An APK, or an IPA you sign yourself | App stores |
 
 The scores are not the same and are not meant to be. If you want the vendor's scores, support and updates, the official app is the better choice.
@@ -203,13 +207,15 @@ flowchart LR
   db --> cli["Command line<br/>apps/cli"]
 ```
 
-The band gives each stretch of history once. OpenHoop therefore stores a stretch before it tells the band that it has it. The raw frames are kept too, so a better decoder can read them again; you can choose to remove older ones. In the app, anything from before the date you say the band became yours is never stored.
+The band removes history once it is told that it arrived. OpenHoop therefore stores a stretch before it confirms it. The raw frames are kept too, so a better decoder can read them again; you can choose to remove older ones. When the app syncs, it throws away band records from before the date you say you started wearing the band.
 
 The parts that read bytes and compute scores have no dependencies, run without a phone and are tested without a band. [Architecture](docs/ARCHITECTURE.md) has the longer version.
 
 ## Privacy
 
-Nothing leaves the phone unless you ask for it. There is no telemetry. Network access is off until you switch on one feature (update checks, coach, reading lab reports with Claude, maps or Strava), and then goes only to the fixed addresses that [PRIVACY.md](PRIVACY.md) lists for that feature. The database on the phone is encrypted; files you export are not, so keep those somewhere safe.
+There is no telemetry, and the app makes no network request until you allow it. Each online feature (update checks, coach, reading lab reports with Claude, maps, Strava) has its own switch and goes only to the fixed addresses that [PRIVACY.md](PRIVACY.md) lists. Some, such as automatic Strava sharing, then work by themselves. Links open in your browser: a prefilled problem report reaches GitHub when it opens, before you submit it.
+
+The database on the phone is encrypted. Files you export are not, so keep those somewhere safe.
 
 ## Documentation
 
