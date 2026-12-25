@@ -39,7 +39,7 @@ Dependencies point one way: `protocol` and `analytics` depend on nothing here, `
 
 ## Automatic builds
 
-`CI` (`.github/workflows/ci.yml`) runs on every pull request and is the only check a merge waits for. Its tests are split over several runners; the `Packages and CLI` and `Mobile app` checks pass when all their parts pass. On pull requests, both `CI` and `App builds` also publish interactive verification reports, scoring diffs, and Android/iOS screenshot galleries directly to GitHub's **Pull Request Artifacts** tab — see [Pull Request Artifacts](pr-artifacts.md).
+`CI` (`.github/workflows/ci.yml`) runs on every pull request and is the only check a merge waits for. A pull request runs only the parts its files can affect (`scripts/ci/affected.mjs`); the `Packages and CLI` and `Mobile app` checks pass when every part passed or was not needed. On pull requests, both `CI` and `App builds` also publish interactive verification reports, scoring diffs, and Android/iOS screenshot galleries directly to GitHub's **Pull Request Artifacts** tab — see [Pull Request Artifacts](pr-artifacts.md).
 
 The `App builds` workflow (`.github/workflows/apps.yml`) builds the Android APK and runs the iOS check (`.github/workflows/ios.yml`, see [How iOS is checked](#how-ios-is-checked)). How much it does depends on why it runs:
 
