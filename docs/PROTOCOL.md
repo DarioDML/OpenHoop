@@ -151,10 +151,13 @@ Our own checks come from one MG on firmware 50.43.2.0 and a WHOOP 5.0. Many rows
 - The body of the clock commands 10 and 146, and of commands 3 and 160.
 - `triage` from a laptop with macOS or Linux. Only Windows was tried.
 
+### WHOOP 4.0 **[HELP WANTED]**
+
+It uses another Bluetooth service and another frame header, and OpenHoop has no code for it yet. We do not have one. [Issue #359](https://github.com/DarioDML/OpenHoop/issues/359) has what is known and the steps.
+
 ### Outside this project
 
 - **The data lock.** OpenHoop does not work around it and takes no contributions that capture, replay or forge a certificate. [What the lock does](band.md#the-data-lock) is documented.
-- **WHOOP 4.0.** It uses another Bluetooth service and OpenHoop has no code for it. Start a [discussion](https://github.com/DarioDML/OpenHoop/discussions) before you build anything.
 - **Vendor material.** No code, firmware, or files from the vendor's app.
 
 ## Report a finding
