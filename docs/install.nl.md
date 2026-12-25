@@ -12,7 +12,7 @@ De app heeft geen account nodig en verstuurt niets. Alles blijft op je telefoon.
 
 Heb je nog geen band, of wil je eerst rondkijken: kies in de app de **demoband**. Die doet alsof er een band verbonden is.
 
-**Installeer de officiële WHOOP-app niet** naast OpenHoop. Die kan de firmware van de band bijwerken, en vanaf firmware 50.43 geeft de band zijn geschiedenis niet meer vrij. Meer daarover staat in [The band](band.md#the-data-lock) (Engels).
+**Installeer de officiële WHOOP-app niet** naast OpenHoop. Die kan de firmware van de band bijwerken, en met recente firmware geeft de band zijn geschiedenis alleen vrij zolang hij een geldig certificaat van WHOOP heeft. Meer daarover staat in [The band](band.md#the-data-lock) (Engels).
 
 ## Android
 

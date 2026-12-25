@@ -1,5 +1,24 @@
 # The band
 
+Looking for a band? Start with [Which band should I buy?](buying.md)
+
+## What was tried
+
+| Band or phone | State |
+| --- | --- |
+| WHOOP MG, firmware 50.43.2.0 | Works. This is the band OpenHoop is made with, and most checks were done on it |
+| WHOOP 5.0 | On the one we tried, pairing, live heart rate, battery and a full history sync worked; later it stopped giving history. **More reports wanted** |
+| A band whose certificate has run out | Live heart rate only, no history. [Why](#the-data-lock) |
+| Other 5.0 and MG firmware | Not tried. **Reports wanted** |
+| WHOOP 4.0 | Not supported yet. **[Help wanted](https://github.com/DarioDML/OpenHoop/issues/359)** from somebody who has one |
+| WHOOP 3.0 and older | Not supported |
+| Android 8.0 or later | Used every day on one phone. **Other phones wanted** |
+| iPhone, iOS 16.4 or later | Checked on simulated iPhones and on one real iPhone, installed with SideStore. Pairing and syncing with the app open work; background sync is still being tested. **Reports wanted** |
+| Laptop command line | Windows. **macOS and Linux wanted**: not tried with a real band |
+| No band | The demo band in the app and the simulated band on a laptop need no hardware |
+
+[Tell us how yours does](https://github.com/DarioDML/OpenHoop/issues/new?template=band-report.yml), even if it never connected. [Which protocol facts were verified on the band, row by row.](provenance.md)
+
 ## The data lock
 
 The band can withhold its history unless it holds a certificate signed by the vendor. OpenHoop does not and will not bypass this: it never tries to capture, replay or forge that certificate, and the commands involved cannot be built in the code. Live heart rate over the standard Bluetooth heart rate profile keeps working on a locked band. The row on the firmware 50.43 data lock in [provenance.md](provenance.md) has the source.
