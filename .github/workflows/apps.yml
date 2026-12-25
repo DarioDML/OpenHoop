@@ -149,6 +149,9 @@ jobs:
     defaults:
       run:
         working-directory: apps/mobile
+    env:
+      # What every test build compiles, so that one cached APK serves master, which ships arm64 only, and pull requests.
+      TEST_ABIS: arm64-v8a,x86_64
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -164,21 +167,141 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Install workspace packages the app imports by path
         run: npm ci --ignore-scripts
         working-directory: .
       - run: npm ci
       - run: npx expo prebuild --platform android --clean --no-install
+      # A release never reads or writes this cache: it compiles everything from source.
+      - name: Key the native side
+        if: env.RELEASE_BUILD != 'true'
+        run: |
+          # What the C++ is built from. The app version sits in build.gradle too, but it does not reach the C++.
+          cpp=$({
+            grep -hvE '^ *version(Code|Name) ' android/build.gradle android/settings.gradle android/app/build.gradle
+            cat android/gradle.properties android/gradle/wrapper/gradle-wrapper.properties package.json package-lock.json "$GITHUB_WORKSPACE/.github/workflows/apps.yml"
+            find modules react-native.config.js -regextype posix-extended -type f ! -path '*/ios/*' -regex '.*(\.(c|cc|cpp|cxx|h|hpp|cmake)|/CMakeLists\.txt|react-native\.config\.js)' -print0 2>/dev/null | sort -z | xargs -0 -r sha256sum
+          } | sha256sum | cut -c1-16)
+          native="${{ hashFiles('apps/mobile/android/**', 'apps/mobile/modules/**', 'apps/mobile/buzz-addon/**', 'apps/mobile/plugins/**', 'apps/mobile/assets/**', 'apps/mobile/app.json', 'apps/mobile/app.config.ts', 'apps/mobile/react-native.config.js') }}"
+          echo "CPP_KEY=android-apk-v1-$cpp-" >> "$GITHUB_ENV"
+          echo "NATIVE_KEY=android-apk-v1-$cpp-$native" >> "$GITHUB_ENV"
+          echo "JS_KEY=$(git -C "$GITHUB_WORKSPACE" ls-tree HEAD apps/mobile packages package.json package-lock.json | sha256sum | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/metro-cache"
+          echo "EXPO_METRO_CACHE_RESTORE_DIR=$RUNNER_TEMP/native-apk/metro-cache" >> "$GITHUB_ENV"
+          echo "EXPO_METRO_CACHE_OUTPUT_DIR=$RUNNER_TEMP/metro-cache" >> "$GITHUB_ENV"
+      - name: Restore APKs with the same native side
+        id: native
+        if: env.RELEASE_BUILD != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/native-apk
+          key: ${{ env.NATIVE_KEY }}
+          # The same C++ inputs still give the compiled libraries, any older APK still gives the Metro cache.
+          restore-keys: |
+            ${{ env.CPP_KEY }}
+            android-apk-v1-
+      # Read-only after a cache hit: that run touches few Gradle files, and saving would drop the rest from the cache.
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/master' || steps.native.outputs.cache-hit == 'true' }}
+      # React Native's template gives Gradle 2 GB, sized for a laptop. R8 is about 15% faster with 6 GB, and its output is the same.
+      # The Kotlin daemon copies Gradle's heap unless told otherwise, and 16 GB does not hold both.
+      - run: printf '%s\n' 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g' 'kotlin.daemon.jvmargs=-Xmx2g' >> ~/.gradle/gradle.properties
       - name: Mark test builds
         if: env.RELEASE_BUILD != 'true'
         run: echo "::warning::This APK is signed with the public debug key. Use it for testing only."
+      - name: Put this commit's JavaScript in the restored APK
+        id: swap
+        if: steps.native.outputs.cache-hit == 'true'
+        run: |
+          set -o pipefail
+          cached="$RUNNER_TEMP/native-apk"
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          mkdir -p "$(dirname "$apk")" buzz-addon/build/outputs/apk/release
+          cp "$cached/app-release.apk" "$apk"
+          cp "$cached/buzz-addon-release.apk" buzz-addon/build/outputs/apk/release/
+          if [ "$(cat "$cached/js-key")" != "$JS_KEY" ]; then
+            # The commands and paths of createBundleReleaseJsAndAssets, because the bytecode holds a hash of its source, map name included.
+            bundle=android/app/build/generated/assets/react/release/index.android.bundle
+            map=android/app/build/intermediates/sourcemaps/react/release/index.android.bundle.packager.map
+            res=android/app/build/generated/res/react/release
+            mkdir -p "$(dirname "$bundle")" "$(dirname "$map")" "$res"
+            npx expo export:embed --platform android --dev false --reset-cache --entry-file index.ts \
+              --bundle-output "$bundle" --assets-dest "$res" --sourcemap-output "$map" --minify false
+            if ! (cd "$res" && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) | cmp - "$cached/js-resources"; then
+              echo "::notice::The images or fonts of the JavaScript changed, so the APK is built in full."
+              exit 0
+            fi
+            hermes=$(dirname "$(node -p "require.resolve('hermes-compiler/package.json', { paths: [require.resolve('react-native/package.json')] })")")
+            mkdir -p "$RUNNER_TEMP/swap/assets"
+            "$hermes/hermesc/linux64-bin/hermesc" -w -emit-binary -max-diagnostic-width=80 \
+              -out "$RUNNER_TEMP/swap/assets/index.android.bundle" "$bundle" -O -output-source-map
+            (cd "$RUNNER_TEMP/swap" && zip -q -X -0 "$GITHUB_WORKSPACE/apps/mobile/$apk" assets/index.android.bundle)
+          fi
+          echo "done=true" >> "$GITHUB_OUTPUT"
       - name: Build release APK
+        id: build
+        if: steps.swap.outputs.done != 'true'
         working-directory: apps/mobile/android
         env:
           OPENHOOP_UNSIGNED_RELEASE: ${{ env.RELEASE_BUILD == 'true' && '1' || '' }}
+          ABIS: ${{ env.RELEASE_BUILD == 'true' && needs.plan.outputs.abis || env.TEST_ABIS }}
+          REUSE_LIBRARIES: ${{ env.RELEASE_BUILD != 'true' && env.CPP_KEY != '' && startsWith(steps.native.outputs.cache-matched-key, env.CPP_KEY) }}
+        run: |
+          if [ "$REUSE_LIBRARIES" != true ]; then
+            ./gradlew assembleRelease --build-cache "-PreactNativeArchitectures=$ABIS"
+            exit 0
+          fi
+          echo "allprojects { tasks.configureEach { if (name ==~ /(configure|build)CMake.*/) enabled = false } }" > "$RUNNER_TEMP/no-cmake.gradle"
+          ./gradlew assembleRelease --build-cache "-PreactNativeArchitectures=$ABIS" --init-script "$RUNNER_TEMP/no-cmake.gradle"
+          python3 - "$RUNNER_TEMP/native-apk" app/build/outputs/apk/release/app-release.apk <<'PY'
+          import sys, zipfile
+          cached, apk = sys.argv[1:3]
+          with open(f'{cached}/cmake-libraries', encoding='utf-8') as f:
+              wanted = f.read().split()
+          with zipfile.ZipFile(f'{cached}/app-release.apk') as old, zipfile.ZipFile(apk, 'a', zipfile.ZIP_DEFLATED) as new:
+              present = set(new.namelist())
+              for name in wanted:
+                  if name not in present:
+                      new.writestr(zipfile.ZipInfo(name, (1981, 1, 1, 1, 1, 2)), old.read(name), zipfile.ZIP_DEFLATED)
+          PY
+          echo "repacked=true" >> "$GITHUB_OUTPUT"
+      - name: Keep the APKs for commits with the same native side
+        id: keep
+        if: env.RELEASE_BUILD != 'true' && steps.native.outputs.cache-hit != 'true'
+        env:
+          REPACKED: ${{ steps.build.outputs.repacked }}
+        run: |
+          cached="$RUNNER_TEMP/native-apk"
+          libraries=$(cat "$cached/cmake-libraries" 2>/dev/null || true)
+          if [ "$REPACKED" != true ]; then
+            libraries=$(find android/app node_modules -path '*/build/intermediates/cxx/*/obj/*.so' | sed -E 's#.*/obj/#lib/#' | sort -u)
+          fi
+          rm -rf "$cached"
+          mkdir -p "$cached"
+          echo "$libraries" > "$cached/cmake-libraries"
+          mv "$EXPO_METRO_CACHE_OUTPUT_DIR" "$cached/metro-cache"
+          cp android/app/build/outputs/apk/release/app-release.apk buzz-addon/build/outputs/apk/release/buzz-addon-release.apk "$cached/"
+          (cd android/app/build/generated/res/react/release && find . -type f -print0 | sort -z | xargs -0 -r sha256sum) > "$cached/js-resources"
+          echo "$JS_KEY" > "$cached/js-key"
+      - if: steps.keep.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/native-apk
+          key: ${{ env.NATIVE_KEY }}
+      - name: Leave out the architectures this run does not ship, align and sign with the debug key
+        if: env.RELEASE_BUILD != 'true' && (steps.swap.outputs.done == 'true' || steps.build.outputs.repacked == 'true' || needs.plan.outputs.abis != env.TEST_ABIS)
+        env:
           ABIS: ${{ needs.plan.outputs.abis }}
-        run: ./gradlew assembleRelease --build-cache "-PreactNativeArchitectures=$ABIS"
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          for abi in ${TEST_ABIS//,/ }; do
+            [[ ",$ABIS," == *",$abi,"* ]] || zip -q -d "$apk" "lib/$abi/*"
+          done
+          build_tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$build_tools/zipalign" -f -P 16 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$build_tools/apksigner" sign --ks android/app/debug.keystore --ks-pass pass:android --v1-signing-enabled false --v3-signing-enabled false \
+            --out "$apk" "$RUNNER_TEMP/aligned.apk"
       - name: Test the phone buzz code
         working-directory: apps/mobile/android
         env:
