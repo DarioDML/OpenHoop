@@ -2,7 +2,7 @@
 
 Dit draaiboek loopt van uitpakken tot de eerste gesynchroniseerde nacht. Volg de stappen in volgorde. Stap 3 bepaalt wat er daarna mogelijk is.
 
-De app is getest met één MG op Android; Bluetooth vanaf een laptop en de 5.0 zijn alleen tegen een gesimuleerde band getest. Verwacht dus dat er op dag 1 iets niet meteen werkt. Noteer bij elke stap wat je ziet; de tabel onderaan is daarvoor.
+De app is getest met één MG en één 5.0, op Android en op één iPhone; Bluetooth vanaf een laptop alleen op Windows. Verwacht dus dat er op dag 1 iets niet meteen werkt. Noteer bij elke stap wat je ziet; de tabel onderaan is daarvoor.
 
 ## Voor je begint
 
@@ -33,7 +33,7 @@ Dit gebruikt het standaard hartslagprofiel en heeft geen koppeling nodig. Het we
 npm run openhoop -- triage
 ```
 
-Triage leest alleen. Het stuurt geen enkel commando dat iets op de band verandert, en het haalt geen geschiedenis van de band. Het bewaart een momentopname in `openhoop-data/`.
+Triage leest alleen. Het stuurt geen enkel commando dat iets op de band verandert, en het bevestigt geen geschiedenis, dus er verdwijnt niets van de band. Het bewaart een momentopname in `openhoop-data/`.
 
 De stappen die je ziet voorbijkomen:
 
@@ -52,7 +52,7 @@ De stappen die je ziet voorbijkomen:
 | Oordeel | Betekenis | Volgende stap |
 | --- | --- | --- |
 | `OPEN` | De band geeft zijn data vrij | Stap 4 |
-| `OPEN`, met een waarschuwing over firmware 50.43 of hoger | De band heeft nog een geldig certificaat van een eerder lidmaatschap. Dat verloopt, uiterlijk 45 dagen na de laatste vernieuwing | Stap 4, en synchroniseer dagelijks zolang het kan |
+| `OPEN`, met een waarschuwing over firmware 50.43 of hoger | De band heeft nog een geldig certificaat van een eerder lidmaatschap. Dat verloopt; volgens een publiek bericht duurt het ongeveer 45 dagen | Stap 4, en synchroniseer dagelijks zolang het kan |
 | `LOCKED` | De firmware houdt de geschiedenis achter. OpenHoop omzeilt dat niet | Stap 6 |
 | `LOCK NOT INITIALISED` | De band stuurde niets en zegt dat zijn vergrendelingsstatus nog niet is ingesteld of niet op tijd klaar was. Of hij vergrendeld is, is dus niet te zeggen | Wacht enkele minuten en draai triage opnieuw |
 | `NO DATA` | Er kwam niets, maar de firmware is ouder dan 50.43. Meestal is de band te kort gedragen | Draag de band een uur en draai triage opnieuw |
@@ -125,7 +125,7 @@ Staat één van de twee bands open en de andere op slot, gebruik dan de open ban
 
 ## De MG
 
-Dezelfde stappen. Extra voor de MG: ECG-records komen alleen live tijdens een meting. Het protocolpakket decodeert ze, maar er is nog geen scherm en geen opnamecommando. Dat is werk voor na dag 1.
+Dezelfde stappen. Extra voor de MG: ECG-records komen alleen live tijdens een meting. In de app neem je ze op met het ECG-scherm; op de laptop is er geen opnamecommando.
 
 ## Wat we op dag 1 te weten komen
 
@@ -152,5 +152,5 @@ Loopt er iets vast, bewaar dan de uitvoer van het commando en het bestand `openh
 ## Wat je beter niet doet
 
 - De band koppelen aan de officiële app, ook niet "even om te kijken".
-- Een tijdelijk lidmaatschap nemen op beide bands. Het brengt de firmware naar 50.43 of hoger, en dan gaat de band 45 dagen na afloop op slot. Wil je ooit je scores naast die van WHOOP leggen, doe dat dan met één band en hou de andere schoon.
+- Een tijdelijk lidmaatschap nemen op beide bands. Het brengt de firmware naar 50.43 of hoger, en dan gaat de band op slot zodra het certificaat verloopt. Wil je ooit je scores naast die van WHOOP leggen, doe dat dan met één band en hou de andere schoon.
 - Een band wissen of herstarten vóór de eerste sync.

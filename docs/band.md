@@ -1,5 +1,24 @@
 # The band
 
+Looking for a band? Start with [Which band should I buy?](buying.md)
+
+## What was tried
+
+| Band or phone | State |
+| --- | --- |
+| WHOOP MG, firmware 50.43.2.0 | Works. This is the band OpenHoop is made with, and most checks were done on it |
+| WHOOP 5.0 | On the one we tried, pairing, live heart rate, battery and a full history sync worked; later it stopped giving history. **More reports wanted** |
+| A band whose certificate has run out | Live heart rate only, no history. [Why](#the-data-lock) |
+| Other 5.0 and MG firmware | Not tried. **Reports wanted** |
+| WHOOP 4.0 | Not supported yet. **[Help wanted](https://github.com/DarioDML/OpenHoop/issues/359)** from somebody who has one |
+| WHOOP 3.0 and older | Not supported |
+| Android 8.0 or later | Used every day on one phone. **Other phones wanted** |
+| iPhone, iOS 16.4 or later | Checked on simulated iPhones and on one real iPhone, installed with SideStore. Pairing and syncing with the app open work; background sync is still being tested. **Reports wanted** |
+| Laptop command line | Windows. **macOS and Linux wanted**: not tried with a real band |
+| No band | The demo band in the app and the simulated band on a laptop need no hardware |
+
+[Tell us how yours does](https://github.com/DarioDML/OpenHoop/issues/new?template=band-report.yml), even if it never connected. [Which protocol facts were verified on the band, row by row.](provenance.md)
+
 ## The data lock
 
 The band can withhold its history unless it holds a certificate signed by the vendor. OpenHoop does not and will not bypass this: it never tries to capture, replay or forge that certificate, and the commands involved cannot be built in the code. Live heart rate over the standard Bluetooth heart rate profile keeps working on a locked band. The row on the firmware 50.43 data lock in [provenance.md](provenance.md) has the source.
@@ -40,7 +59,8 @@ What a locked band does:
 
 ### From a computer
 
-- The band keeps one bond only. To pair it with another computer or phone, put it in pairing mode again; the old pairing then no longer works, so remove it there.
+- You need this repository, [Node](building.md), and Bluetooth on the computer. Clone it, run `npm install` once in the main folder, then run `npm run openhoop -- triage`. It prints the firmware, the lock flag, the certificate time left and whether the band releases data, and writes nothing to the band's stored readings.
+- The band keeps one bond only. To pair it with another computer or phone, put it in pairing mode again; the old pairing then no longer works, so remove it there. `triage` bonds the band to this computer, so a band you also use with the phone app has to be paired again on the phone afterwards.
 - On macOS the band must be in pairing mode before the first connection: tap it repeatedly until the blue LED flashes. This comes from the owner-supplied specification of 2026-12-14; OpenHoop has not been tried on a Mac yet.
 - Windows and macOS usually settle on an ATT MTU of about 185 bytes (same source). A notification then carries fewer bytes than on a phone, so one frame arrives in several pieces. OpenHoop puts frames together from pieces of any size, but a full history takes longer.
 - `triage` reads the standard Device Information Service (`0x180A`: firmware, serial number, model) in its third step, before it bonds. A value the band does not give counts as unknown and does not stop the run.

@@ -1,4 +1,4 @@
-# Films one stage of the README video. The app under test is a demo build with that stage's history;
+# Films one stage of the film on the features page. The app under test is a demo build with that stage's history;
 # VIDEO_STAGE picks the scenes, such as d01 for d01-*.yaml. A scene's .setup.yaml runs unfilmed.
 stage="${VIDEO_STAGE:?set VIDEO_STAGE to a scene prefix such as d01}"
 mkdir -p "$out/video"

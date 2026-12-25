@@ -94,6 +94,7 @@ Checked the same way as version 2, nested leave one person out on the 31 sleep-a
 
 | | Version 2 | Version 3 (standard) |
 | --- | --- | --- |
+| Lab, 30-second stretches with the same stage (of 24,498) | 72.7 % | 74.1 % |
 | Lab, kappa four classes | 0.53 | 0.57 |
 | Lab, deep sleep a night (the lab scored 57 min) | 56 min | 70 min |
 | Home, kappa four classes | 0.39 | 0.52 |

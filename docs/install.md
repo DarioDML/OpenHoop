@@ -10,7 +10,9 @@ OpenHoop is not in the Play Store or the App Store. You install it yourself from
 
 The app needs no account and sends nothing unless you switch on a network feature; everything stays on your phone. No band yet, or just looking around? Choose the **demo band** in the app: it acts as if a band were connected.
 
-**Do not install the official WHOOP app** next to OpenHoop. It can update the band's firmware, and from firmware 50.43 the band holds its history back. See [the data lock](band.md#the-data-lock).
+**Do not install the official WHOOP app** next to OpenHoop. It can update the band's firmware, and on recent firmware the band shares its history only while it holds a valid certificate from WHOOP. See [the data lock](band.md#the-data-lock). No band yet? Read [Which band should I buy?](buying.md)
+
+To hear about new versions, open the [repository](https://github.com/DarioDML/OpenHoop) and choose **Watch → Custom → Releases**.
 
 ## Android
 

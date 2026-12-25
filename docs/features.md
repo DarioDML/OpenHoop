@@ -2,6 +2,14 @@
 
 Everything below is worked out and stored on the phone. [Known limits](#known-limits) are at the end.
 
+<a href="../assets/openhoop.webp"><img src="../assets/readme/film-poster.webp" width="600" alt="Play the film. The app on an iPhone in dark mode as its history grows, one dot for each night. Day 1: Readiness counts the nights it still needs and HRV has no usual range yet. Day 9: the first Readiness score, and each night compared with your usual range. Week 5: a seven-day HRV trend against your normal. Year 1: after two nights with faster breathing and warmer skin, Readiness is low, and What stood out shows both changes; then sleep, a strength set with its rest timer, workouts found on their own, the alarm, widgets, the PDF report, the coach that stays off until you allow it, and the You and settings menu, where by default nothing leaves the phone. December: the year story, told from your own nights."></a>
+
+<sub>The film (12.7 MB) shows the app from the first morning to a year of nights, in under a minute. Demo band, invented data.</sub>
+
+| <img src="../assets/screenshots/load.png" width="180" alt="Load, 64 of 100, with the target for the day"> | <img src="../assets/screenshots/copy.png" width="180" alt="Backup and files, to make, check or put back a locked copy and to import or export data"> | <img src="../assets/screenshots/you.png" width="180" alt="You and settings, one searchable menu"> |
+| :---: | :---: | :---: |
+| Load, 0 to 100 | Copy of your data | You & settings |
+
 ## Sleep
 
 - Sleep periods from the band's own sleep detection, naps, corrections by hand that can be undone
@@ -91,10 +99,38 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 
 English and Dutch.
 
+## Experimental
+
+Built, but not yet shown to work where it matters:
+
+- Background sync on iPhone ([code](../apps/mobile/modules/smart-wake/ios))
+- Smart wake on iPhone, never tried on a real iPhone ([code](../apps/mobile/modules/smart-wake/ios))
+- Skin temperature corrected with the second sensor, a calculation you can choose ([code](../packages/analytics/src/temperature.ts))
+- Laptop Bluetooth, run on Windows only ([code](../packages/ble-node))
+
+## Not built yet
+
+An optional account with encrypted backup ([#28](https://github.com/DarioDML/OpenHoop/issues/28)) and a community plug-in ([#23](https://github.com/DarioDML/OpenHoop/issues/23)).
+
+## OpenHoop next to the official app
+
+| | OpenHoop | Official app |
+| --- | --- | --- |
+| Cost | Free, no paid tier | [A membership](https://www.whoop.com/us/en/membership/) |
+| Without a membership | The app keeps working, but on recent firmware the band stops giving history when [its certificate runs out](band.md#the-data-lock). Live heart rate stays | WHOOP [no longer collects, uploads or analyses your data](https://support.whoop.com/s/article/Canceling-Your-Membership?language=en_US) |
+| Where the numbers are made | On your phone | With WHOOP, after an upload |
+| Getting your data out | The whole database, one CSV per main table, or JSON, on the phone at any time | [CSV files, through a link by email](https://support.whoop.com/s/article/How-to-Export-Your-Data) |
+| How a score is made | [Method, studies and source code](metrics.md) | The vendor's own scores |
+| Firmware updates for the band | Never | Yes |
+| Bands | Tried on one MG and one 5.0 | The app from the maker of the band |
+| Install | An APK, or an IPA you sign yourself | App stores |
+
+The scores are not the same and are not meant to be. If you want the vendor's scores, support and updates, the official app is the better choice.
+
 ## Known limits
 
-- **Two bands so far.** Used with one MG on firmware 50.43.2.0 and one WHOOP 5.0, on one Android phone. Other devices are not supported; for the WHOOP 4.0, [help is wanted](https://github.com/DarioDML/OpenHoop/issues/359).
-- **The data lock.** A band on firmware 50.43 or later is reported to give its history only while its vendor certificate lasts. OpenHoop cannot change that. See [The band](band.md#the-data-lock).
+- **Two bands so far.** Used with one MG on firmware 50.43.2.0 and one WHOOP 5.0, on one Android phone and one iPhone. Other devices are not supported; for the WHOOP 4.0, [help is wanted](https://github.com/DarioDML/OpenHoop/issues/359).
+- **The data lock.** On recent firmware (seen on 50.42, reported from 50.43 on) a band gives its history only while its vendor certificate lasts. OpenHoop cannot change that. See [The band](band.md#the-data-lock) and [Which band should I buy?](buying.md)
 - **Background sync.** On Android the band syncs about every two hours when Android allows it, and when you open the app; Samsung and other phones can delay it. On iPhone it is still being tested: OpenHoop asks iOS for a Bluetooth connection to the band about two hours after the last sync, and iOS wakes the app when the band answers, so it also syncs soon after the band comes back into reach. Now and then iOS also runs the app by itself, which puts that request back if it got lost. Swiping OpenHoop away in the app switcher stops both until you open the app again, and after a phone restart a sync may wait until the app has been opened once.
 - **A forgotten passphrase cannot be recovered.** A restore replaces what is on the phone, and days synced after the copy was made are lost.
 - **Android never backs OpenHoop up by itself**, and leaves it out of a transfer to a new phone. Move phones with a copy.
