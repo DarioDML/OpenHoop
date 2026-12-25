@@ -1,4 +1,4 @@
-import { PLAUSIBLE_HR_MAX_BPM, PLAUSIBLE_HR_MIN_BPM, spanProblem } from '@openhoop/analytics';
+import { spanProblem } from '@openhoop/analytics';
 import type { Interval, Profile } from '@openhoop/analytics';
 import { FrameError, decodeFrame } from '@openhoop/protocol';
 import type { Packet } from '@openhoop/protocol';
@@ -12,8 +12,6 @@ import type { CandidateMetric } from './candidates/index';
 import { activeAlgos, shadowCollector } from './day/shadow';
 import type { ShadowDay, ShadowValues } from './day/shadow';
 import {
-  BLOCK_S,
-  SOURCE_RANK,
   computeDay,
   datesAround,
   dayNumber,
@@ -31,16 +29,17 @@ import {
   startingNights,
   utcYear,
 } from './engine/index';
-import type { Block, BlockRun, ComputedDay, DayBreakdown, DayWindow, EngineContext, EngineSettings, Span } from './engine/index';
+import type { BlockRun, ComputedDay, DayBreakdown, DayWindow, EngineContext, EngineSettings, Span } from './engine/index';
 import { packEventFromPacket, sampleFromPacket } from './mapping';
 import { observedMaxHr } from './observedMax';
+import { readSeconds } from './packedSeconds';
 import { plausibleDay } from './plausibility';
 import { LOOK_BACK_MAX_S, inputsBefore, parseKnownInputs, recomputeInputsKey } from './recomputeInputs';
 import { emptySignals, insertSignals, mergeSignals, signalRangeOf, signalsFromPacket } from './signals';
 import { loadWearChanges } from './wear';
 import { ChunkIntegrityError } from './store/chunkCodec';
 import { loadTzTimeline, tzOffsetAt } from './tzTimeline';
-import { bindStore, deleteDayInTx, parseRr, toSampleSource, toSampleState, writeDayInTx, writeSleepStagesInTx } from './store/store';
+import { bindStore, deleteDayInTx, writeDayInTx, writeSleepStagesInTx } from './store/store';
 import type { DayRecord, DeleteBeforeResult, PackEventRow, SampleRow, Store } from './store/types';
 
 export { stepsPerHour } from './day/summary';
@@ -71,20 +70,6 @@ export interface ShadowOptions extends RecomputeOptions {
 
 const WRITE_BATCH_DAYS = 30;
 
-type RawBlockRow = {
-  t: number;
-  source: string;
-  hr: number | null;
-  rr: string;
-  steps: number | null;
-  skin_temp_c: number | null;
-  spo2_raw: number | null;
-  state: string | null;
-  motion_g: number | null;
-  aux_temp_dc: number | null;
-  chunk_id: number | null;
-};
-
 interface Run {
   store: Store;
   engine: EngineContext;
@@ -92,87 +77,8 @@ interface Run {
 }
 
 async function fetchBlocks({ store, engine }: Run, run: BlockRun): Promise<void> {
-  // Held locally: the loop runs for every stored second, and a lookup in another module costs more than the comparison.
-  const ranks = SOURCE_RANK;
-  const blockS = BLOCK_S;
-  const minHr = PLAUSIBLE_HR_MIN_BPM;
-  const maxHr = PLAUSIBLE_HR_MAX_BPM;
-  const sourceOf = toSampleSource;
-  const stateOf = toSampleState;
-  const beatsOf = parseRr;
-  const rows = await store.driver.all<RawBlockRow>(
-    'SELECT t, source, hr, rr, steps, skin_temp_c, spo2_raw, state, motion_g, aux_temp_dc, chunk_id FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? ORDER BY t, source',
-    [engine.deviceId, run.first * blockS, (run.last + 1) * blockS],
-  );
-  const numBlocks = run.last - run.first + 1;
-  const blockList = new Array<Block>(numBlocks);
-  for (let k = 0; k < numBlocks; k++) {
-    const b: Block = { samples: [], chunks: [] };
-    blockList[k] = b;
-    engine.blocks.set(run.first + k, b);
-  }
-  const baseBlock = run.first;
-  const rowCount = rows.length;
-  let best = rows[0];
-  if (best !== undefined) {
-    let bestRank = ranks[sourceOf(best.source)];
-    let bestState = stateOf(best.state);
-    let bestT = best.t;
-    for (let i = 1; i < rowCount; i++) {
-      const row = rows[i];
-      if (row === undefined) continue;
-      const source = sourceOf(row.source);
-      const state = stateOf(row.state);
-      const rank = ranks[source];
-      const t = row.t;
-      if (t === bestT) {
-        if (rank < bestRank) {
-          best = row;
-          bestRank = rank;
-          bestState = state;
-        }
-        continue;
-      }
-      const bIdx = Math.floor(bestT / blockS) - baseBlock;
-      const curBlock = blockList[bIdx];
-      if (curBlock !== undefined) {
-        const hr = best.hr;
-        curBlock.samples.push({
-          t: bestT,
-          hr: hr !== null && hr >= minHr && hr <= maxHr ? hr : null,
-          rr: beatsOf(best.rr),
-          steps: best.steps,
-          skinTempC: best.skin_temp_c,
-          spo2Raw: best.spo2_raw,
-          state: bestState,
-          motionG: best.motion_g,
-          auxTempC: best.aux_temp_dc === null ? null : best.aux_temp_dc / 10,
-        });
-        curBlock.chunks.push(best.chunk_id);
-      }
-      best = row;
-      bestRank = rank;
-      bestState = state;
-      bestT = t;
-    }
-    const bIdx = Math.floor(bestT / blockS) - baseBlock;
-    const curBlock = blockList[bIdx];
-    if (curBlock !== undefined) {
-      const hr = best.hr;
-      curBlock.samples.push({
-        t: bestT,
-        hr: hr !== null && hr >= minHr && hr <= maxHr ? hr : null,
-        rr: beatsOf(best.rr),
-        steps: best.steps,
-        skinTempC: best.skin_temp_c,
-        spo2Raw: best.spo2_raw,
-        state: bestState,
-        motionG: best.motion_g,
-        auxTempC: best.aux_temp_dc === null ? null : best.aux_temp_dc / 10,
-      });
-      curBlock.chunks.push(best.chunk_id);
-    }
-  }
+  const blocks = await readSeconds(store.driver, engine.deviceId, run);
+  blocks.forEach((block, i) => engine.blocks.set(run.first + i, block));
 }
 
 async function load(run: Run, span: Span | null): Promise<void> {
