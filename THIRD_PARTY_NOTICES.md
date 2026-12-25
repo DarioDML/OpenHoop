@@ -37,6 +37,15 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## fflate
+
+Source: `fflate` 0.8.4, https://github.com/101arrowz/fflate.
+Licence: MIT.
+
+Taken from it:
+
+- `packages/core/src/donation/deflate.ts`, a port of the streaming level 6 compressor. The licence text is at the top of that file.
+
 ## Motion and heart rate from a wrist-worn wearable and labeled sleep from polysomnography
 
 Source: Walch O. "Motion and heart rate from a wrist-worn wearable and labeled sleep from polysomnography" (version 1.0.0). PhysioNet, 2019. https://doi.org/10.13026/hmhs-py35
