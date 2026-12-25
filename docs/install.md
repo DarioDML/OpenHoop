@@ -12,6 +12,8 @@ The app needs no account and sends nothing unless you switch on a network featur
 
 **Do not install the official WHOOP app** next to OpenHoop. It can update the band's firmware, and from firmware 50.43 the band holds its history back. See [the data lock](band.md#the-data-lock).
 
+To hear about new versions, open the [repository](https://github.com/DarioDML/OpenHoop) and choose **Watch → Custom → Releases**.
+
 ## Android
 
 1. Open the releases page on your phone and download `OpenHoop-android.apk`.
