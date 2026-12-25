@@ -2,6 +2,46 @@
 
 What changed for the people who use OpenHoop. Each version has up to three parts: **New**, **Better numbers** (a value is computed differently, and why) and **Fixes**. Stored days are recomputed when a calculation changes.
 
+## 0.6.0 (2026-12-25)
+
+Several calculations changed, so OpenHoop works your stored days out again once after this update. Numbers of past days can change, most of all sleep stages and active calories. This version also holds everything from the 0.5.2 beta.
+
+### New
+
+- **Undo for small deletions:** a set, body entry, lab result, period, symptom, note or activity you delete, and notifications you clear, can be brought back for 8 seconds with the bar at the bottom of the screen. What cannot be undone now takes a full hold: ending a live activity, ending a route recording and deleting all cycle data.
+- **Buttons that answer:** a button that is working shows a spinner and cannot be tapped twice. The alarm, journal, profile and sync buttons show a check when it worked, and several buttons that are off now say why. The update button and putting a copy back show how far they are. A field that stops a save shakes, and you feel a short tick when a set is done, a recording starts or ends, or a save works or is refused. With Reduce Motion nothing moves.
+- **Add-ons on one page (Android):** You & settings → Add-ons lists the small extra apps for OpenHoop, today OpenHoop Buzz. It says what each one does and can see, and lets you install, update and remove it.
+- **Moving minutes:** the Steps page now also counts the minutes in which your wrist clearly moved. Brisk minutes need 100 steps in one minute and so miss cycling, housework and a walk with a pause in it. In a test on 76 people, moving minutes found 66% of the moderately active minutes, against 9% for brisk minutes. About half of the minutes it counts are lighter than what guidelines call moderate, and some driving counts too.
+- **How clear the heart-rate signal was:** Health → Heart rate shows a small signal trace with the share of the time it was clear, so you can judge a short peak or dip. It uses a number the band sends every second; what that number means is our own reading of it.
+- **How clearly breathing showed:** the "How certain" card of the breathing rate now says in how much of the night breathing showed clearly in your heartbeat. When that is little, the value can be further off.
+- **Skin temperature corrected with the second sensor:** a new choice under Calculation per metric. It learns from your last 28 nights how much your wrist temperature moves along with the band's second sensor, and takes that part out. It needs 7 earlier nights with both sensors. The standard calculation stays the default, because a fever could be partly taken out as well.
+- **Exports per month:** CSV and JSON exports now hold one file per month for the per-second values, so a spreadsheet can open them. Exports above 4 GiB no longer stop with an error.
+
+### Better numbers
+
+- **Sleep stages look wider by default:** "Wider look at the night", a choice since 0.5.2, is now the standard. On nights it never saw, it matched an EEG headband at home clearly better than the earlier stages (kappa 0.52 against 0.39) and a sleep lab about as well (0.57 against 0.53). Sleep efficiency, time to fall asleep, times awake and sleep regularity move with it; the Sleep score does not. Want the old way back? Choose "Earlier sleep stages" under You & settings → Help & about → Calculation per metric.
+- **Light movement counts in calories:** cooking, cleaning and moving about used to count as rest unless you took steps. Wrist motion now adds to the estimate, so active calories go up for everyone, also in what goes to Health Connect. This is the least certain part of the estimate and can be a third off, so follow the trend rather than one day.
+- **Steadier blood oxygen:** the night's value is now the median, so a few bad moments no longer move it. The page also shows the average of the last 7 nights.
+- **Load trend without empty days:** a day without enough heart rate no longer counts as a rest day. Before, two days off the wrist could make steady training read as "Easing".
+- **Automatic sets finds more:** in recordings of 47 people it now finds 85.7% of the sets instead of 82.8%, and counts the reps within one in 71.9% instead of 68.3%. Past workouts whose motion is still on the phone are read again; sets you typed or corrected stay as they are. It is still being tested and off by default.
+- **Honest margins:** VO₂ max now shows ±10 instead of ±5, body age is in whole years, give or take about 4, blood-test age shows ±5 and an estimated 1RM ±10%. Small differences are no longer called a change. Stress now says what it measures: your heart working harder than usual at rest, not how tense you feel.
+- **Heart-rate recovery compares three with three:** the card compared your latest hard stop with the first one and often named a change that was only chance. It now needs six efforts and compares the first three with the last three.
+- **Missing seconds and hours:** beats on both sides of a gap are no longer joined, which made the breathing rate and HRV too high when seconds were missing. Hours without readings no longer count as worn.
+- **Old days stay in their own time zone:** after a trip or a clock change, past nights could move to another date, count twice or turn into naps. Each day now keeps the time zone it was lived in, and sleep consistency compares local clock times.
+
+### Fixes
+
+- **Live heart rate comes back by itself:** after a lost link or a sync it starts again, also during a workout, and the screen says "Waiting for the band…" until then.
+- **History is kept after the band ran empty:** a band whose battery ran out starts its clock again, and what it recorded before the next sync was lost. OpenHoop now gives those records their real time back when it is certain about it.
+- **A sync gets further and loses less:** OpenHoop confirms history to the band only when every record that arrived is stored. One damaged part no longer blocks newer days for good, and days that an interrupted sync left empty are worked out at the next start or sync.
+- **Your data stays readable:** one damaged part no longer keeps the rest from loading, and a missing or damaged database key is never replaced while there is data on the phone. Putting a copy back checks the key first, and user data it cannot read is kept.
+- **A wrong date on the phone:** readings dated in the future no longer stop new days from being worked out.
+- **Delete all data is fast and complete:** with a long history it could take hours. It now also waits for syncs and imports that are still writing.
+- **Stricter checks on what comes in:** each file in an export zip is checked for damage, a link from a website or another app can no longer start a workout or a recording, and a downloaded update or add-on is checked for its signature before Android's installer opens.
+- **Bluetooth closes properly:** a lost link no longer makes a sync wait for nothing or keeps the band out of reach. On Android the fast connection is used only when needed.
+- **Faster and lighter:** on an emulated Android phone, a live strength workout used 9 times less processor time in the app's script, and OpenHoop took about 15 to 23 MB less memory. The same calculations run about 1.3 to 1.5 times as fast, measured on a computer; the new sleep stages take some of that back. The speed on an iPhone was not measured.
+- **Command line:** `openhoop` ends quietly when the program reading its output stops, for example with `| head`. Thanks to mahabub407 for this fix.
+
 ## 0.5.2 (2026-12-16)
 
 ### New
