@@ -25,6 +25,37 @@ private func deflateRaw(_ raw: Data) throws -> Data {
   return out
 }
 
+internal final class ChunkDecompressionException: Exception, @unchecked Sendable {
+  override var code: String { "ERR_CHUNK_DECOMPRESSION" }
+  override var reason: String { "The chunk could not be decompressed" }
+}
+
+// Raw DEFLATE (RFC 1951) that has to reach its final block.
+private func inflateRaw(_ blob: Data) throws -> Data {
+  var stream = z_stream()
+  guard inflateInit2_(&stream, -MAX_WBITS, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK else { throw ChunkDecompressionException() }
+  defer { inflateEnd(&stream) }
+  var out = Data(capacity: blob.count * 4 + 64)
+  var buffer = [UInt8](repeating: 0, count: segmentBufferBytes)
+  try blob.withUnsafeBytes { (src: UnsafeRawBufferPointer) in
+    guard let input = src.bindMemory(to: Bytef.self).baseAddress else { throw ChunkDecompressionException() }
+    stream.next_in = UnsafeMutablePointer(mutating: input)
+    stream.avail_in = uInt(src.count)
+    var status = Z_OK
+    while status != Z_STREAM_END {
+      status = buffer.withUnsafeMutableBufferPointer { (dst: inout UnsafeMutableBufferPointer<UInt8>) -> Int32 in
+        stream.next_out = dst.baseAddress
+        stream.avail_out = uInt(dst.count)
+        return inflate(&stream, Z_NO_FLUSH)
+      }
+      let written = segmentBufferBytes - Int(stream.avail_out)
+      if status != Z_STREAM_END && (status != Z_OK || written == 0) { throw ChunkDecompressionException() }
+      out.append(contentsOf: buffer[0..<written])
+    }
+  }
+  return out
+}
+
 internal final class ZipSegmentException: Exception, @unchecked Sendable {
   override var code: String { "ERR_ZIP_SEGMENT" }
   override var reason: String { "The zip segment could not be compressed" }
@@ -99,6 +130,14 @@ public final class ChunkCodecModule: Module {
     AsyncFunction("compress") { (raw: Data) throws -> Data in
       var out = Data(SHA256.hash(data: raw))
       out.append(try deflateRaw(raw))
+      return out
+    }
+
+    // The 32-byte SHA-256 of the inflated input, then the inflated input.
+    Function("decompress") { (blob: Data) throws -> Data in
+      let raw = try inflateRaw(blob)
+      var out = Data(SHA256.hash(data: raw))
+      out.append(raw)
       return out
     }
 

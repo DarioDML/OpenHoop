@@ -1,5 +1,6 @@
 import { itemAt, noItem } from './guards';
-import { hiddenLayer } from './hiddenLayer';
+import { CLASS_COUNT, numericKernels } from './kernels';
+import type { DenseNet } from './kernels';
 import { sortedUnique } from './series';
 import { STAGE_EPOCH_S, epochSeries, hasSignal, stageFeatures } from './stageFeatures';
 import type { EpochSeries, StageFeatures } from './stageFeatures';
@@ -34,8 +35,6 @@ export type SleepStage = (typeof STAGE_MODEL.classes)[number];
 export const SLEEP_STAGES: readonly SleepStage[] = STAGE_MODEL.classes;
 export const STAGE_MIN_COVERAGE = 0.8;
 export { STAGE_EPOCH_S, STAGE_MIN_VALID_S } from './stageFeatures';
-
-const CLASS_COUNT = 4;
 
 export type StageProbabilities = readonly [number, number, number, number];
 
@@ -81,23 +80,13 @@ interface StageNetwork {
   readonly nets: readonly StageNet[];
 }
 
-interface CompiledNet {
-  readonly inLen: number;
-  readonly hiddenLen: number;
-  readonly hiddenW: Float64Array;
-  readonly hiddenBias: Float64Array;
-  readonly outputW: Float64Array;
-  readonly outputBias: Float64Array;
-}
-
 interface CompiledNetwork {
   readonly count: number;
   readonly beatsFrom: number;
   readonly mean: Float64Array;
   readonly scale: Float64Array;
   readonly priorAdjust: Float64Array;
-  readonly nets: readonly CompiledNet[];
-  readonly maxHidden: number;
+  readonly nets: readonly DenseNet[];
 }
 
 const compiledCache = new WeakMap<StageNetwork, CompiledNetwork>();
@@ -112,10 +101,8 @@ function compileNetwork(model: StageNetwork): CompiledNetwork {
   for (let c = 0; c < CLASS_COUNT; c++) {
     priorAdjust[c] = (model.priorPower[c] ?? 0) * Math.log(STAGE_MODEL.prior[c] ?? 1);
   }
-  let maxHidden = 0;
-  const nets: CompiledNet[] = model.nets.map((net) => {
+  const nets: DenseNet[] = model.nets.map((net) => {
     const hiddenLen = net.hidden.length;
-    if (hiddenLen > maxHidden) maxHidden = hiddenLen;
     const inLen = net.hidden[0]?.length ?? 0;
     const hiddenW = new Float64Array(hiddenLen * inLen);
     for (let h = 0; h < hiddenLen; h++) {
@@ -132,106 +119,80 @@ function compileNetwork(model: StageNetwork): CompiledNetwork {
       for (let h = 0; h < hiddenLen; h++) outputW[off + h] = row[h] ?? 0;
     }
     return {
-      inLen,
-      hiddenLen,
       hiddenW,
       hiddenBias: Float64Array.from(net.hiddenBias),
       outputW,
       outputBias: Float64Array.from(net.outputBias),
     };
   });
-  const compiled: CompiledNetwork = { count, beatsFrom: model.beatsFrom, mean, scale, priorAdjust, nets, maxHidden };
+  const compiled: CompiledNetwork = { count, beatsFrom: model.beatsFrom, mean, scale, priorAdjust, nets };
   compiledCache.set(model, compiled);
   return compiled;
 }
 
-function addLogProbabilitiesCompiled(net: CompiledNet, input: Float64Array, hidden: Float64Array, total: Float64Array): void {
-  const { inLen, hiddenLen, hiddenW, hiddenBias, outputW, outputBias } = net;
-  const unit = STAGE_MODEL.weightUnit;
-  hiddenLayer(hiddenW, hiddenBias, input, inLen, hiddenLen, unit, hidden);
-  let l0 = outputBias[0];
-  let l1 = outputBias[1];
-  let l2 = outputBias[2];
-  let l3 = outputBias[3];
-  if (l0 === undefined || l1 === undefined || l2 === undefined || l3 === undefined) throw noItem(3, outputBias.length);
-  const o2 = hiddenLen + hiddenLen;
-  const o3 = o2 + hiddenLen;
-  for (let i = 0; i < hiddenLen; i++) {
-    const x = hidden[i];
-    const w0 = outputW[i];
-    const w1 = outputW[hiddenLen + i];
-    const w2 = outputW[o2 + i];
-    const w3 = outputW[o3 + i];
-    if (x === undefined || w0 === undefined || w1 === undefined || w2 === undefined || w3 === undefined) throw noItem(o3 + i, outputW.length);
-    l0 += w0 * x;
-    l1 += w1 * x;
-    l2 += w2 * x;
-    l3 += w3 * x;
+function addLogSoftmax(logits: Float64Array, totals: Float64Array): void {
+  for (let at = 0; at + 3 < logits.length; at += CLASS_COUNT) {
+    const l0 = logits[at];
+    const l1 = logits[at + 1];
+    const l2 = logits[at + 2];
+    const l3 = logits[at + 3];
+    const t0 = totals[at];
+    const t1 = totals[at + 1];
+    const t2 = totals[at + 2];
+    const t3 = totals[at + 3];
+    if (l0 === undefined || l1 === undefined || l2 === undefined || l3 === undefined) throw noItem(at + 3, logits.length);
+    if (t0 === undefined || t1 === undefined || t2 === undefined || t3 === undefined) throw noItem(at + 3, totals.length);
+    let top = l0 > l1 ? l0 : l1;
+    if (l2 > top) top = l2;
+    if (l3 > top) top = l3;
+    const logSum = Math.log(Math.exp(l0 - top) + Math.exp(l1 - top) + Math.exp(l2 - top) + Math.exp(l3 - top));
+    totals[at] = t0 + l0 - top - logSum;
+    totals[at + 1] = t1 + l1 - top - logSum;
+    totals[at + 2] = t2 + l2 - top - logSum;
+    totals[at + 3] = t3 + l3 - top - logSum;
   }
-  l0 *= unit;
-  l1 *= unit;
-  l2 *= unit;
-  l3 *= unit;
-  let top = l0 > l1 ? l0 : l1;
-  if (l2 > top) top = l2;
-  if (l3 > top) top = l3;
-  const sum = Math.exp(l0 - top) + Math.exp(l1 - top) + Math.exp(l2 - top) + Math.exp(l3 - top);
-  const logSum = Math.log(sum);
-  const t0 = total[0];
-  const t1 = total[1];
-  const t2 = total[2];
-  const t3 = total[3];
-  if (t0 === undefined || t1 === undefined || t2 === undefined || t3 === undefined) throw noItem(3, total.length);
-  total[0] = t0 + l0 - top - logSum;
-  total[1] = t1 + l1 - top - logSum;
-  total[2] = t2 + l2 - top - logSum;
-  total[3] = t3 + l3 - top - logSum;
 }
 
 function emissions(model: StageNetwork, features: StageFeatures): number[][] {
   const compiled = compileNetwork(model);
-  const { count, beatsFrom, mean, scale, priorAdjust, nets, maxHidden } = compiled;
+  const { count, beatsFrom, mean, scale, priorAdjust, nets } = compiled;
   const cap = STAGE_MODEL.inputCap;
   const temper = STAGE_MODEL.temper;
   const netCount = nets.length;
-  const input = new Float64Array(count + 2);
-  const hidden = new Float64Array(maxHidden);
-  const total = new Float64Array(CLASS_COUNT);
   const rows = features.rows;
-  const scored = features.scored;
-  const out = new Array<number[]>(rows.length);
-
-  for (let k = 0; k < rows.length; k++) {
-    if (scored[k] !== true) {
-      out[k] = [1, 1, 1, 1];
-      continue;
-    }
-    const row = rows[k];
-    if (row === undefined) throw noItem(k, rows.length);
+  const picked: number[] = [];
+  for (let k = 0; k < rows.length; k++) if (features.scored[k] === true) picked.push(k);
+  const out = Array.from(rows, () => [1, 1, 1, 1]);
+  if (picked.length === 0) return out;
+  const inLen = count + 2;
+  const inputs = new Float64Array(picked.length * inLen);
+  for (let i = 0; i < picked.length; i++) {
+    const row = itemAt(rows, itemAt(picked, i));
+    const from = i * inLen;
     for (let f = 0; f < count; f++) {
       const x = row[f];
       const m = mean[f];
       const s = scale[f];
       if (x === undefined || m === undefined || s === undefined) throw noItem(f, count);
       const z = (x - m) / s;
-      input[f] = Number.isFinite(z) ? (z < -cap ? -cap : z > cap ? cap : z) : 0;
+      inputs[from + f] = Number.isFinite(z) ? (z < -cap ? -cap : z > cap ? cap : z) : 0;
     }
-    input[count] = 1;
-    input[count + 1] = Number.isFinite(row[beatsFrom] ?? Number.NaN) ? 1 : 0;
-    total[0] = 0;
-    total[1] = 0;
-    total[2] = 0;
-    total[3] = 0;
-    for (let n = 0; n < netCount; n++) {
-      const net = nets[n];
-      if (net === undefined) throw noItem(n, netCount);
-      addLogProbabilitiesCompiled(net, input, hidden, total);
-    }
-    const t0 = total[0];
-    const t1 = total[1];
-    const t2 = total[2];
-    const t3 = total[3];
-    if (t0 === undefined || t1 === undefined || t2 === undefined || t3 === undefined) throw noItem(3, total.length);
+    inputs[from + count] = 1;
+    inputs[from + count + 1] = Number.isFinite(row[beatsFrom] ?? Number.NaN) ? 1 : 0;
+  }
+  const logits = new Float64Array(picked.length * CLASS_COUNT);
+  const totals = new Float64Array(picked.length * CLASS_COUNT);
+  for (const net of nets) {
+    numericKernels().logits(net, STAGE_MODEL.weightUnit, inputs, logits);
+    addLogSoftmax(logits, totals);
+  }
+  for (let i = 0; i < picked.length; i++) {
+    const at = i * CLASS_COUNT;
+    const t0 = totals[at];
+    const t1 = totals[at + 1];
+    const t2 = totals[at + 2];
+    const t3 = totals[at + 3];
+    if (t0 === undefined || t1 === undefined || t2 === undefined || t3 === undefined) throw noItem(at + 3, totals.length);
     const p0 = priorAdjust[0];
     const p1 = priorAdjust[1];
     const p2 = priorAdjust[2];
@@ -244,7 +205,7 @@ function emissions(model: StageNetwork, features: StageFeatures): number[][] {
     let top = e0 > e1 ? e0 : e1;
     if (e2 > top) top = e2;
     if (e3 > top) top = e3;
-    out[k] = [Math.exp(e0 - top), Math.exp(e1 - top), Math.exp(e2 - top), Math.exp(e3 - top)];
+    out[itemAt(picked, i)] = [Math.exp(e0 - top), Math.exp(e1 - top), Math.exp(e2 - top), Math.exp(e3 - top)];
   }
   return out;
 }

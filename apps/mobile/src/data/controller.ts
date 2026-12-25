@@ -271,7 +271,7 @@ import { NO_BACKUP, type BackupActions, type BackupView } from './backup/state';
 import { parseActivityType } from './activityDerived';
 import { currentWeightKg, newestChanged } from './bodyComposition';
 import { caloriesForDay } from './energyDerived';
-import { nativeChunkCompressor } from './chunkCodec';
+import { installNativeInflater, nativeChunkCompressor } from './chunkCodec';
 import { demoHistoryDays } from './demoHistory';
 import { historyDays, pagesRead, RECORDS_PER_PAGE } from './onboarding';
 import { keptFiles, keptShelf, openAppStore, type AppStore } from './appStore';
@@ -320,6 +320,7 @@ import {
   type SyncBattery,
 } from './notificationState';
 import { expoNotifier, type Notifier, type PermissionState } from './notifier';
+import { installNativeKernels } from './numericKernels';
 import { otherSleepSpans, recomputeFrom, sleepRoleRequest, sleepRoleUndo, type EditableSleep, type SleepEditRequest, type SleepRoleAction, type SleepRoleUndo } from './sleepEditForm';
 import type { SampleFile, SampleFilesResult } from './sampleFiles';
 import { vendorFrom } from './vendorExport/preview';
@@ -795,6 +796,8 @@ export class AppController {
   private async startOnce(): Promise<void> {
     if (this.started) return;
     this.started = true;
+    installNativeInflater();
+    installNativeKernels();
     AppState.addEventListener('change', (state) => {
       if (state !== 'active') void this.streams.background();
       if (state === 'background') {

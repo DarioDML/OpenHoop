@@ -1,9 +1,9 @@
 jest.mock('@noble/hashes/sha2.js', () => jest.requireActual('./support/nodeSha256'));
 
-import { deflateSync } from 'fflate';
+import { deflateSync, inflateSync } from 'fflate';
 import { ChunkBuilder, compressChunk, decodeChunk, encodeChunk } from '@openhoop/core';
 
-import { chunkCompressor, splitCompressed, type ChunkCodecModule } from '@/data/chunkCodec';
+import { chunkCompressor, chunkInflater, splitCompressed, type ChunkCodecModule } from '@/data/chunkCodec';
 
 function joined(sha256: Uint8Array, blob: Uint8Array): Uint8Array {
   const out = new Uint8Array(sha256.length + blob.length);
@@ -71,6 +71,38 @@ describe('chunkCompressor', () => {
   it('encodes in JavaScript without a native module', async () => {
     const raw = rawOf(FRAMES);
     expect(await chunkCompressor(null)(raw)).toEqual(compressChunk(raw));
+  });
+});
+
+function moduleWith(decompress: ChunkCodecModule['decompress']): ChunkCodecModule {
+  return { ...workingModule([]), decompress };
+}
+
+describe('chunkInflater', () => {
+  const raw = rawOf(FRAMES);
+  const { blob, sha256 } = compressChunk(raw);
+  const honest = (b: Uint8Array): Uint8Array => {
+    const out = inflateSync(b);
+    return joined(compressChunk(out).sha256, out);
+  };
+
+  it('uses the native codec once it matches the JavaScript one', () => {
+    let calls = 0;
+    const inflate = chunkInflater(moduleWith((b) => (calls++, honest(b))));
+    expect(inflate(blob)).toEqual({ raw, sha256 });
+    expect(calls).toBe(2);
+    inflate(blob);
+    expect(calls).toBe(3);
+  });
+
+  it.each([
+    ['there is no native module', null],
+    ['the module cannot inflate', workingModule([])],
+    ['the native hash is wrong', moduleWith((b) => joined(new Uint8Array(32), inflateSync(b)))],
+    ['the native bytes are wrong', moduleWith((b) => honest(b).fill(1, 40))],
+    ['the native codec throws', moduleWith(() => { throw new Error('native failure'); })],
+  ])('leaves it to JavaScript when %s', (_, module) => {
+    expect(chunkInflater(module)(blob)).toBeNull();
   });
 });
 

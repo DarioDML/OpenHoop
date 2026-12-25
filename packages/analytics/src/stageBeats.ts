@@ -1,7 +1,7 @@
 import { itemAt, noItem } from './guards';
 import { cleanRrRelative } from './rr';
 import { lowerBound } from './series';
-import { dftPowers } from './spectrum';
+import { numericKernels } from './kernels';
 import { nanSeries, subtract, windowMean, windowMedian, windowSd, windowSum } from './stageWindows';
 import type { Sample } from './types';
 
@@ -188,13 +188,15 @@ function spectra(series: Float64Array, epochs: number, live: boolean): Spectra {
   const tab = spectrumTables();
   const hann = tab.hann;
   const centre = (SPECTRUM_N - 1) / 2;
-  const piece = new Float64Array(SPECTRUM_N);
-  const power = new Float64Array(FREQ_COUNT);
+  const pieces = new Float64Array(epochs * SPECTRUM_N);
+  const filled: number[] = [];
   const breathScratch = new Float64Array(FREQ_COUNT);
   const seriesLen = series.length;
   for (let k = 0; k < epochs; k++) {
     const end = live ? (k + 1) * EPOCH_STEPS : k * EPOCH_STEPS + EPOCH_STEPS / 2 + SPECTRUM_N / 2;
     const startIdx = end - SPECTRUM_N;
+    const from = filled.length * SPECTRUM_N;
+    const piece = pieces.subarray(from, from + SPECTRUM_N);
     let count = 0;
     let sum = 0;
     for (let n = 0; n < SPECTRUM_N; n++) {
@@ -223,8 +225,14 @@ function spectra(series: Float64Array, epochs: number, live: boolean): Spectra {
       if (v === undefined || w === undefined) throw noItem(n, SPECTRUM_N);
       piece[n] = (v - slope * (n - centre)) * w;
     }
-    dftPowers(piece, tab.cos, tab.sin, FREQ_COUNT, power);
-    summarise(power, tab, breathScratch, out, k);
+    filled.push(k);
+  }
+  if (filled.length === 0) return out;
+  const powers = new Float64Array(filled.length * FREQ_COUNT);
+  const bins = new Int32Array(filled.length).fill(FREQ_COUNT);
+  numericKernels().powers(pieces.subarray(0, filled.length * SPECTRUM_N), tab.cos, tab.sin, bins, powers);
+  for (let i = 0; i < filled.length; i++) {
+    summarise(powers.subarray(i * FREQ_COUNT, (i + 1) * FREQ_COUNT), tab, breathScratch, out, itemAt(filled, i));
   }
   return out;
 }

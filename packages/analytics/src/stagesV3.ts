@@ -1,5 +1,6 @@
 import { itemAt, noItem } from './guards';
-import { hiddenLayer } from './hiddenLayer';
+import { CLASS_COUNT, numericKernels } from './kernels';
+import type { DenseNet } from './kernels';
 import { isValidHr, lowerBound, sortedUnique } from './series';
 import { STAGE_EPOCH_S, STAGE_MIN_VALID_S, epochSeries, hasSignal, stageFeatures } from './stageFeatures';
 import type { EpochSeries } from './stageFeatures';
@@ -22,7 +23,6 @@ import type { Outcome, Sample } from './types';
  * version 2, with this model's own class shares, transitions and decoder settings.
  */
 
-const CLASS_COUNT = 4;
 type PerClass<T> = [T, T, T, T];
 const HR_SCALE_FLOOR = 1;
 const MOTION_FLOOR_G = 1e-4;
@@ -338,20 +338,10 @@ function nightFeatures(rows: readonly Sample[], series: EpochSeries, onset: numb
   return out;
 }
 
-interface CompiledNetV3 {
-  readonly inLen: number;
-  readonly hiddenLen: number;
-  readonly hiddenW: Float64Array;
-  readonly hiddenBias: Float64Array;
-  readonly outputW: Float64Array;
-  readonly outputBias: Float64Array;
-}
-
 interface CompiledStageV3 {
   readonly mean: Float64Array;
   readonly scale: Float64Array;
-  readonly nets: readonly CompiledNetV3[];
-  readonly maxHidden: number;
+  readonly nets: readonly DenseNet[];
 }
 
 const v3Cache = new WeakMap<Standardised, CompiledStageV3>();
@@ -359,10 +349,8 @@ const v3Cache = new WeakMap<Standardised, CompiledStageV3>();
 function compileStandardised(model: Standardised): CompiledStageV3 {
   const hit = v3Cache.get(model);
   if (hit !== undefined) return hit;
-  let maxHidden = 0;
-  const nets: CompiledNetV3[] = model.nets.map((net) => {
+  const nets: DenseNet[] = model.nets.map((net) => {
     const hiddenLen = net.hidden.length;
-    if (hiddenLen > maxHidden) maxHidden = hiddenLen;
     const inLen = net.hidden[0]?.length ?? 0;
     const hiddenW = new Float64Array(hiddenLen * inLen);
     for (let h = 0; h < hiddenLen; h++) {
@@ -379,8 +367,6 @@ function compileStandardised(model: Standardised): CompiledStageV3 {
       for (let h = 0; h < hiddenLen; h++) outputW[off + h] = row[h] ?? 0;
     }
     return {
-      inLen,
-      hiddenLen,
       hiddenW,
       hiddenBias: Float64Array.from(net.hiddenBias),
       outputW,
@@ -391,7 +377,6 @@ function compileStandardised(model: Standardised): CompiledStageV3 {
     mean: Float64Array.from(model.mean),
     scale: Float64Array.from(model.scale),
     nets,
-    maxHidden,
   };
   v3Cache.set(model, compiled);
   return compiled;
@@ -419,52 +404,45 @@ function standardiseInto(row: Float64Array, compiled: CompiledStageV3, masks: re
   }
 }
 
-function averageLogSoftmaxCompiled(compiled: CompiledStageV3, input: Float64Array, hidden: Float64Array): PerClass<number> {
-  let t0 = 0;
-  let t1 = 0;
-  let t2 = 0;
-  let t3 = 0;
-  const unit = MODEL.weightUnit;
-  const nets = compiled.nets;
-  const netCount = nets.length;
-  for (let n = 0; n < netCount; n++) {
-    const net = nets[n];
-    if (net === undefined) throw noItem(n, netCount);
-    const { inLen, hiddenLen, hiddenW, hiddenBias, outputW, outputBias } = net;
-    hiddenLayer(hiddenW, hiddenBias, input, inLen, hiddenLen, unit, hidden);
-    let l0 = outputBias[0];
-    let l1 = outputBias[1];
-    let l2 = outputBias[2];
-    let l3 = outputBias[3];
-    if (l0 === undefined || l1 === undefined || l2 === undefined || l3 === undefined) throw noItem(3, outputBias.length);
-    const o2 = hiddenLen + hiddenLen;
-    const o3 = o2 + hiddenLen;
-    for (let i = 0; i < hiddenLen; i++) {
-      const x = hidden[i];
-      const w0 = outputW[i];
-      const w1 = outputW[hiddenLen + i];
-      const w2 = outputW[o2 + i];
-      const w3 = outputW[o3 + i];
-      if (x === undefined || w0 === undefined || w1 === undefined || w2 === undefined || w3 === undefined) throw noItem(o3 + i, outputW.length);
-      l0 += w0 * x;
-      l1 += w1 * x;
-      l2 += w2 * x;
-      l3 += w3 * x;
-    }
-    l0 *= unit;
-    l1 *= unit;
-    l2 *= unit;
-    l3 *= unit;
+function addLogSoftmax(logits: Float64Array, totals: Float64Array): void {
+  for (let at = 0; at + 3 < logits.length; at += CLASS_COUNT) {
+    const l0 = logits[at];
+    const l1 = logits[at + 1];
+    const l2 = logits[at + 2];
+    const l3 = logits[at + 3];
+    const t0 = totals[at];
+    const t1 = totals[at + 1];
+    const t2 = totals[at + 2];
+    const t3 = totals[at + 3];
+    if (l0 === undefined || l1 === undefined || l2 === undefined || l3 === undefined) throw noItem(at + 3, logits.length);
+    if (t0 === undefined || t1 === undefined || t2 === undefined || t3 === undefined) throw noItem(at + 3, totals.length);
     let top = l0 > l1 ? l0 : l1;
     if (l2 > top) top = l2;
     if (l3 > top) top = l3;
     const logSum = Math.log(Math.exp(l0 - top) + Math.exp(l1 - top) + Math.exp(l2 - top) + Math.exp(l3 - top));
-    t0 += l0 - top - logSum;
-    t1 += l1 - top - logSum;
-    t2 += l2 - top - logSum;
-    t3 += l3 - top - logSum;
+    // The parentheses decide the last bits: version 2 (stages.ts) adds in another order.
+    totals[at] = t0 + (l0 - top - logSum);
+    totals[at + 1] = t1 + (l1 - top - logSum);
+    totals[at + 2] = t2 + (l2 - top - logSum);
+    totals[at + 3] = t3 + (l3 - top - logSum);
   }
-  return [t0 / netCount, t1 / netCount, t2 / netCount, t3 / netCount];
+}
+
+/** The log-probabilities of each input row, averaged over the networks. */
+function averageLogSoftmax(nets: readonly DenseNet[], inputs: Float64Array, rows: number): PerClass<number>[] {
+  const totals = new Float64Array(rows * CLASS_COUNT);
+  const logits = new Float64Array(rows * CLASS_COUNT);
+  for (const net of nets) {
+    numericKernels().logits(net, MODEL.weightUnit, inputs, logits);
+    addLogSoftmax(logits, totals);
+  }
+  const netCount = nets.length;
+  const out = new Array<PerClass<number>>(rows);
+  for (let k = 0; k < rows; k++) {
+    const at = k * CLASS_COUNT;
+    out[k] = [itemAt(totals, at) / netCount, itemAt(totals, at + 1) / netCount, itemAt(totals, at + 2) / netCount, itemAt(totals, at + 3) / netCount];
+  }
+  return out;
 }
 
 /** Inputs of the second network from the first network's log-probabilities. */
@@ -614,28 +592,16 @@ function runV3(rows: readonly Sample[], series: EpochSeries, onset: number): {
   }
   const masks = [MODEL.first.motionFrom, MODEL.first.beatsFrom];
   const firstCompiled = compileStandardised(MODEL.first);
-  const firstInput = new Float64Array(MODEL.first.features.length + masks.length);
-  const firstHidden = new Float64Array(firstCompiled.maxHidden);
-  const firstLogP = new Array<PerClass<number>>(epochs);
-  for (let k = 0; k < epochs; k++) {
-    const row = features[k];
-    if (row === undefined) throw noItem(k, epochs);
-    standardiseInto(row, firstCompiled, masks, firstInput);
-    firstLogP[k] = averageLogSoftmaxCompiled(firstCompiled, firstInput, firstHidden);
-  }
+  const firstLen = MODEL.first.features.length + masks.length;
+  const firstInputs = new Float64Array(epochs * firstLen);
+  for (let k = 0; k < epochs; k++) standardiseInto(itemAt(features, k), firstCompiled, masks, firstInputs.subarray(k * firstLen, (k + 1) * firstLen));
+  const firstLogP = averageLogSoftmax(firstCompiled.nets, firstInputs, epochs);
   const secondTyped = secondFeaturesTyped(firstLogP, scored);
   const secondCompiled = compileStandardised(MODEL.second);
   const secondInLen = secondTyped[0]?.length ?? 0;
-  const secondInput = new Float64Array(secondInLen);
-  const secondHidden = new Float64Array(secondCompiled.maxHidden);
-  const em = new Array<number[]>(epochs);
-  for (let k = 0; k < epochs; k++) {
-    const row = secondTyped[k];
-    if (row === undefined) throw noItem(k, epochs);
-    standardiseInto(row, secondCompiled, [], secondInput);
-    const lp = averageLogSoftmaxCompiled(secondCompiled, secondInput, secondHidden);
-    em[k] = emission(lp, scored[k] === true);
-  }
+  const secondInputs = new Float64Array(epochs * secondInLen);
+  for (let k = 0; k < epochs; k++) standardiseInto(itemAt(secondTyped, k), secondCompiled, [], secondInputs.subarray(k * secondInLen, (k + 1) * secondInLen));
+  const em = averageLogSoftmax(secondCompiled.nets, secondInputs, epochs).map((lp, k) => emission(lp, scored[k] === true));
   const posterior = forwardBackward(em, MODEL);
   return { features, scored, firstLogP, secondTyped, posterior };
 }
