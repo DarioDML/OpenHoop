@@ -1,0 +1,38 @@
+/**
+ * Tests run in a Node vm context, where looking up a global such as Math costs about 50 times what it costs in the app.
+ * Jest hands these to every module as parameters instead. The value is taken when a module loads, so a global that a test,
+ * fake timers or React Native replaces (Date, Promise, fetch, the timers) must stay off this list.
+ */
+module.exports = [
+  'Array',
+  'ArrayBuffer',
+  'BigInt64Array',
+  'Boolean',
+  'DataView',
+  'Error',
+  'Float32Array',
+  'Float64Array',
+  'Infinity',
+  'Int16Array',
+  'Int32Array',
+  'Int8Array',
+  'JSON',
+  'Map',
+  'Math',
+  'Number',
+  'Object',
+  'Reflect',
+  'RegExp',
+  'Set',
+  'String',
+  'Symbol',
+  'Uint16Array',
+  'Uint32Array',
+  'Uint8Array',
+  'WeakMap',
+  'WeakSet',
+  'isFinite',
+  'isNaN',
+  'parseFloat',
+  'parseInt',
+];
