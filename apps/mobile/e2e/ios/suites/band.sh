@@ -4,6 +4,6 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 grep -q 'simulated band' "$out/band.log" || { cat "$out/band.log"; exit 1; }
-maestro_run band -e SINCE="$(date -v-10d +%Y-%m-%d)" "$here/flows/band.yaml"
-maestro_run band-health "$here/flows/band-health.yaml"
+flow_env=(-e SINCE="$(date -v-10d +%Y-%m-%d)")
+maestro_flows stop "$here/flows/band.yaml" "$here/flows/band-health.yaml"
 grep -c '^write' "$out/band.log"

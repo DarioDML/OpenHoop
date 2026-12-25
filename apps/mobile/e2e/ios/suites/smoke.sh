@@ -1,1 +1,1 @@
-maestro_run 01-demo-and-tabs "$here/flows/01-demo-and-tabs.yaml"
+maestro_flows stop "$here/flows/01-demo-and-tabs.yaml"
