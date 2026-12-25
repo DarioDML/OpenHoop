@@ -75,7 +75,7 @@ npm run openhoop -- sim --days 9 --db ./openhoop-data/demo.db
 npm run openhoop -- days --last 4 --db ./openhoop-data/demo.db
 ```
 
-**A good first change:** in the table those commands print, the Load column goes from 0 to 21, while the app shows 0 to 100. [Issue #331](https://github.com/DarioDML/OpenHoop/issues/331) explains how to fix that. A dash under Readiness is normal until there are seven earlier complete nights.
+The `days` table shows Load as a whole number from 0 to 100, just like the app. Add `--json` to see the stored value on the model’s 0 to 21 scale. For example, a simulated Load of 10.5 appears as 50 in the table. A dash under Readiness is normal until there are seven earlier complete nights.
 
 | You like | Start here |
 | --- | --- |

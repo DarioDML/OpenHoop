@@ -42,20 +42,22 @@ function syntheticDay(deviceId: number, day: string, start: number, overrides: P
   };
 }
 
-function cli(...args: string[]): Promise<{ code: number; stderr: string }> {
+function cli(...args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((done) => {
-    execFile(process.execPath, ['--import', 'tsx', MAIN, ...args], { cwd: ROOT, env: { ...process.env, NO_COLOR: '1' } }, (error, _stdout, stderr) => {
-      done({ code: error === null ? 0 : typeof error.code === 'number' ? error.code : 1, stderr });
+    execFile(process.execPath, ['--import', 'tsx', MAIN, ...args], { cwd: ROOT, env: { ...process.env, NO_COLOR: '1' } }, (error, stdout, stderr) => {
+      done({ code: error === null ? 0 : typeof error.code === 'number' ? error.code : 1, stdout, stderr });
     });
   });
 }
+
+const deviceDetails = { bleId: 'AA', name: null, model: null, firmware: null, serial: null, ownerSince: null, configSnapshot: null };
 
 let dir: string;
 
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'openhoop-days-file-'));
   const store = await openStore(openNodeDriver(join(dir, 'synthetic.db')));
-  const device = await store.upsertDevice({ bleId: 'AA', name: null, model: null, firmware: null, serial: null, ownerSince: null, configSnapshot: null });
+  const device = await store.upsertDevice(deviceDetails);
   const base = Date.UTC(2030, 0, 1) / 1000;
   await store.replaceDay(syntheticDay(device.id, '2030-01-03', base + 2 * 86_400, { readinessCalibrating: true, flags: ['clock-wrong'] }));
   await store.replaceDay(syntheticDay(device.id, '2030-01-01', base));
@@ -74,6 +76,31 @@ beforeAll(async () => {
 
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
+});
+
+it('shows load on the app scale in the days table and keeps the model scale in JSON', async () => {
+  const db = join(dir, 'load.db');
+  const store = await openStore(openNodeDriver(db));
+  const loads = [given(0), given(10.5), given(21), gone('insufficient-data')];
+  try {
+    const device = await store.upsertDevice(deviceDetails);
+    for (const [i, load] of loads.entries()) {
+      const start = Date.UTC(2030, 0, i + 1) / 1000;
+      await store.replaceDay(syntheticDay(device.id, `2030-01-0${i + 1}`, start, { load }));
+    }
+  } finally {
+    await store.driver.close();
+  }
+
+  const table = await cli('days', '--db', db);
+  expect(table.code, table.stderr).toBe(0);
+  const rows = table.stdout.split('\n').filter((line) => line.startsWith('2030-'));
+  expect(rows.map((line) => line.split(/\s+/)[2])).toEqual(['0', '50', '100', '-']);
+  expect(table.stdout).toContain('load: insufficient-data');
+
+  const json = await cli('days', '--json', '--db', db);
+  expect(json.code, json.stderr).toBe(0);
+  expect(JSON.parse(json.stdout)).toMatchObject({ days: loads.map((load) => ({ load })) });
 });
 
 describe('export --days on a synthetic database', () => {

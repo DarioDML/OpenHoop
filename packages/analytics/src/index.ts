@@ -129,6 +129,7 @@ export {
 export type { ActiveHrBin, ActiveMinutes, BodyProfile, EnergyEstimate, EnergySex } from './energy';
 export {
   DSE_LOAD_MODEL,
+  LOAD_DISPLAY_MAX,
   LOAD_HR_HEADROOM_BPM,
   LOAD_MAX,
   LOAD_MIN_VALID_MINUTES,
@@ -155,6 +156,7 @@ export {
   sigmoidMinuteDose,
   sigmoidReserve,
   sumFromLoad,
+  toDisplayLoadOrNull,
 } from './load';
 export type { DoseBreakdown, LoadModel, LoadSum, ZoneDose } from './load';
 export {
