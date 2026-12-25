@@ -461,6 +461,12 @@ describe('settings that belong to one phone', () => {
     expect(same.set[USER_DATA_KEY]).toBeUndefined();
   });
 
+  it.each(['{"name":"Sam"', '[]', 'null'])('leaves user data it cannot read (%s) for the next start, which sets it aside', async (stored) => {
+    const read = async (key: string): Promise<string | null> => (key === USER_DATA_KEY ? stored : null);
+    const other = await phoneBoundSettings(read, { ...facts, pairAgain: false, otherPhone: true });
+    expect(other.set[USER_DATA_KEY]).toBeUndefined();
+  });
+
   it('reads its own notes back and ignores anything else', () => {
     expect(parseRestoredNote('{"at":5,"days":2,"firstDay":"2026-01-01","lastDay":"bad"}')).toEqual({ at: 5, days: 2, firstDay: '2026-01-01', lastDay: null });
     for (const raw of [null, '', 'x', '[]', '{"at":"5","days":2}', '{"at":5}', '{"at":-1,"days":2}']) expect(parseRestoredNote(raw)).toBeNull();
