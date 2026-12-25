@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { OwnerSinceRequiredError, SAMPLE_CSV_HEADER, importSamples, isSampleCsv, openStore, parseSampleCsv } from '../src/index';
+import { OwnerSinceRequiredError, SAMPLE_CSV_HEADER, importSamples, isSampleCsv, loadOwedRecompute, markRecomputeOwed, openStore, parseSampleCsv } from '../src/index';
 import type { DeviceRow, Store } from '../src/index';
 import { openNodeDriver } from '../src/node/index';
 
@@ -117,6 +117,27 @@ describe('importSamples', () => {
   it('adds nothing for a band that never synced', async () => {
     const other = await store.upsertDevice({ ...DEVICE, bleId: 'EE:FF' });
     expect(await importSamples(store, other.id, rows(T0 + 100, 2, 70), T0 + 50_000)).toEqual({ added: 0, present: 0, beforeOwner: 0, afterNewest: 2, range: null });
+  });
+
+  it('owes the days it added readings to, together with the readings or not at all', async () => {
+    const twoDaysBefore = T0 + 100 - 2 * 86_400;
+    const transaction = store.driver.transaction.bind(store.driver);
+    await importSamples(store, deviceId, rows(T0 - 10, 5, 70), T0 + 50_000);
+    expect(await loadOwedRecompute(store, deviceId)).toBeNull();
+
+    const failing: Store = { ...store, driver: { ...store.driver, transaction: (fn, options) => transaction((tx) => fn({ ...tx, run: (sql, params) => (sql.includes('settings') ? Promise.reject(new Error('the app was closed')) : tx.run(sql, params)) }), options) } };
+    await expect(importSamples(failing, deviceId, rows(T0 + 100, 3, 70), T0 + 50_000)).rejects.toThrow('the app was closed');
+    expect(await store.samplesBetween(deviceId, T0, T0 + 1_000)).toEqual([]);
+
+    await importSamples(store, deviceId, rows(T0 + 100, 3, 70), T0 + 50_000);
+    expect((await loadOwedRecompute(store, deviceId))?.from).toBe(twoDaysBefore);
+  });
+
+  it('leaves earlier owed work alone when it adds nothing', async () => {
+    await store.insertSamples([{ deviceId, t: T0 + 100, source: 'history', hr: 55, rr: [], steps: 9, skinTempC: 30, spo2Raw: 97, state: 'SLEEP', motionG: 0, chunkId: null }]);
+    const owed = await markRecomputeOwed(store, deviceId, T0);
+    await importSamples(store, deviceId, rows(T0 + 100, 1, 70), T0 + 50_000);
+    expect(await loadOwedRecompute(store, deviceId)).toEqual(owed);
   });
 
   it('refuses a band without an owner-since date', async () => {

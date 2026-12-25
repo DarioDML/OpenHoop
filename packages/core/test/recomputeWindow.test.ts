@@ -131,6 +131,26 @@ describe('a sync that starts at the first new reading', () => {
     await store.driver.run("DELETE FROM daily_metrics WHERE day = '2026-06-08'");
     expect(await calculate(await deliver(rows(0, 12)))).toContain('2026-06-08');
   });
+
+  it('calculates older readings that were stored and never calculated, when no stored day lies before the two days', async () => {
+    await deliver(rows(-16, 0), rows(0, 7, true), rows(7, 9));
+    await calculate(null);
+    await calculate(await deliver(rows(9, 12)));
+    await store.insertSamples(rows(-240, -216));
+    expect(await calculate(await deliver(rows(12, 14)))).toContain('2026-05-31');
+    await expectSameAsEverything();
+  });
+
+  it('looks back two days when links to a raw chunk were cleared and the chunk is still there', async () => {
+    const samples = rows(-60, 12);
+    await store.commitChunk({ deviceId, endToken: null, frames: [new Uint8Array([1])], clockOffsetS: 300, receivedAt: 1 }, samples, {
+      unknownFrames: 0, events: [], console: [], syncState: { deviceId, lastEndToken: null, lastSyncAt: 1, newestSampleT: samples.at(-1)?.t ?? null, readPage: null, writePage: null, trimPage: null, totalPages: null },
+    });
+    await calculate(null);
+    await store.driver.run('UPDATE samples_1hz SET chunk_id = NULL');
+    await calculate(await deliver(rows(200, 204)));
+    expect((await store.getDay(deviceId, '2026-06-09'))?.flags).not.toContain('clock-offset');
+  });
 });
 
 // Longer runs: `runHistory(seed, steps)`. A failure names its seed and every step that led to it.

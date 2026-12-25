@@ -1,4 +1,4 @@
-import { DAY_RECORD_VERSION, DAY_RECORD_VERSION_KEY, loadOwedRecompute, markRecomputeOwed, openStore, type recomputeDays, type DayRecord, type SampleRow, type Store } from '@openhoop/core';
+import { DAY_RECORD_VERSION, DAY_RECORD_VERSION_KEY, SAMPLE_CSV_HEADER, loadOwedRecompute, markRecomputeOwed, openStore, type recomputeDays, type DayRecord, type SampleRow, type Store } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import type { SimBand as SimBandType, SimOptions } from '@openhoop/sim';
 
@@ -197,4 +197,29 @@ it('calculates nothing when only the note or the kind of an activity changes, bu
 
   await controller.saveActivity({ ...draft, paused: [], end: start + 2 * HOUR_S }, id);
   expect(mockCalculations).toBeGreaterThan(calculated);
+}, 120_000);
+
+it('calculates imported readings later when a second file fails before the calculation', async () => {
+  const { store, deviceId } = await storeWithNights(1);
+  const ownerSince = Date.UTC(2026, 1, 1) / 1000;
+  await store.driver.run('UPDATE devices SET owner_since = ? WHERE id = ?', [ownerSince, deviceId]);
+  const newest = night(deviceId, 0).at(-1)?.t ?? 0;
+  await store.commitHistory([], { events: [], console: [], syncState: { deviceId, lastEndToken: null, lastSyncAt: 1, newestSampleT: newest, readPage: null, writePage: null, trimPage: null, totalPages: null } });
+  const controller = new AppController();
+  await controller.start();
+  await upToDate(store);
+  await settled(store, deviceId);
+  const before = (await allDays(store, deviceId)).length;
+
+  const first = ownerSince + 5 * DAY_S;
+  const text = [SAMPLE_CSV_HEADER, ...Array.from({ length: 600 }, (_, i) => `${first + i},61,,,33.4,0.05,STILL`)].join('\n');
+  const broken = { name: 'broken.csv', get text(): string { throw new Error('the file is gone'); } };
+  expect(await controller.importSampleFiles([{ name: 'gap.csv', text }, broken])).toBeNull();
+  expect((await loadOwedRecompute(store, deviceId))?.from).toBe(first - 2 * DAY_S);
+
+  await new AppController().start();
+  await settled(store, deviceId);
+  const days = await allDays(store, deviceId);
+  expect(days).toHaveLength(before + 1);
+  expect(days.some((d) => first >= d.start && first < d.end)).toBe(true);
 }, 120_000);

@@ -6,7 +6,7 @@ import { DAY_RECORD_VERSION } from './versions';
 const DAY_S = 86_400;
 /** How far before the newest reading a sync may ask to calculate again. */
 export const LOOK_BACK_MAX_S = 2 * DAY_S;
-/** The readings behind the days in that time: a day of at most 51 hours, from the noon before its night to the last possible end of the next, and some room. */
+/** The readings behind the days in that time: a day of 58 hours, the longest an edited sleep was found to make, and some room. */
 const READINGS_BACK_S = LOOK_BACK_MAX_S + 3 * DAY_S;
 const OTHERS_BACK_S = 8 * DAY_S;
 
@@ -39,8 +39,8 @@ export async function inputsBefore(store: Store, engine: EngineContext, before: 
   if (before > engine.last || engine.zones.some((zone, i) => i > 0 && zone.from > before - OTHERS_BACK_S)) return null;
   const { deviceId, profile, calibration, versions, zones } = engine;
   const since = before - OTHERS_BACK_S;
-  const [readings] = await store.driver.all<{ n: number; aux: number }>(
-    'SELECT COUNT(*) AS n, COUNT(aux_temp_dc) AS aux FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ?',
+  const [readings] = await store.driver.all<{ n: number; aux: number; linked: number }>(
+    'SELECT COUNT(*) AS n, COUNT(aux_temp_dc) AS aux, COUNT(chunk_id) AS linked FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ?',
     [deviceId, before - READINGS_BACK_S, before],
   );
   const typed = await store.driver.all(
@@ -56,6 +56,7 @@ export async function inputsBefore(store: Store, engine: EngineContext, before: 
     profile,
     calibration,
     zones,
+    first: engine.first,
     readings,
     skewed: [engine.skewedChunks.size, [...engine.skewedChunks].reduce((max, id) => Math.max(max, id), 0)],
     edits: engine.edits.filter((edit) => Math.max(edit.offset, edit.targetOffset ?? 0) > since),
