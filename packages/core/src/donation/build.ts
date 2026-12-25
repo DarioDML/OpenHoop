@@ -20,8 +20,6 @@ const CODE_LENGTH = 8;
 const LINE_BATCH = 1_000;
 const MAX_RETRIES = 2;
 const LEVEL = 6;
-/** Compressed frames that may wait in memory for their part to be written; about one full part. */
-const DRAFTS_LIMIT_BYTES = PART_LIMIT_BYTES;
 const PART_FILES = ['frames.jsonl', ...DONATION_TABLE_FILES, 'MANIFEST.json', 'README.txt'];
 
 export class DonationAbortedError extends Error {
@@ -187,6 +185,8 @@ class Drafts {
 
   constructor(
     private readonly budget: number,
+    /** Compressed bytes that may wait in memory for their part to be written. */
+    private readonly mayHold: number,
     private readonly checkAbort: () => void,
   ) {}
 
@@ -234,7 +234,7 @@ class Drafts {
     draft.stats.add(frames);
     addCounts(draft.removed, removed);
     this.held += chunks.reduce((n, chunk) => n + chunk.length, 0);
-    if (this.held > DRAFTS_LIMIT_BYTES) this.drop(draft, day.band.deviceId);
+    if (this.held > this.mayHold) this.drop(draft, day.band.deviceId);
   }
 
   private drop(draft: PartDraft, deviceId: number): void {
@@ -307,7 +307,7 @@ export async function buildDonation(input: BuildDonationInput): Promise<Donation
   const chosen = (await listDonationDays(store, input.nowS)).filter((d) => wanted.has(d.day)).reverse();
 
   let budget = limit - partMargin(limit);
-  const drafts = new Drafts(budget, checkAbort);
+  const drafts = new Drafts(budget, limit, checkAbort);
   const bandDays = new Map<number, MeasuredDay[]>();
   const total = chosen.reduce((n, d) => n + d.bands.length, 0);
   let measured = 0;

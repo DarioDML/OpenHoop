@@ -222,6 +222,8 @@ export class ForkableDeflate {
   private filled = 0;
   private linked = 0;
   private parsed = 0;
+  /** fflate compresses nothing until its first buffer is full or the stream ends. */
+  private streaming = false;
 
   constructor(private readonly emit: (chunk: Uint8Array<ArrayBuffer>) => void) {}
 
@@ -238,6 +240,7 @@ export class ForkableDeflate {
     copy.filled = this.filled;
     copy.linked = this.linked;
     copy.parsed = this.parsed;
+    copy.streaming = this.streaming;
     return copy;
   }
 
@@ -255,11 +258,12 @@ export class ForkableDeflate {
       this.filled = chunk.length - split + WINDOW;
       this.linked = WINDOW - 2;
       this.parsed = WINDOW;
+      this.streaming = true;
     } else {
       this.data.set(chunk, this.filled);
       this.filled = wanted;
     }
-    if (this.filled > this.parsed + FLUSH_ABOVE) this.compress(false);
+    if (this.streaming && this.filled > this.parsed + FLUSH_ABOVE) this.compress(false);
   }
 
   finish(): void {
