@@ -12,7 +12,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -65,6 +65,12 @@ function quantile(values: readonly number[], q: number): number {
   const low = sorted[Math.floor(at)] ?? Number.NaN;
   const high = sorted[Math.ceil(at)] ?? Number.NaN;
   return low + (high - low) * (at - Math.floor(at));
+}
+
+/** Linux hands the peak of the parent on to a child in `resourceUsage`, but starts the one in /proc again. */
+function peakRssMb(): number {
+  const own = process.platform === 'linux' ? /^VmHWM:\s+(\d+) kB$/m.exec(readFileSync('/proc/self/status', 'utf8'))?.[1] : undefined;
+  return (own === undefined ? process.resourceUsage().maxRSS : Number(own)) / 1024;
 }
 
 function withNoise(frame: Uint8Array, bytes: number, random: () => number): Uint8Array {
@@ -135,6 +141,19 @@ class LiveMemory {
 }
 
 const MEMORY_EVERY_READS = 25;
+const MEMORY_EVERY_TURNS = 20;
+
+/** A build gives way with a timer between two batches it compresses, which is when its compressors are in use. */
+function sampleAtTimers(memory: LiveMemory): void {
+  const { setTimeout: original } = globalThis;
+  let turns = 0;
+  const sampled = (run: () => void, ms?: number): NodeJS.Timeout => {
+    turns += 1;
+    if (turns % MEMORY_EVERY_TURNS === 0) memory.sample();
+    return original(run, ms);
+  };
+  Reflect.set(globalThis, 'setTimeout', sampled);
+}
 
 function watched(store: Store, memory: LiveMemory): Store {
   let reads = 0;
@@ -157,6 +176,7 @@ async function build(file: string, checkout: string, limit: number | undefined, 
     const days = (await core.listDonationDays(store, FAR_FUTURE)).map((d) => d.day);
     const hashes = new Map<string, ReturnType<typeof createHash>>();
     const memory = new LiveMemory(memoryMode);
+    if (memoryMode) sampleAtTimers(memory);
     let bytes = 0;
     const cpuStart = process.cpuUsage();
     const startedAt = performance.now();
@@ -196,7 +216,7 @@ async function build(file: string, checkout: string, limit: number | undefined, 
     return {
       ms,
       cpuMs: (cpu.user + cpu.system) / 1000,
-      peakRssMb: process.resourceUsage().maxRSS / 1024,
+      peakRssMb: peakRssMb(),
       liveMb: memory.peak / 1_048_576,
       frames: n,
       bytes,

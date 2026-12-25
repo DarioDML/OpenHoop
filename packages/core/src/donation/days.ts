@@ -118,6 +118,18 @@ interface Candidate extends DayFrame {
   console: TimedFrame | null;
 }
 
+/** Moves frames into one buffer: a buffer of its own takes a frame several times the memory of its bytes. */
+function packFrames(frames: readonly DayFrame[]): void {
+  const buffer = new Uint8Array(frames.reduce((n, { frame }) => n + frame.length, 0));
+  let at = 0;
+  for (const entry of frames) {
+    const end = at + entry.frame.length;
+    buffer.set(entry.frame, at);
+    entry.frame = buffer.subarray(at, end);
+    at = end;
+  }
+}
+
 export async function collectBandDayFrames(
   store: Store,
   band: DonationBandDay,
@@ -144,6 +156,7 @@ export async function collectBandDayFrames(
       removed.invalid += chunkCounts.invalid;
       removed.untimed += chunkCounts.untimed;
     }
+    const inDay: Candidate[] = [];
     for (const entry of timed) {
       const isConsole = entry.packet.kind === 'console';
       if (isConsole) consoleFrames.push(entry);
@@ -153,8 +166,10 @@ export async function collectBandDayFrames(
         continue;
       }
       const reason = reasonFor(entry.frame, entry.packet);
-      candidates.push({ frame: entry.frame, t: entry.t, reason, console: isConsole ? entry : null });
+      inDay.push({ frame: entry.frame, t: entry.t, reason, console: isConsole ? entry : null });
     }
+    packFrames(inDay);
+    for (const candidate of inDay) candidates.push(candidate);
   }
   const consoleReasons = consoleLineReasons(consoleFrames, known);
   const seen = new Set<string>();
