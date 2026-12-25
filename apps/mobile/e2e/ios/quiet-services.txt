@@ -7,8 +7,8 @@
 # (speech), assetsd (photos), searchd, financed, passd, mobileassetd, dasd (background work), chronod (it starts the app's
 # widget extension after the install, so a widget that crashes at launch fails the job) and liveactivitiesd.
 # Leave on, because the simulator itself needs them: nanoregistryd (bootstatus never returns without it), sleepd
-# (SpringBoard retries it in a tight loop), gamed (every app launch by a UI test waits about 10 s for it) and
-# intelligenceplatformd (biomed retries it).
+# (SpringBoard retries it in a tight loop), navd (the Maps widget does the same), gamed (every app launch by a UI test
+# waits about 10 s for it) and intelligenceplatformd (biomed retries it).
 
 # Wallpapers
 com.apple.PosterBoard
@@ -59,7 +59,6 @@ com.apple.SafariBookmarksSyncAgent
 com.apple.Safari.History
 com.apple.findmy.findmylocated
 com.apple.Maps.mapssyncd
-com.apple.navd
 com.apple.geoanalyticsd
 com.apple.tvremoted
 com.apple.carkitd
