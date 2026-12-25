@@ -1,3 +1,4 @@
+import { itemAt, noItem } from './guards';
 import { RR_MAX_STEP_MS, cleanRrRelative, inRrRange } from './rr';
 import type { Sample } from './types';
 
@@ -138,7 +139,7 @@ const BIN_COS: Float64Array = (() => {
   for (let b = 0; b < BIN_COUNT; b++) {
     const k = FIRST_BIN + b;
     const off = b * N;
-    for (let i = 0; i < N; i++) out[off + i] = COS[(k * i) % N] as number;
+    for (let i = 0; i < N; i++) out[off + i] = itemAt(COS, (k * i) % N);
   }
   return out;
 })();
@@ -147,32 +148,50 @@ const BIN_SIN: Float64Array = (() => {
   for (let b = 0; b < BIN_COUNT; b++) {
     const k = FIRST_BIN + b;
     const off = b * N;
-    for (let i = 0; i < N; i++) out[off + i] = SIN[(k * i) % N] as number;
+    for (let i = 0; i < N; i++) out[off + i] = itemAt(SIN, (k * i) % N);
   }
   return out;
 })();
 const SEG_X = new Float64Array(N);
 
+/** Takes the bins two at a time (there are 26), which halves the passes over the segment. */
 function addSegment(run: readonly number[], from: number, power: Float64Array): void {
   let mean = 0;
-  for (let i = 0; i < N; i++) mean += (run[from + i] as number) / N;
   let slope = 0;
-  for (let i = 0; i < N; i++) slope += (i - CENTRE) * (run[from + i] as number);
+  for (let i = 0; i < N; i++) {
+    const x = run[from + i];
+    if (x === undefined) throw noItem(from + i, run.length);
+    mean += x / N;
+    slope += (i - CENTRE) * x;
+  }
   slope /= SPREAD;
   for (let i = 0; i < N; i++) {
-    SEG_X[i] = (WINDOW[i] as number) * ((run[from + i] as number) - mean - slope * (i - CENTRE));
+    const w = WINDOW[i];
+    const x = run[from + i];
+    if (w === undefined || x === undefined) throw noItem(from + i, run.length);
+    SEG_X[i] = w * (x - mean - slope * (i - CENTRE));
   }
-  for (let b = 0; b < BIN_COUNT; b++) {
+  for (let b = 0; b < BIN_COUNT; b += 2) {
     let re = 0;
     let im = 0;
-    const off = b * N;
-    for (let i = 0; i < N; i++) {
-      const xv = SEG_X[i] as number;
-      re += xv * (BIN_COS[off + i] as number);
-      im += xv * (BIN_SIN[off + i] as number);
+    let nextRe = 0;
+    let nextIm = 0;
+    let at = b * N;
+    for (let i = 0; i < N; i++, at++) {
+      const xv = SEG_X[i];
+      const c = BIN_COS[at];
+      const s = BIN_SIN[at];
+      const nextC = BIN_COS[at + N];
+      const nextS = BIN_SIN[at + N];
+      if (xv === undefined || c === undefined || s === undefined || nextC === undefined || nextS === undefined) throw noItem(at + N, BIN_COS.length);
+      re += xv * c;
+      im += xv * s;
+      nextRe += xv * nextC;
+      nextIm += xv * nextS;
     }
     const k = FIRST_BIN + b;
-    power[k] = (power[k] as number) + re * re + im * im;
+    power[k] = itemAt(power, k) + re * re + im * im;
+    power[k + 1] = itemAt(power, k + 1) + nextRe * nextRe + nextIm * nextIm;
   }
 }
 
@@ -232,7 +251,7 @@ export function noisyBeatTiming(tiles: readonly (readonly Sample[])[]): boolean 
   for (let i = 0; i < total; i++) {
     const remaining = total - i;
     if (noisyCount + remaining <= needed) return false;
-    const parts = stretches(tiles[i] as readonly Sample[]);
+    const parts = stretches(itemAt(tiles, i));
     const step = parts.flatMap((rr) => stepRuns(rr));
     if (beatTiming(step)?.noisy !== true) continue;
     const rel = parts.flatMap((rr) => relativeRuns(rr));

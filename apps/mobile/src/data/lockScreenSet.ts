@@ -1,4 +1,5 @@
 import type { SetPhase } from '@openhoop/core';
+import { keysOf } from '@openhoop/protocol/guards';
 
 import type { TFunction } from '@/i18n/useT';
 
@@ -66,5 +67,5 @@ export function lockScreenContent(state: LockScreenState, t: TFunction): LockScr
 
 export function sameLockScreenContent(a: LockScreenContent | null, b: LockScreenContent | null): boolean {
   if (a === null || b === null) return a === b;
-  return (Object.keys(a) as Array<keyof LockScreenContent>).every((key) => a[key] === b[key]);
+  return keysOf(a).every((key) => a[key] === b[key]);
 }

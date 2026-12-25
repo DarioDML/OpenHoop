@@ -1,4 +1,5 @@
 import type { StrengthSession, StrengthSet } from '@openhoop/core';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import {
   LIBRARY,
@@ -411,9 +412,9 @@ describe('history and records', () => {
   });
 
   it('flags a new best estimate only against earlier finished sessions', () => {
-    expect(newRecords(sessions[0] as StrengthSession, sessions)).toEqual([]);
-    expect(newRecords(sessions[1] as StrengthSession, sessions)).toEqual(['lib:bench_press']);
-    expect(newRecords(sessions[2] as StrengthSession, sessions)).toEqual([]);
+    expect(newRecords(itemAt(sessions, 0), sessions)).toEqual([]);
+    expect(newRecords(itemAt(sessions, 1), sessions)).toEqual(['lib:bench_press']);
+    expect(newRecords(itemAt(sessions, 2), sessions)).toEqual([]);
   });
 
   it('finds the open session', () => {

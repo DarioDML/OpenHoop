@@ -13,6 +13,7 @@
     "./calculations": "./src/calculations.ts",
     "./regularity": "./src/day/regularity.ts",
     "./night-need": "./src/day/nightNeed.ts",
+    "./engine": "./src/engine/index.ts",
     "./cuff-readings": "./src/cuffReadings.ts",
     "./coach-memory-kinds": "./src/coachMemoryKinds.ts",
     "./ecg-symptoms": "./src/ecgSymptoms.ts",

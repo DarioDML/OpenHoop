@@ -1,3 +1,4 @@
+import { isRecord } from '@openhoop/protocol/guards';
 import { SLOTS, alternativesOf, isCandidateMetric } from './candidates/index';
 import type { CandidateMetric, Slots } from './candidates/index';
 import type { Store } from './store/types';
@@ -13,10 +14,6 @@ export class AlgoChoiceError extends Error {
     super(`${algo} is not a calculation that ${metric} can use`);
     this.name = 'AlgoChoiceError';
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function readJson(text: string): unknown {

@@ -1,3 +1,4 @@
+import { isRecord } from './guards';
 import { CADENCE_BRISK_SPM } from './cadence';
 import { ALGO, fail, succeed } from './types';
 import type { Outcome } from './types';
@@ -214,15 +215,14 @@ function isOptionalAmount(value: unknown): value is number | undefined {
 }
 
 function isActiveHrBin(value: unknown): value is ActiveHrBin {
-  if (typeof value !== 'object' || value === null) return false;
-  const bin = value as { bpm?: unknown; minutes?: unknown };
-  return isFiniteNumber(bin.bpm) && bin.bpm > 0 && isFiniteNumber(bin.minutes) && bin.minutes >= 0;
+  if (!isRecord(value)) return false;
+  const { bpm, minutes } = value;
+  return isFiniteNumber(bpm) && bpm > 0 && isFiniteNumber(minutes) && minutes >= 0;
 }
 
 export function parseActiveMinutes(value: unknown): ActiveMinutes | null {
-  if (typeof value !== 'object' || value === null) return null;
-  const candidate = value as { totalMinutes?: unknown; measuredMinutes?: unknown; thresholdBpm?: unknown; activeHr?: unknown; walkMlPerKg?: unknown; moveMlPerKg?: unknown };
-  const { totalMinutes, measuredMinutes, thresholdBpm, activeHr, walkMlPerKg, moveMlPerKg } = candidate;
+  if (!isRecord(value)) return null;
+  const { totalMinutes, measuredMinutes, thresholdBpm, activeHr, walkMlPerKg, moveMlPerKg } = value;
   if (!isFiniteNumber(totalMinutes) || totalMinutes < 0) return null;
   if (!isFiniteNumber(measuredMinutes) || measuredMinutes < 0 || measuredMinutes > totalMinutes) return null;
   if (!isFiniteNumber(thresholdBpm) || thresholdBpm <= 0) return null;

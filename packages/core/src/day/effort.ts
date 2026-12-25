@@ -1,18 +1,17 @@
 import {
   ALGO,
-  LOAD_MIN_VALID_MINUTES,
   activeMinutes,
   activeThresholdBpm,
   cadenceMinutes,
-  dayDose,
   dayStress,
   defaultScaleDose,
   detectWorkoutsV2,
-  fail,
+  doseByZone,
+  explainDayDose,
+  explainLoadTrend,
   isZoneFloors,
   loadModelFor,
-  loadSum,
-  loadTrend,
+  loadOutcome,
   minuteCadence,
   minuteMeans,
   minuteMotion,
@@ -23,13 +22,15 @@ import {
   spanProblem,
   succeed,
 } from '@openhoop/analytics';
-import type { Outcome, Sample, StressWindow, ZoneFloors } from '@openhoop/analytics';
-import { dayNumber } from '../previewSummary';
+import type { LoadTrend, Outcome, Sample, StressWindow, ZoneFloors } from '@openhoop/analytics';
+import { itemAt } from '@openhoop/protocol/guards';
+import type { LoadDayBreakdown } from '../engine/breakdown';
+import { dayNumber } from '../engine/calendar';
 import { STRESS_HISTORY_DAYS } from '../thresholds';
-import type { CadenceRecord, DayRecord, Derived, LoadTrendRecord, MovingRecord, WorkoutRecord } from '../store/types';
+import type { CadenceRecord, DayRecord, LoadTrendRecord, MovingRecord, WorkoutRecord } from '../store/types';
 import { derive, mean } from './derive';
 import type { DayInputs } from './inputs';
-import { runSlot } from './shadow';
+import { explainSlot, runSlot } from './shadow';
 
 const BASELINE_DAYS = 14;
 const RESTING_HR_FALLBACK = 60;
@@ -51,18 +52,18 @@ export type EffortPart = Pick<
   | 'moving'
 >;
 
-function restingHrFor(d: DayInputs, restingHrTonight: number | null): number {
+function restingHrFor(d: DayInputs, restingHrTonight: number | null): LoadDayBreakdown['rest'] {
   const profileRest = d.profile.restingHr;
-  if (profileRest !== null && Number.isFinite(profileRest) && profileRest > 0) return profileRest;
+  if (profileRest !== null && Number.isFinite(profileRest) && profileRest > 0) return { bpm: profileRest, source: 'profile', nights: 0 };
   const recent: number[] = [];
   if (restingHrTonight !== null && Number.isFinite(restingHrTonight)) recent.push(restingHrTonight);
   for (let i = d.history.length - 1; i >= 0 && recent.length < BASELINE_DAYS; i--) {
-    const v = (d.history[i] as DayRecord).restingHr.value;
+    const v = itemAt(d.history, i).restingHr.value;
     if (v !== null && Number.isFinite(v)) recent.push(v);
   }
-  if (recent.length === 0) return RESTING_HR_FALLBACK;
+  if (recent.length === 0) return { bpm: RESTING_HR_FALLBACK, source: 'default', nights: 0 };
   recent.reverse();
-  return mean(recent);
+  return { bpm: mean(recent), source: 'nights', nights: recent.length };
 }
 
 function dailyDoses(history: readonly DayRecord[], key: string, today: number | null): (number | null)[] {
@@ -72,7 +73,7 @@ function dailyDoses(history: readonly DayRecord[], key: string, today: number | 
   let first = last;
   const dayNums = new Int32Array(len);
   for (let i = 0; i < len; i++) {
-    const n = dayNumber((history[i] as DayRecord).day);
+    const n = dayNumber(itemAt(history, i).day);
     dayNums[i] = n;
     if (n < first) first = n;
   }
@@ -80,8 +81,8 @@ function dailyDoses(history: readonly DayRecord[], key: string, today: number | 
   const out = new Array<number | null>(span + 1);
   for (let i = 0; i < span; i++) out[i] = null;
   for (let i = 0; i < len; i++) {
-    const idx = (dayNums[i] as number) - first;
-    if (idx >= 0 && idx < span) out[idx] = (history[i] as DayRecord).loadDose?.value ?? null;
+    const idx = itemAt(dayNums, i) - first;
+    if (idx >= 0 && idx < span) out[idx] = itemAt(history, i).loadDose?.value ?? null;
   }
   out[span] = today;
   return out;
@@ -97,8 +98,8 @@ function sampleZoneSeconds(samples: readonly Sample[], rest: number, max: number
     const f3 = floors[3];
     const f4 = floors[4];
     for (let i = 0; i < n; i++) {
-      const h = (samples[i] as Sample).hr;
-      if (h === null || !Number.isFinite(h)) continue;
+      const h = samples[i]?.hr;
+      if (h === undefined || h === null || !Number.isFinite(h)) continue;
       let idx = 0;
       if (h >= f0) {
         idx = 1;
@@ -113,14 +114,16 @@ function sampleZoneSeconds(samples: readonly Sample[], rest: number, max: number
           }
         }
       }
-      z[idx] = (z[idx] as number) + 1;
+      const seconds = z[idx];
+      if (seconds === undefined) throw new RangeError(`no zone ${idx}`);
+      z[idx] = seconds + 1;
     }
     return z;
   }
   const reserve = max - rest;
   for (let i = 0; i < n; i++) {
-    const h = (samples[i] as Sample).hr;
-    if (h === null || !Number.isFinite(h)) continue;
+    const h = samples[i]?.hr;
+    if (h === undefined || h === null || !Number.isFinite(h)) continue;
     const x = ((h - rest) / reserve) * 100;
     let idx = 0;
     if (x >= 40) {
@@ -136,12 +139,14 @@ function sampleZoneSeconds(samples: readonly Sample[], rest: number, max: number
         }
       }
     }
-    z[idx] = (z[idx] as number) + 1;
+    const seconds = z[idx];
+    if (seconds === undefined) throw new RangeError(`no zone ${idx}`);
+    z[idx] = seconds + 1;
   }
   return z;
 }
 
-function trendRecord(outcome: ReturnType<typeof loadTrend>): LoadTrendRecord {
+function trendRecord(outcome: Outcome<LoadTrend>): LoadTrendRecord {
   if (!outcome.ok) return { algo: outcome.algo, reason: outcome.reason, fatigue: null, fitness: null, state: null };
   return { algo: outcome.algo, reason: null, fatigue: outcome.value.fatigue, fitness: outcome.value.fitness, state: outcome.value.state };
 }
@@ -157,33 +162,26 @@ function movingRecord(motion: readonly (number | null)[], cadence: readonly (num
   return measured === 0 ? null : { algo: ALGO.moving, minutes: moving, measuredMin: measured };
 }
 
-export function effortValues(d: DayInputs, restingHrTonight: number | null): EffortPart {
+export function explainEffort(d: DayInputs, restingHrTonight: number | null): { part: EffortPart; breakdown: LoadDayBreakdown } {
   const { samples, start, end, calibration } = d;
-  const rest = restingHrFor(d, restingHrTonight);
+  const restingHr = restingHrFor(d, restingHrTonight);
+  const rest = restingHr.bpm;
   const minuteHr = minuteMeans(samples, start, end);
   const cadence = minuteCadence(samples, start, end);
   const sleepSpans = d.periods.filter((p) => sleepProblem(p.onset, p.offset) === null).map((p) => ({ start: p.onset, end: p.offset }));
   const motion = minuteMotion(samples, start, end, sleepSpans);
   const model = loadModelFor(d.versions.load.algo);
-  const doseWith = (max: number): Outcome<number> => dayDose(minuteHr, rest, max, calibration, model);
-  const loadOf = (dose: Outcome<number>): Derived => derive(dose.ok ? succeed(model.loadFromDose(dose.value, calibration), dose.coverage, dose.algo) : dose);
   const maxHr = runSlot(d.slots.maxHr, d.versions.maxHr, { profile: d.profile, year: d.year }, 'maxHr', d.shadow, (max) => {
-    const { value, reason } = loadOf(doseWith(max));
+    const { value, reason } = derive(loadOutcome(explainDayDose(minuteHr, rest, max, calibration, model).outcome, calibration, model));
     return { value, reason, features: { maxHr: max } };
   });
-  const load = derive(runSlot(d.slots.load, d.versions.load, { minuteHr, rest, max: maxHr, calibration }, 'load', d.shadow));
-  const counted = loadSum(minuteHr, rest, maxHr, calibration, model);
-  const dose: Outcome<number> =
-    !Number.isFinite(rest) || !Number.isFinite(maxHr) || maxHr <= rest
-      ? fail('missing-signal', model.algo)
-      : minuteHr.length === 0 || counted.valid === 0
-        ? fail('no-data', model.algo)
-        : counted.valid < LOAD_MIN_VALID_MINUTES
-          ? fail('low-coverage', model.algo)
-          : succeed(counted.sum, counted.valid / minuteHr.length, model.algo);
+  const slotLoad = explainSlot(d.slots.load, d.versions.load, { minuteHr, rest, max: maxHr, calibration }, 'load', d.shadow);
+  const load = derive(slotLoad.output);
+  const counted = slotLoad.breakdown?.dose ?? explainDayDose(minuteHr, rest, maxHr, calibration, model);
+  const dose = counted.outcome;
   const loadDose = derive(dose.ok ? succeed(defaultScaleDose(model, dose.value, calibration), dose.coverage, dose.algo) : dose);
   const loadSoFar =
-    load.value === null && counted.valid > 0 && counted.valid < LOAD_MIN_VALID_MINUTES && maxHr > rest
+    load.value === null && counted.validMinutes > 0 && counted.validMinutes < counted.neededMinutes && maxHr > rest
       ? model.loadFromDose(counted.sum, calibration)
       : null;
 
@@ -212,19 +210,36 @@ export function effortValues(d: DayInputs, restingHrTonight: number | null): Eff
   const exercise = [...plausible, ...d.activities];
   const stress = dayStress(samples, { start, end, workouts: exercise, sleep: sleepSpans, activeThresholdBpm: activeThresholdBpm(rest, maxHr) }, stressHistory);
 
-  return {
+  const trend = explainLoadTrend(dailyDoses(d.history, d.key, loadDose.value), d.running);
+  const part: EffortPart = {
     load,
     loadSoFar,
-    loadValidMinutes: counted.valid,
+    loadValidMinutes: counted.validMinutes,
     zoneSeconds: zones,
     workouts,
     activeMinutes: activeMinutes(minuteHr, rest, maxHr, cadence, motion),
     stress,
     loadDose,
     loadMaxHr: { value: maxHr, reason: null, coverage: null, algo: d.versions.maxHr.algo },
-    loadTrend: trendRecord(loadTrend(dailyDoses(d.history, d.key, loadDose.value), d.running)),
+    loadTrend: trendRecord(trend.outcome),
     hrRecovery: { algo: ALGO.hrRecovery, events: recoveryEvents(samples, rest, maxHr, floors) },
     cadence: cadenceRecord(cadence),
     moving: movingRecord(motion, cadence),
   };
+  return {
+    part,
+    breakdown: {
+      value: load,
+      rest: restingHr,
+      max: { bpm: maxHr, algo: d.versions.maxHr.algo },
+      dose: counted,
+      zones: doseByZone(minuteHr, rest, maxHr, floors, calibration, model),
+      soFar: loadSoFar,
+      trend,
+    },
+  };
+}
+
+export function effortValues(d: DayInputs, restingHrTonight: number | null): EffortPart {
+  return explainEffort(d, restingHrTonight).part;
 }

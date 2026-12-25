@@ -1,4 +1,4 @@
-import { Command, concat, toHex } from '@openhoop/protocol';
+import { Command, concat, readUint16LE, toHex } from '@openhoop/protocol';
 import { printableAscii } from './deviceInfo';
 import type { Session } from './session';
 import { DisconnectedError } from './session';
@@ -49,8 +49,9 @@ function rethrowDisconnect(error: unknown): void {
 export async function readKeys(session: Session, kind: KeyKind): Promise<ConfigKey[]> {
   const commands = COMMANDS[kind];
   const start = await session.send(commands.start, REVISION);
-  if (start.body.length < 3) return [];
-  const count = Math.min(new DataView(start.body.buffer, start.body.byteOffset, start.body.byteLength).getUint16(1, true), MAX_KEYS);
+  const offered = readUint16LE(start.body, 1);
+  if (!offered.ok) return [];
+  const count = Math.min(offered.value, MAX_KEYS);
 
   const keys: { index: number; key: string }[] = [];
   for (let i = 0; i < count; i++) {

@@ -1,6 +1,7 @@
 import { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, sameSession, spanProblem, totalSeconds, type ActiveMinutes } from '@openhoop/analytics';
 import type { ActivityInput, ActivityRow, DayRecord, RoutePoint, StrengthSession, WorkoutRecord } from '@openhoop/core';
 import { mergeGaps } from '@openhoop/core/activity-merge';
+import { isOneOf } from '@openhoop/protocol/guards';
 
 import { parseIsoDate, unixToIsoDate } from '@/lib/dates';
 
@@ -36,7 +37,7 @@ export interface ActivityEntry {
 }
 
 export function isActivityType(value: string): value is ActivityType {
-  return (ACTIVITY_TYPES as readonly string[]).includes(value);
+  return isOneOf(ACTIVITY_TYPES, value);
 }
 
 export function toActivityType(value: string): ActivityType {

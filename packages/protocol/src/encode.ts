@@ -2,11 +2,12 @@ import { concat } from './bytes';
 import type { HelloInfo } from './decode';
 import { HELLO_LOCK_BIT, HELLO_LOCK_UNINIT_BIT } from './decode';
 import { wrapFrame } from './framing';
+import { itemAt } from './guards';
 import type { PackInfo } from './batteryPack';
 import type { Biometric, OpticalBlock } from './records';
 import { BAND_STATES } from './records';
 import type { FieldIndex } from './schema';
-import { schema, spec, writeValue } from './schema';
+import { lengthOf, maxOf, offsetOf, schema, spec, writeValue } from './schema';
 
 const FRAME_BODY_OFFSET = 8;
 const FRAME_OVERHEAD = 12;
@@ -106,8 +107,7 @@ export function encodeHelloBody(i: Omit<HelloInfo, 'revision'> & { revision?: nu
   w.put(f, 'fw_patch', i.firmware.patch);
   w.put(f, 'fw_build', i.firmware.build);
   w.put(f, 'charging', i.charging === true ? 1 : 0);
-  const hw = spec(f, 'hw_version');
-  w.bytes.set((i.hwVersion ?? []).slice(0, hw.length), hw.offset);
+  w.bytes.set((i.hwVersion ?? []).slice(0, lengthOf(f, 'hw_version')), offsetOf(f, 'hw_version'));
   w.put(f, 'pcba_id', i.pcbaId ?? 0);
   w.put(f, 'sigproc_major', i.sigprocVersion?.major ?? 0);
   w.put(f, 'sigproc_minor', i.sigprocVersion?.minor ?? 0);
@@ -310,8 +310,8 @@ export function encodeImu(i: {
   body.at(schema.imu.rateOffset, i.rateHz ?? 100);
   body.bytesAt(schema.imu.accelCountOffset, u16le(na));
   body.bytesAt(schema.imu.gyroCountOffset, u16le(ng));
-  i.accel.forEach((axis, a) => axis.forEach((v, k) => body.i16((schema.imu.accelOffsets[a] ?? 0) + 2 * k, v)));
-  i.gyro.forEach((axis, a) => axis.forEach((v, k) => body.i16((schema.imu.gyroOffsets[a] ?? 0) + 2 * k, v)));
+  i.accel.forEach((axis, a) => axis.forEach((v, k) => body.i16(itemAt(schema.imu.accelOffsets, a) + 2 * k, v)));
+  i.gyro.forEach((axis, a) => axis.forEach((v, k) => body.i16(itemAt(schema.imu.gyroOffsets, a) + 2 * k, v)));
   return body.frame();
 }
 
@@ -319,7 +319,7 @@ export type OpticalBlockInput = Omit<OpticalBlock, 'count'>;
 
 export function encodeOptical(i: { recordIndex: number; unixS: number; subsec?: number; packetType?: 43 | 47; blocks: OpticalBlockInput[] }): Uint8Array {
   const f = schema.optical.blockFields;
-  const max = spec(f, 'count').max ?? 0;
+  const max = maxOf(f, 'count');
   const bases = schema.optical.blockBases;
   if (i.blocks.length > bases.length) throw new RangeError(`at most ${bases.length} optical blocks`);
   for (const b of i.blocks) {
@@ -330,7 +330,8 @@ export function encodeOptical(i: { recordIndex: number; unixS: number; subsec?: 
   body.at(RAW_HEADER_VERSION_OFFSET, RAW_HEADER_VERSION);
   body.bytesAt(schema.optical.rateOffset, u16le(Math.max(0, ...i.blocks.map((b) => b.slotA.length))));
   i.blocks.forEach((b, n) => {
-    const base = bases[n] ?? 0;
+    const base = bases[n];
+    if (base === undefined) throw new RangeError(`no room for optical block ${n}`);
     body.put(f, 'count', b.slotA.length, base);
     body.put(f, 'source_a', b.sourceA, base);
     body.put(f, 'drive_a', b.driveA, base);
@@ -352,10 +353,9 @@ export function encodeCompactOptical(i: { recordIndex: number; unixS: number; pa
   const c = schema.compactOptical;
   if (i.samples.length !== c.deltaCount + 1) throw new RangeError(`a compact optical record holds ${c.deltaCount + 1} samples`);
   const body = recordBody(c.length, 26, 0, i);
-  const [base = 0] = i.samples;
   body.put(c.fields, 'burst_counter', i.burstCounter ?? 0);
-  body.put(c.fields, 'base', base);
-  for (let k = 1; k < i.samples.length; k++) body.i16(c.deltaOffset + 2 * (k - 1), (i.samples[k] ?? 0) - (i.samples[k - 1] ?? 0));
+  body.put(c.fields, 'base', itemAt(i.samples, 0));
+  for (let k = 1; k < i.samples.length; k++) body.i16(c.deltaOffset + 2 * (k - 1), itemAt(i.samples, k) - itemAt(i.samples, k - 1));
   body.put(c.fields, 'on_wrist_raw', 1);
   return body.frame();
 }

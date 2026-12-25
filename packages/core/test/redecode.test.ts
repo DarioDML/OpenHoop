@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { encodeBiometric, encodeImu, toHex } from '@openhoop/protocol';
+import { itemAt } from '@openhoop/protocol/guards';
 import {
   ChunkIntegrityError,
   DAY_RECORD_VERSION,
@@ -100,7 +101,7 @@ describe('rebuildStaleSamples', () => {
 
   it('skips a device without raw chunks and keeps its samples', async () => {
     const other = (await store.upsertDevice({ ...DEVICE, bleId: 'DD:EE:FF' })).id;
-    const hrm: SampleRow = { ...(rows[0] as SampleRow), deviceId: other, source: 'hrm', hr: 70, rr: [], chunkId: null };
+    const hrm: SampleRow = { ...itemAt(rows, 0), deviceId: other, source: 'hrm', hr: 70, rr: [], chunkId: null };
     await store.insertSamples([hrm]);
     expect(await rebuildStaleSamples(store, recompute)).toEqual([deviceId]);
     expect(await store.sampleRange(other)).toMatchObject({ count: 1 });
@@ -115,14 +116,38 @@ describe('rebuildStaleSamples', () => {
     expect(recomputed).toEqual([deviceId]);
   });
 
-  it('rebuilds the other devices when one has a corrupt raw chunk', async () => {
+  it('keeps the readings of a damaged raw chunk, rebuilds everything else and is then done', async () => {
     const other = (await store.upsertDevice({ ...DEVICE, bleId: 'DD:EE:FF' })).id;
     await commitStale(other);
-    await store.driver.run('UPDATE raw_chunks SET frames = ? WHERE device_id = ?', [Uint8Array.of(0), deviceId]);
-    await expect(rebuildStaleSamples(store, recompute)).rejects.toThrow(ChunkIntegrityError);
+    const later = rows.map((row) => ({ ...row, t: row.t + 1_000 }));
+    await store.commitChunk({ deviceId, endToken: null, frames: later.map((row, i) => toFrame(row, 1_000 + i)), clockOffsetS: 0, receivedAt: 2 }, later, {
+      events: [],
+      console: [],
+      unknownFrames: 0,
+      syncState: syncState(deviceId),
+    });
+    const [damaged] = await store.listChunkIds(deviceId);
+    if (damaged === undefined) throw new Error('no chunk');
+    await store.driver.run('UPDATE raw_chunks SET frames = ? WHERE id = ?', [Uint8Array.of(0), damaged]);
+    await expect(store.readChunkFrames(damaged)).rejects.toThrow(ChunkIntegrityError);
+
+    expect(await rebuildStaleSamples(store, recompute)).toEqual([deviceId, other]);
+    expect(recomputed).toEqual([deviceId, other]);
+    expect(await storedTemps(deviceId)).toEqual(rows.map(() => 7.5));
+    const first = later[0]?.t ?? 0;
+    expect((await store.samplesBetween(deviceId, first, first + later.length)).map((s) => s.skinTempC)).toEqual(later.map(() => null));
+    expect(await storedTemps(other)).toEqual(rows.map(() => null));
+    expect(await store.getSetting(SAMPLE_DECODER_VERSION_KEY)).toBe(String(SAMPLE_DECODER_VERSION));
+    expect(await rebuildStaleSamples(store, recompute)).toEqual([]);
+  });
+
+  it('rebuilds the other devices when one fails, and tries again at the next start', async () => {
+    const other = (await store.upsertDevice({ ...DEVICE, bleId: 'DD:EE:FF' })).id;
+    await commitStale(other);
+    const failing = (id: number): Promise<void> => (id === deviceId ? Promise.reject(new Error('storage is full')) : recompute(id));
+    await expect(rebuildStaleSamples(store, failing)).rejects.toThrow('storage is full');
     expect(recomputed).toEqual([other]);
     expect(await storedTemps(other)).toEqual(rows.map(() => null));
-    expect(await storedTemps(deviceId)).toEqual(rows.map(() => 7.5));
     expect(await store.getSetting(SAMPLE_DECODER_VERSION_KEY)).toBeNull();
   });
 });

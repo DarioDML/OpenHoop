@@ -12,6 +12,7 @@ import {
   type HcPreferences,
   type HcStepsDay,
 } from '@/lib/healthConnectMapping';
+import { isRecord, parseJson, type Json } from '@/lib/json';
 
 export const HEALTH_CONNECT_STATE_KEY = 'healthConnect.state';
 
@@ -47,7 +48,6 @@ export interface HealthConnectState extends HcPreferences {
   steps: HcStepsDay[];
 }
 
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 
 const ALL_TYPES: readonly HcDataType[] = [...HC_EXPORT_TYPES, ...HC_IMPORT_TYPES];
 const STEPS: readonly HcFailedStep[] = ['read', 'write', 'store'];
@@ -112,10 +112,6 @@ export function keepImportResults(before: HcSyncReport | null, after: HcSyncRepo
     if (results[type] === undefined && kept !== undefined) results[type] = kept;
   }
   return { at: after.at, results };
-}
-
-function isRecord(value: Json | undefined): value is { [key: string]: Json } {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function unixOrNull(value: Json | undefined): number | null {
@@ -212,12 +208,7 @@ function parseDays(value: Json | undefined): string[] {
 export function parseHealthConnectState(raw: string | null): HealthConnectState {
   const base = defaultHealthConnectState();
   if (raw === null || raw === '') return base;
-  let parsed: Json;
-  try {
-    parsed = JSON.parse(raw) as Json;
-  } catch {
-    return base;
-  }
+  const parsed = parseJson(raw);
   if (!isRecord(parsed)) return base;
   return {
     export: parseFlags(parsed.export, HC_EXPORT_TYPES, exportOff()),

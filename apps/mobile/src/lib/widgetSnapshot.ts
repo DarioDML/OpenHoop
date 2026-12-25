@@ -9,6 +9,7 @@ import type { Language } from '@/data/types';
 import { KNOWN_REASONS, reasonKey, translate, type TranslationKey, type TranslationParams } from '@/i18n';
 
 import { formatAgo, formatClock, formatNumber, formatShortDay } from './format';
+import { isRecord, parseJson, type Json } from './json';
 import { displayLoadRange, formatLoad } from './loadDisplay';
 
 export const WIDGET_NAMES = ['OpenHoopScores', 'OpenHoopOverview', 'OpenHoopReadiness', 'OpenHoopRings', 'OpenHoopDay', 'OpenHoopBattery', 'OpenHoopStress', 'OpenHoopSteps'] as const;
@@ -171,12 +172,6 @@ export function serializeWidgetFile(file: WidgetFile): string {
   return JSON.stringify(file);
 }
 
-type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-
-function isRecord(value: Json | undefined): value is { [key: string]: Json } {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 function parseLanguage(value: Json | undefined): Language | null {
   return value === 'en' || value === 'nl' ? value : null;
 }
@@ -268,12 +263,7 @@ function parseNightsLeft(value: Json | undefined): number | null | undefined {
 
 export function parseWidgetFile(raw: string | null): WidgetFile | null {
   if (raw === null || raw === '') return null;
-  let parsed: Json;
-  try {
-    parsed = JSON.parse(raw) as Json;
-  } catch {
-    return null;
-  }
+  const parsed = parseJson(raw);
   if (!isRecord(parsed) || parsed.v !== VERSION) return null;
   const language = parseLanguage(parsed.language);
   if (language === null) return null;

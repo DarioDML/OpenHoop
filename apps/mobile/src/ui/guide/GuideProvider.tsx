@@ -68,10 +68,12 @@ function measureView(ref: RefObject<GuideTargetRef | null>): Promise<TargetRect 
 export function useGuideTarget(id: TargetId | readonly TargetId[] | null): RefObject<GuideTargetRef | null> {
   const ref = useRef<GuideTargetRef | null>(null);
   const registry = useContext(ActionsCtx)?.registry ?? null;
-  const ids = id === null ? '' : typeof id === 'string' ? id : id.join(',');
+  const wanted = useRef<readonly TargetId[]>([]);
+  wanted.current = id === null ? [] : typeof id === 'string' ? [id] : id;
+  const ids = wanted.current.join(',');
   useEffect(() => {
     if (registry === null || ids === '') return undefined;
-    const removals = (ids.split(',') as TargetId[]).map((one) => registry.register(one, () => measureView(ref)));
+    const removals = wanted.current.map((one) => registry.register(one, () => measureView(ref)));
     return () => removals.forEach((remove) => remove());
   }, [registry, ids]);
   return ref;
@@ -118,7 +120,7 @@ export function GuideProvider({ children, overlay }: { children: ReactNode; over
   const { day, range } = useViewRange();
   const registry = useMemo(() => createTargetRegistry(), []);
   const [tour, tourDispatch] = useReducer(tourReducer, TOUR_IDLE);
-  const [guide, guideDispatch] = useReducer(guideReducer, GUIDE_IDLE as GuideState);
+  const [guide, guideDispatch] = useReducer(guideReducer, GUIDE_IDLE);
   const running = guide.kind === 'running';
   const [, setRegistryVersion] = useState(0);
   useEffect(() => (running ? registry.subscribe(() => setRegistryVersion((v) => v + 1)) : undefined), [running, registry]);

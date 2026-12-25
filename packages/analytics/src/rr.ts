@@ -1,3 +1,5 @@
+import { itemAt, noItem } from './guards';
+
 export const RR_MIN_MS = 300;
 export const RR_MAX_MS = 2000;
 export const RR_MAX_STEP_MS = 200;
@@ -48,17 +50,22 @@ export interface RrCleaning {
 
 function sortedMedian(values: Float64Array, count: number): number {
   for (let i = 1; i < count; i++) {
-    const v = values[i] as number;
+    const v = values[i];
+    if (v === undefined) throw noItem(i, values.length);
     let j = i - 1;
-    while (j >= 0 && (values[j] as number) > v) {
-      values[j + 1] = values[j] as number;
+    while (j >= 0) {
+      const u = values[j];
+      if (u === undefined) throw noItem(j, values.length);
+      if (!(u > v)) break;
+      values[j + 1] = u;
       j--;
     }
     values[j + 1] = v;
   }
   const mid = count >> 1;
-  const hi = values[mid] as number;
-  return (count & 1) === 1 ? hi : ((values[mid - 1] as number) + hi) / 2;
+  const hi = values[mid];
+  if (hi === undefined) throw noItem(mid, values.length);
+  return (count & 1) === 1 ? hi : (itemAt(values, mid - 1) + hi) / 2;
 }
 
 export function cleanRrRelative(rrMs: readonly number[]): RrCleaning {
@@ -67,13 +74,15 @@ export function cleanRrRelative(rrMs: readonly number[]): RrCleaning {
   const near = new Float64Array(RR_MEDIAN_SPAN);
   const normal = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
-    const x = rrMs[i] as number;
+    const x = rrMs[i];
+    if (x === undefined) throw noItem(i, n);
     if (!(x >= RR_MIN_MS && x <= RR_MAX_MS)) continue;
     let count = 0;
     const lo = i > half ? i - half : 0;
     const hi = i + half < n ? i + half : n - 1;
     for (let j = lo; j <= hi; j++) {
-      const v = rrMs[j] as number;
+      const v = rrMs[j];
+      if (v === undefined) throw noItem(j, n);
       if (v >= RR_MIN_MS && v <= RR_MAX_MS) near[count++] = v;
     }
     if (count < RR_MEDIAN_MIN_VALUES) continue;
@@ -107,12 +116,20 @@ export function rmssdAccepted(
 ): number | null {
   let count = 0;
   let sum = 0;
-  const end = to - 1;
-  for (let i = from; i < end; i++) {
-    if (accepted[i] !== true || accepted[i + 1] !== true || afterGap?.has(i + 1) === true) continue;
-    const d = (rrMs[i + 1] as number) - (rrMs[i] as number);
-    sum += d * d;
-    count++;
+  let prev: number | null = null;
+  for (let i = from; i < to; i++) {
+    if (accepted[i] !== true) {
+      prev = null;
+      continue;
+    }
+    const x = rrMs[i];
+    if (x === undefined) throw noItem(i, rrMs.length);
+    if (prev !== null && afterGap?.has(i) !== true) {
+      const d = x - prev;
+      sum += d * d;
+      count++;
+    }
+    prev = x;
   }
   return count < 10 ? null : Math.sqrt(sum / count);
 }

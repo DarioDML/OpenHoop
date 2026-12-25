@@ -1,5 +1,6 @@
 import { BackupError, type SqlDriver } from '@openhoop/core';
 
+import { DatabaseKeyNotKeptError } from '../databaseKey';
 import { needsPairingAgain } from './bandIdentity';
 import { KEEP_KEY, planKeeping, serializeKeep, type KeepItem } from './keptDatabases';
 import { cleanPassphrase, newPassphraseProblem, openablePassphrase } from './passphrase';
@@ -76,6 +77,7 @@ export function backupFileName(day: string): string {
 }
 
 function failureOf(error: unknown, kind: SourceKind | 'kept', otherwise: RestoreFailure): RestoreFailure {
+  if (error instanceof DatabaseKeyNotKeptError) return 'key-not-kept';
   if (kind === 'kept') return error instanceof BackupError && error.problem === 'too-new' ? 'too-new' : 'still-unreadable';
   if (!(error instanceof BackupError)) return otherwise;
   switch (error.problem) {

@@ -1,4 +1,5 @@
 import { normalizeIntervals, plausibleObservedMax, spanProblem, sustainedPeak } from '@openhoop/analytics';
+import { isRecord } from '@openhoop/protocol/guards';
 import { bindActivityStore, heartRatePoints } from './activities';
 import type { Store } from './store/types';
 
@@ -11,9 +12,7 @@ export interface ObservedMaxHr {
 }
 
 export function isObservedMaxHr(value: unknown): value is ObservedMaxHr {
-  if (typeof value !== 'object' || value === null) return false;
-  const v = value as Record<string, unknown>;
-  return [v['bpm'], v['activityId'], v['at']].every((n) => typeof n === 'number' && Number.isFinite(n));
+  return isRecord(value) && [value.bpm, value.activityId, value.at].every((n) => typeof n === 'number' && Number.isFinite(n));
 }
 
 export function parseObservedMaxHr(text: string | null): ObservedMaxHr | null {

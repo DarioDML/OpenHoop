@@ -28,7 +28,7 @@ jest.mock('react-native-ble-manager', () => {
       TurningOff: 'turning_off',
     },
     BleScanMode: { LowLatency: 2 },
-    ConnectionPriority: { high: 1 },
+    ConnectionPriority: { balanced: 0, high: 1 },
     default: {
       start: jest.fn(() => Promise.resolve()),
       checkState: jest.fn(() => Promise.resolve('on')),
@@ -275,6 +275,32 @@ describe('BleManagerTransport on Android', () => {
     await expect(transport.bond()).resolves.toBe('bonded');
     expect(ble.requestMTU).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF', 247);
     expect(ble.write).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF', 'fd4b0001', 'fd4b0002', [0], 244);
+  });
+
+  it('opens the link fast, and asks the phone only when the speed changes', async () => {
+    const transport = new BleManagerTransport();
+    await transport.connect('AA:BB:CC:DD:EE:FF');
+    await transport.setTransferSpeed(true);
+    await transport.setTransferSpeed(false);
+    await transport.setTransferSpeed(false);
+    await transport.setTransferSpeed(true);
+    expect(ble.requestConnectionPriority.mock.calls.map(([, priority]) => priority)).toEqual([1, 0, 1]);
+  });
+
+  it('asks again for the fast link when the phone refused it', async () => {
+    ble.requestConnectionPriority.mockRejectedValueOnce(new Error('refused'));
+    const transport = new BleManagerTransport();
+    await transport.connect('AA:BB:CC:DD:EE:FF');
+    await transport.setTransferSpeed(true);
+    expect(ble.requestConnectionPriority.mock.calls.map(([, priority]) => priority)).toEqual([1, 1]);
+  });
+
+  it('lets go of the band when it linked but its services could not be read', async () => {
+    ble.retrieveServices.mockRejectedValueOnce(new Error('discovery failed'));
+    const transport = new BleManagerTransport();
+    const failure = await transport.connect('AA:BB:CC:DD:EE:FF').catch((error: unknown) => error);
+    expect(failure).toMatchObject({ failure: 'connect' });
+    expect(ble.disconnect).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF');
   });
 });
 

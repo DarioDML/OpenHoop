@@ -230,7 +230,7 @@ describe('store', () => {
     );
     expect(await store.readChunkFrames(id)).toEqual(frames);
     expect(await store.listChunkIds(device.id)).toEqual([id]);
-    expect(await store.getChunkMeta(id)).toEqual({ deviceId: device.id, clockOffsetS: 10_800, receivedAt: 123 });
+    expect(await store.getChunkMeta(id)).toEqual({ deviceId: device.id, clockOffsetS: 10_800, restartOffsetS: null, receivedAt: 123 });
     expect(await store.getChunkMeta(id + 1)).toBeNull();
     const stored = await store.samplesBetween(device.id, 0, 5_000);
     expect(stored.map((s) => s.chunkId)).toEqual([id, id]);
@@ -576,6 +576,33 @@ describe('store', () => {
     for (const d of ['2026-11-23', '2026-11-21', '2026-11-22', '2026-11-24']) await store.replaceDay(dayRecord(device.id, d));
     const days = await store.listDays(device.id, '2026-11-22', '2026-11-23');
     expect(days.map((d) => d.day)).toEqual(['2026-11-22', '2026-11-23']);
+  });
+
+  describe('a stored day that cannot be read', () => {
+    const whole = JSON.stringify(dayRecord(1, '2026-01-02'));
+    it.each([
+      ['cut short', whole.slice(0, 40)],
+      ['empty', ''],
+      ['null', 'null'],
+      ['a list', '[]'],
+      ['only its key', '{"deviceId":1,"day":"2026-01-02"}'],
+      ['a score of the wrong type', whole.replace('"readiness":{"value":', '"readiness":{"value":"high","was":')],
+      ['no sleep periods', whole.replace('"periods":', '"spans":')],
+    ])('%s: the other days still load and the row stays', async (_name, text) => {
+      await store.replaceDay(dayRecord(device.id, '2026-01-01'));
+      await store.replaceDay(dayRecord(device.id, '2026-01-02'));
+      await store.replaceDay(dayRecord(device.id, '2026-01-03'));
+      await store.driver.run('UPDATE daily_metrics SET record = ? WHERE day = ?', [text, '2026-01-02']);
+      expect((await store.listDays(device.id, '0000-01-01', '9999-12-31')).map((d) => d.day)).toEqual(['2026-01-01', '2026-01-03']);
+      expect(await store.getDay(device.id, '2026-01-02')).toBeNull();
+      expect(await store.driver.all('SELECT record FROM daily_metrics WHERE day = ?', ['2026-01-02'])).toEqual([{ record: text }]);
+    });
+
+    it('a day written by a newer version keeps its unknown fields', async () => {
+      const newer = { ...dayRecord(device.id, '2026-01-02'), somethingNew: { value: 1 } };
+      await store.replaceDay(newer);
+      expect(await store.getDay(device.id, '2026-01-02')).toEqual(newer);
+    });
   });
 
   it('clearDerived removes derived rows but keeps samples and raw chunks', async () => {

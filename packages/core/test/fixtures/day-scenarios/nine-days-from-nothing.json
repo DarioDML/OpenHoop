@@ -1,0 +1,343 @@
+[
+ {
+  "day": "2026-05-04",
+  "window": [
+   1777841520,
+   1777928160
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1777841520,
+    1777868099,
+    26580,
+    "night"
+   ]
+  ],
+  "need": 27834,
+  "debt": 627,
+  "consistency": "needs-history",
+  "sleepScore": 89.4750729317,
+  "bank": "needs-history",
+  "hrv": 50.5289396799,
+  "hrvBeatsRejected": 0.000173580975525,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1444,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "45d408a7",
+  "stages": "afae61b3"
+ },
+ {
+  "day": "2026-05-05",
+  "window": [
+   1777928160,
+   1778015160
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1777928160,
+    1777954379,
+    26220,
+    "night"
+   ]
+  ],
+  "need": 28461,
+  "debt": 1120.5,
+  "consistency": 99.1666666667,
+  "sleepScore": 93.4129297768,
+  "bank": "needs-history",
+  "hrv": 50.5484535258,
+  "hrvBeatsRejected": 0.000175955659174,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 11.6587377558,
+  "loadSoFar": null,
+  "loadDose": 747.092479008,
+  "loadMinutes": 1450,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "0278a3d4",
+  "stages": "2664eb30"
+ },
+ {
+  "day": "2026-05-06",
+  "window": [
+   1778015160,
+   1778100480
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1778015160,
+    1778042759,
+    27600,
+    "night"
+   ]
+  ],
+  "need": 30049.0125287,
+  "debt": 1224.506,
+  "consistency": 94.5679012346,
+  "sleepScore": 92.2766378529,
+  "bank": "needs-history",
+  "hrv": 50.5463230041,
+  "hrvBeatsRejected": 0.000167161185173,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1422,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "dce53966",
+  "stages": "f95d6fc5"
+ },
+ {
+  "day": "2026-05-07",
+  "window": [
+   1778100480,
+   1778186880
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1778100480,
+    1778127899,
+    27420,
+    "night"
+   ]
+  ],
+  "need": 29058.506,
+  "debt": 819.253,
+  "consistency": 95.4861111111,
+  "sleepScore": 92.9407210295,
+  "bank": "needs-history",
+  "hrv": 50.6195972855,
+  "hrvBeatsRejected": 0.000168265185933,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1440,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "91ecb63f",
+  "stages": "9bd2d5d2"
+ },
+ {
+  "day": "2026-05-08",
+  "window": [
+   1778186880,
+   1778274540
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1778186880,
+    1778213339,
+    26460,
+    "night"
+   ]
+  ],
+  "need": 28653.253,
+  "debt": 1096.626,
+  "consistency": 94.7916666667,
+  "sleepScore": 92.4214895424,
+  "bank": "needs-history",
+  "hrv": 50.5460530101,
+  "hrvBeatsRejected": 0.000174360315592,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 15.8089387715,
+  "loadSoFar": null,
+  "loadDose": 1574.28388769,
+  "loadMinutes": 1461,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "b83350fa",
+  "stages": "68bc09fd"
+ },
+ {
+  "day": "2026-05-09",
+  "window": [
+   1778274540,
+   1778360160
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1778274540,
+    1778301119,
+    26580,
+    "night"
+   ]
+  ],
+  "need": 31532.1801239,
+  "debt": 2476.09,
+  "consistency": 94.2361111111,
+  "sleepScore": 90.5190615017,
+  "bank": "needs-history",
+  "hrv": 50.4666302544,
+  "hrvBeatsRejected": 0.000173573443263,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1427,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "d9aab48a",
+  "stages": "4a557fbd"
+ },
+ {
+  "day": "2026-05-10",
+  "window": [
+   1778360160,
+   1778446860
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1778360160,
+    1778386919,
+    26760,
+    "night"
+   ]
+  ],
+  "need": 30310.09,
+  "debt": 1775.045,
+  "consistency": 96.1805555556,
+  "sleepScore": 91.9345097981,
+  "bank": 4934.94737515,
+  "hrv": 50.618862401,
+  "hrvBeatsRejected": 0.000172413793103,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1445,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "720ee952",
+  "stages": "ef0e967e"
+ },
+ {
+  "day": "2026-05-11",
+  "window": [
+   1778446860,
+   1778533020
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1778446860,
+    1778474099,
+    27240,
+    "night"
+   ]
+  ],
+  "need": 29609.045,
+  "debt": 1184.522,
+  "consistency": 95.6944444444,
+  "sleepScore": 92.5702454057,
+  "bank": 4305.94854533,
+  "hrv": 50.6903309568,
+  "hrvBeatsRejected": 0.000169369521955,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": 51.8528122966,
+  "contributions": {
+   "hrv": 0.797068394063,
+   "sleep": 1.05574390256,
+   "rhr": 0
+  },
+  "offNight": "needs-history",
+  "load": 21,
+  "loadSoFar": null,
+  "loadDose": 3317.35337818,
+  "loadMinutes": 1436,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "c17aea88",
+  "stages": "7d166559"
+ },
+ {
+  "day": "2026-05-12",
+  "window": [
+   1778533020,
+   1778610360
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1778533020,
+    1778559959,
+    26940,
+    "night"
+   ]
+  ],
+  "need": 33551.1509009,
+  "debt": 3305.575,
+  "consistency": 97.5,
+  "sleepScore": 90.1364868491,
+  "bank": 7579.73893639,
+  "hrv": 50.552965458,
+  "hrvBeatsRejected": 0.000171247538317,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": 47.233336552,
+  "contributions": {
+   "hrv": -0.102854031238,
+   "sleep": -2.6638094168,
+   "rhr": 0
+  },
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1289,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "d1bf0e48",
+  "stages": "ae97bb0c"
+ }
+]

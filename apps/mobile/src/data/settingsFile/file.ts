@@ -1,5 +1,6 @@
 import type { Wrist } from '@openhoop/protocol';
 import { CANDIDATE_METRICS, parseAlgoChoices, serializeAlgoChoices, type AlgoChoices, type CandidateMetric } from '@openhoop/core/calculations';
+import { keysOf } from '@openhoop/protocol/guards';
 
 import { isValidIsoDate } from '@/lib/format';
 import { isRecord, parseJson, type Json } from '@/lib/json';
@@ -294,7 +295,7 @@ export function planSettings(file: SettingsFile, now: SettingsNow): SettingsPlan
     userData[key] = next;
     return true;
   };
-  for (const group of Object.keys(PREFERENCE_GROUPS) as PreferenceGroup[]) {
+  for (const group of keysOf(PREFERENCE_GROUPS)) {
     for (const key of PREFERENCE_GROUPS[group]) if (take(key)) count(group);
   }
 

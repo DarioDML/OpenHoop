@@ -1,0 +1,115 @@
+[
+ {
+  "day": "2026-05-04",
+  "window": [
+   1777841520,
+   1777927860
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1777841520,
+    1777867979,
+    26460,
+    "night"
+   ]
+  ],
+  "need": 27834,
+  "debt": 687,
+  "consistency": "needs-history",
+  "sleepScore": 89.4048774005,
+  "bank": "needs-history",
+  "hrv": 50.4855191593,
+  "hrvBeatsRejected": 0.000174360315592,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1439,
+  "loadTrend": "needs-history",
+  "worn": 86340,
+  "record": "6b99692b",
+  "stages": "8cc3c715"
+ },
+ {
+  "day": "2026-05-05",
+  "window": [
+   1777927860,
+   1778014560
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1777927860,
+    1777954739,
+    26880,
+    "night"
+   ]
+  ],
+  "need": 28521,
+  "debt": 820.5,
+  "consistency": 99.0277777778,
+  "sleepScore": 93.7566403995,
+  "bank": "needs-history",
+  "hrv": 50.5240490923,
+  "hrvBeatsRejected": 0.000171636987771,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1145,
+  "loadTrend": "needs-history",
+  "worn": 68700,
+  "record": "06abe45f",
+  "stages": "9fc9d877"
+ },
+ {
+  "day": "2026-05-06",
+  "window": [
+   1778014560,
+   1778084460
+  ],
+  "tzOffsetS": 7200,
+  "flags": [
+   "partial-day"
+  ],
+  "periods": [
+   [
+    1778014560,
+    1778041259,
+    26700,
+    "night"
+   ]
+  ],
+  "need": 28654.5,
+  "debt": 977.25,
+  "consistency": 98.5802469136,
+  "sleepScore": 93.4657345534,
+  "bank": "needs-history",
+  "hrv": 50.5189606446,
+  "hrvBeatsRejected": 0.000172793641194,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1165,
+  "loadTrend": "needs-history",
+  "worn": 69900,
+  "record": "813a7609",
+  "stages": "e95c45e7"
+ }
+]

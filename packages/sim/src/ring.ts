@@ -1,5 +1,6 @@
 import { encodeBatteryEvent, encodeBiometric, encodeConsole, encodeMetadata } from '@openhoop/protocol';
 import { simulateSecond } from './physiology';
+import type { SimSecond } from './physiology';
 
 export const PAGE_RECORDS = 14;
 export const DEFAULT_PAGES_PER_CHUNK = 40;
@@ -23,17 +24,57 @@ export function eventFrames(unixS: number): Uint8Array[] {
   ];
 }
 
+/** What the band has to say about each second; null means it recorded nothing. */
+export interface Timeline {
+  second: (seed: number, unixS: number) => SimSecond | null;
+  frames: (unixS: number) => Uint8Array[];
+}
+
+export const DEFAULT_TIMELINE: Timeline = {
+  second: simulateSecond,
+  frames: (unixS) => (hasEventsAt(unixS) ? eventFrames(unixS) : []),
+};
+
+/** Records from `firstRec` on, one a second, of which the first is from `startS`. */
+interface ClockRun {
+  firstRec: number;
+  startS: number;
+}
+
 export class HistoryRing {
   trimAbs = 0;
+  private run: ClockRun;
+  private readonly earlierRuns: ClockRun[] = [];
 
   constructor(
     readonly seed: number,
     readonly startS: number,
-  ) {}
+    readonly timeline: Timeline = DEFAULT_TIMELINE,
+  ) {
+    this.run = { firstRec: 0, startS };
+  }
+
+  get clockWasSet(): boolean {
+    return this.earlierRuns.length > 0;
+  }
+
+  /** Records that are stored keep the time they were stored with, as on a real band; only new ones get the new time. */
+  setClock(fromS: number, toS: number): void {
+    this.earlierRuns.push(this.run);
+    this.run = { firstRec: this.recordsAt(fromS), startS: Math.floor(toS) + 1 };
+  }
+
+  private recordsAt(bandNowS: number): number {
+    return this.run.firstRec + Math.max(0, Math.floor(bandNowS) - this.run.startS + 1);
+  }
+
+  private timeOf(rec: number): number {
+    const run = rec >= this.run.firstRec ? this.run : (this.earlierRuns.findLast((earlier) => rec >= earlier.firstRec) ?? this.run);
+    return run.startS + rec - run.firstRec;
+  }
 
   writeAbs(bandNowS: number): number {
-    const records = Math.max(0, Math.floor(bandNowS) - this.startS + 1);
-    return Math.floor(records / PAGE_RECORDS);
+    return Math.floor(this.recordsAt(bandNowS) / PAGE_RECORDS);
   }
 
   oldestAbs(bandNowS: number): number {
@@ -46,7 +87,7 @@ export class HistoryRing {
   }
 
   timeOfPage(abs: number): number {
-    return this.startS + abs * PAGE_RECORDS;
+    return this.timeOf(abs * PAGE_RECORDS);
   }
 
   token(abs: number): Uint8Array {
@@ -61,29 +102,31 @@ export class HistoryRing {
     const first = fromAbs * PAGE_RECORDS;
     const last = toAbs * PAGE_RECORDS - 1;
     const frames: Uint8Array[] = [];
-    frames.push(encodeMetadata({ meta: 'HISTORY_START', unixS: this.startS + first }));
+    frames.push(encodeMetadata({ meta: 'HISTORY_START', unixS: this.timeOf(first) }));
     for (let rec = first; rec <= last; rec++) {
-      const unixS = this.startS + rec;
-      const s = simulateSecond(this.seed, unixS);
-      frames.push(
-        encodeBiometric({
-          recordIndex: rec,
-          unixS,
-          heartRate: s.heartRate,
-          rrMs: s.rrMs,
-          stepCounter: s.stepCounter,
-          dynamicAccelG: s.dynamicAccelG,
-          skinTempC: s.skinTempC,
-          tempAux1C: s.auxTempC,
-          hrQuality: s.hrQuality,
-          spo2Byte82: s.spo2Byte82,
-          bandState: s.bandState,
-        }),
-      );
-      if (hasEventsAt(unixS)) frames.push(...eventFrames(unixS));
+      const unixS = this.timeOf(rec);
+      const s = this.timeline.second(this.seed, unixS);
+      if (s !== null) {
+        frames.push(
+          encodeBiometric({
+            recordIndex: rec,
+            unixS,
+            heartRate: s.heartRate,
+            rrMs: s.rrMs,
+            stepCounter: s.stepCounter,
+            dynamicAccelG: s.dynamicAccelG,
+            skinTempC: s.skinTempC,
+            tempAux1C: s.auxTempC,
+            hrQuality: s.hrQuality,
+            spo2Byte82: s.spo2Byte82,
+            bandState: s.bandState,
+          }),
+        );
+      }
+      frames.push(...this.timeline.frames(unixS));
     }
     frames.push(
-      encodeMetadata({ meta: 'HISTORY_END', unixS: this.startS + last, endToken: this.token(toAbs) }),
+      encodeMetadata({ meta: 'HISTORY_END', unixS: this.timeOf(last), endToken: this.token(toAbs) }),
     );
     return frames;
   }

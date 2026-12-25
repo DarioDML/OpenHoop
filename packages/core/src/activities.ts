@@ -1,5 +1,6 @@
 import { ACTIVITY_MAX_S, ACTIVITY_MIN_S, ACTIVITY_NOTE_MAX, DEFAULT_CALIBRATION, activityMetrics, loadModelFor, normalizeIntervals, parseActiveMinutes, sleepProblem } from '@openhoop/analytics';
 import type { ActiveMinutes, Calibration, HrPoint, Interval, LoadReference } from '@openhoop/analytics';
+import { isOneOf, isRecord } from '@openhoop/protocol/guards';
 import { SOURCE_RANK, validHr } from './pipeline';
 import { mergeGaps, mergeRoutes } from './activityMerge';
 import { listRoute, saveRoute } from './routes';
@@ -79,7 +80,7 @@ type ActivityDb = {
 };
 
 function isSource(value: string): value is ActivitySource {
-  return (ACTIVITY_SOURCES as readonly string[]).includes(value);
+  return isOneOf(ACTIVITY_SOURCES, value);
 }
 
 function parseJson(text: string): unknown {
@@ -92,15 +93,9 @@ function parseJson(text: string): unknown {
 }
 
 function isInterval(value: unknown): value is Interval {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as { start?: unknown; end?: unknown };
-  return (
-    typeof candidate.start === 'number' &&
-    typeof candidate.end === 'number' &&
-    Number.isFinite(candidate.start) &&
-    Number.isFinite(candidate.end) &&
-    candidate.end > candidate.start
-  );
+  if (!isRecord(value)) return false;
+  const { start, end } = value;
+  return typeof start === 'number' && typeof end === 'number' && Number.isFinite(start) && Number.isFinite(end) && end > start;
 }
 
 export function parsePaused(text: string): Interval[] {

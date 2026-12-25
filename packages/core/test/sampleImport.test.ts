@@ -88,7 +88,7 @@ describe('importSamples', () => {
     parseSampleCsv(csv(...Array.from({ length: count }, (_, k) => `${from + k},${hr},1000,${k},33.5,0.1,WAKE`)), NOW).rows;
 
   it('adds the rows as history without a chunk', async () => {
-    const result = await importSamples(store, deviceId, rows(T0 + 100, 3, 70));
+    const result = await importSamples(store, deviceId, rows(T0 + 100, 3, 70), T0 + 50_000);
     expect(result).toEqual({ added: 3, present: 0, beforeOwner: 0, afterNewest: 0, range: { from: T0 + 100, to: T0 + 102 } });
     const stored = await store.samplesBetween(deviceId, T0, T0 + 1_000);
     expect(stored).toHaveLength(3);
@@ -97,30 +97,30 @@ describe('importSamples', () => {
 
   it('never replaces a second the band already delivered', async () => {
     await store.insertSamples([{ deviceId, t: T0 + 101, source: 'history', hr: 55, rr: [], steps: 9, skinTempC: 30, spo2Raw: 97, state: 'SLEEP', motionG: 0, chunkId: null }]);
-    const result = await importSamples(store, deviceId, rows(T0 + 100, 3, 70));
+    const result = await importSamples(store, deviceId, rows(T0 + 100, 3, 70), T0 + 50_000);
     expect(result).toMatchObject({ added: 2, present: 1 });
     const kept = (await store.samplesBetween(deviceId, T0 + 101, T0 + 102))[0];
     expect(kept).toMatchObject({ hr: 55, spo2Raw: 97, state: 'SLEEP' });
-    expect(await importSamples(store, deviceId, rows(T0 + 100, 3, 70))).toEqual({ added: 0, present: 3, beforeOwner: 0, afterNewest: 0, range: null });
+    expect(await importSamples(store, deviceId, rows(T0 + 100, 3, 70), T0 + 50_000)).toEqual({ added: 0, present: 3, beforeOwner: 0, afterNewest: 0, range: null });
   });
 
   it('leaves out rows from before the owner had the band', async () => {
-    const result = await importSamples(store, deviceId, rows(T0 - 2, 4, 70));
+    const result = await importSamples(store, deviceId, rows(T0 - 2, 4, 70), T0 + 50_000);
     expect(result).toEqual({ added: 2, present: 0, beforeOwner: 2, afterNewest: 0, range: { from: T0, to: T0 + 1 } });
   });
 
   it('refuses seconds newer than the newest one the band delivered, so a later sync is not shadowed', async () => {
-    const result = await importSamples(store, deviceId, rows(T0 + 4_999, 4, 70));
+    const result = await importSamples(store, deviceId, rows(T0 + 4_999, 4, 70), T0 + 50_000);
     expect(result).toEqual({ added: 2, present: 0, beforeOwner: 0, afterNewest: 2, range: { from: T0 + 4_999, to: T0 + 5_000 } });
   });
 
   it('adds nothing for a band that never synced', async () => {
     const other = await store.upsertDevice({ ...DEVICE, bleId: 'EE:FF' });
-    expect(await importSamples(store, other.id, rows(T0 + 100, 2, 70))).toEqual({ added: 0, present: 0, beforeOwner: 0, afterNewest: 2, range: null });
+    expect(await importSamples(store, other.id, rows(T0 + 100, 2, 70), T0 + 50_000)).toEqual({ added: 0, present: 0, beforeOwner: 0, afterNewest: 2, range: null });
   });
 
   it('refuses a band without an owner-since date', async () => {
     const other = await store.upsertDevice({ ...DEVICE, bleId: 'CC:DD', ownerSince: null });
-    await expect(importSamples(store, other.id, rows(T0, 1, 70))).rejects.toBeInstanceOf(OwnerSinceRequiredError);
+    await expect(importSamples(store, other.id, rows(T0, 1, 70), T0 + 50_000)).rejects.toBeInstanceOf(OwnerSinceRequiredError);
   });
 });

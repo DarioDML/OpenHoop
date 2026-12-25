@@ -1,5 +1,6 @@
 import { Accuracy, ActivityType, hasStartedLocationUpdatesAsync, startLocationUpdatesAsync, stopLocationUpdatesAsync, type LocationObject } from 'expo-location';
 import { defineTask, isTaskDefined } from 'expo-task-manager';
+import { isRecord } from '@openhoop/protocol/guards';
 
 export const ROUTE_LOCATION_TASK = 'openhoop-route-location';
 
@@ -16,14 +17,14 @@ export interface RouteListener {
 let listener: RouteListener | null = null;
 
 function isLocationObject(value: unknown): value is LocationObject {
-  if (typeof value !== 'object' || value === null) return false;
-  const { coords, timestamp } = value as { coords?: unknown; timestamp?: unknown };
+  if (!isRecord(value)) return false;
+  const { coords, timestamp } = value;
   return typeof timestamp === 'number' && typeof coords === 'object' && coords !== null;
 }
 
 export function locationsFrom(data: unknown): LocationObject[] {
-  if (typeof data !== 'object' || data === null) return [];
-  const { locations } = data as { locations?: unknown };
+  if (!isRecord(data)) return [];
+  const { locations } = data;
   if (!Array.isArray(locations)) return [];
   return locations.filter(isLocationObject).sort((a, b) => a.timestamp - b.timestamp);
 }

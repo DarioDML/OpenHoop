@@ -1,4 +1,5 @@
 import type { HeartRateBroadcastState } from '@openhoop/core';
+import { isRecord } from '@openhoop/protocol/guards';
 
 export type HrBroadcastState = HeartRateBroadcastState;
 
@@ -14,8 +15,8 @@ export function parseHrBroadcast(raw: string | null): HrBroadcastState | null {
   } catch {
     return null;
   }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return null;
-  const { on, at, reported } = parsed as Record<string, unknown>;
+  if (!isRecord(parsed)) return null;
+  const { on, at, reported } = parsed;
   if (typeof on !== 'boolean' || typeof at !== 'number' || !Number.isFinite(at) || at <= 0) return null;
   return { on, at, ...(reported === true ? { reported } : {}) };
 }

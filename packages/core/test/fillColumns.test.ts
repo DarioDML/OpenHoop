@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { itemAt } from '@openhoop/protocol/guards';
 import { FILL_BYTES_PER_STEP, SAMPLE_DECODER_VERSION, SAMPLE_DECODER_VERSION_KEY, fillSampleColumns, openStore, sampleFillPending } from '../src/index';
 import type { DeviceRow, SampleRow, Store } from '../src/index';
 import { openStrictDriver } from './strictDriver';
@@ -123,7 +124,7 @@ describe('fillSampleColumns', () => {
   });
 
   it('does a few hours of samples per step', () => {
-    const seconds = FILL_BYTES_PER_STEP / toFrame(rows[0] as SampleRow, 0).length;
+    const seconds = FILL_BYTES_PER_STEP / toFrame(itemAt(rows, 0), 0).length;
     expect(seconds).toBeGreaterThanOrEqual(3_600);
     expect(seconds).toBeLessThanOrEqual(86_400);
   });

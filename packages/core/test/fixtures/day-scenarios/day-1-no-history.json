@@ -1,0 +1,39 @@
+[
+ {
+  "day": "2026-05-04",
+  "window": [
+   1777841520,
+   1777918500
+  ],
+  "tzOffsetS": 7200,
+  "flags": [],
+  "periods": [
+   [
+    1777841520,
+    1777868099,
+    26580,
+    "night"
+   ]
+  ],
+  "need": 27834,
+  "debt": 627,
+  "consistency": "needs-history",
+  "sleepScore": 89.4750729317,
+  "bank": "needs-history",
+  "hrv": 50.5289396799,
+  "hrvBeatsRejected": 0.000173580975525,
+  "hrvTrend": "needs-history",
+  "restingHr": 51.8666666667,
+  "readiness": "needs-history",
+  "contributions": null,
+  "offNight": "needs-history",
+  "load": 0,
+  "loadSoFar": null,
+  "loadDose": 0,
+  "loadMinutes": 1283,
+  "loadTrend": "needs-history",
+  "worn": "no-data",
+  "record": "fab8f158",
+  "stages": "afae61b3"
+ }
+]

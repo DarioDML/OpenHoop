@@ -148,6 +148,8 @@
   "copyRestore.read.body": "Try it again, or pick another file.",
   "copyRestore.failed.title": "The copy could not be put back",
   "copyRestore.failed.body": "Your data is as it was. Try again.",
+  "copyRestore.keyNotKept.title": "Make a copy before you close OpenHoop",
+  "copyRestore.keyNotKept.body": "The copy was not put back, and this phone may no longer hold the key to your data. It still opens now, but maybe not after you close the app. Make a copy of this phone now, then try again.",
   "copyRestore.busy.title": "A copy is still being made",
   "copyRestore.busy.body": "Try again when it is done.",
   "copyRestore.stillUnreadable.title": "It still does not open",

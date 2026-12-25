@@ -55,6 +55,9 @@ async function run(ctx: Context): Promise<CommandResult> {
   const timer = setTimeout(() => timeout.abort(), seconds * 1000);
   const stop = (): void => timeout.abort();
   interrupt.signal.addEventListener('abort', stop);
+  // Nobody reads the readings any more (for example `| head`): stop as Ctrl-C would.
+  ctx.outputClosed.addEventListener('abort', stop);
+  if (ctx.outputClosed.aborted) stop();
   ctx.log(`Live heart rate for ${seconds} s${record ? ', recording to the database' : ''}. Ctrl-C stops early.`);
   let recordedSeconds: number | null = null;
   try {
@@ -73,6 +76,7 @@ async function run(ctx: Context): Promise<CommandResult> {
   } finally {
     clearTimeout(timer);
     interrupt.signal.removeEventListener('abort', stop);
+    ctx.outputClosed.removeEventListener('abort', stop);
     interrupt.release();
   }
 

@@ -1,4 +1,5 @@
 import type { DayRecord, StageEpochRow } from '@openhoop/core';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import { addDays, baselineAt } from '@/data/derived';
 import { detailFor, detailEpochsKey } from '@/data/detailSheet';
@@ -173,7 +174,7 @@ describe('detailFor', () => {
   });
 
   it('falls back to the chart mean for the sleeping heart rate, like the page', () => {
-    const day = days[last] as DayRecord;
+    const day = itemAt(days, last);
     const set = [...days.slice(0, last), { ...day, sleep: { ...day.sleep, hrDip: undefined } }];
     expect(detailFor('sleepingHr', set, last).value).toBeNull();
     expect(detailFor('sleepingHr', set, last, { nightMeanHr: new Map([[day.day, 60]]) }).value).toBe('60');
@@ -188,7 +189,7 @@ describe('detailFor', () => {
   it('takes the sleep stress, evening heart rate and stress series from the page functions', () => {
     const endDay = days[last]?.day ?? '';
     expect(detailFor('sleepStress', days, last, { sleepStress: new Map([[endDay, 12]]) }).last7[6]?.value).toBe(12);
-    const day = days[last] as DayRecord;
+    const day = itemAt(days, last);
     expect(detailFor('eveningHr', days, last).last7[6]?.value).toBe(eveningAwakeHr(days, day));
     expect(detailFor('stress', days, last - 1).last7[6]?.value).toBe(stressForDay(days[last - 1]).latest?.score ?? null);
   });

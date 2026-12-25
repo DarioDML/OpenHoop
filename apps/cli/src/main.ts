@@ -15,6 +15,7 @@ import { triage } from './commands/triage';
 import { BLUETOOTH_NOTICE, createContext } from './context';
 import type { Sink } from './context';
 import { errorMessage } from './format';
+import { watchForClosedPipe } from './pipe';
 
 const WORKING: readonly Command[] = [triage, live, sync, recompute, daysCommand, exportCommand, decode, sim, profileCommand, compareCommand];
 const COMMANDS: readonly Command[] = [...WORKING, makeHelp(() => WORKING)];
@@ -75,9 +76,17 @@ function flush(stream: NodeJS.WriteStream): Promise<void> {
 }
 
 async function runFromProcess(): Promise<void> {
+  const outputClosed = new AbortController();
+  const stdoutClosed = watchForClosedPipe(process.stdout, () => outputClosed.abort());
+  const stderrClosed = watchForClosedPipe(process.stderr);
   const code = await main(process.argv.slice(2), {
-    stdout: (text) => void process.stdout.write(text),
-    stderr: (text) => void process.stderr.write(text),
+    outputClosed: outputClosed.signal,
+    stdout: (text) => {
+      if (!stdoutClosed()) process.stdout.write(text);
+    },
+    stderr: (text) => {
+      if (!stderrClosed()) process.stderr.write(text);
+    },
   });
   await flush(process.stdout);
   await flush(process.stderr);

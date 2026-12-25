@@ -6,7 +6,8 @@ export function isRecord(value: Json | undefined): value is { [key: string]: Jso
 
 export function parseJson(text: string): Json | undefined {
   try {
-    return JSON.parse(text) as Json;
+    const value: Json = JSON.parse(text);
+    return value;
   } catch {
     return undefined;
   }

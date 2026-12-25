@@ -1,4 +1,5 @@
 import type { DayRecord, FlowLevel, ImportedBodyMeasurement, PeriodInput, SleepPeriodRecord, StageEpochRow } from '@openhoop/core';
+import { isOneOf } from '@openhoop/protocol/guards';
 import type {
   ActiveCaloriesBurnedRecord,
   DeviceType,
@@ -42,7 +43,7 @@ export type HcImportType = (typeof HC_IMPORT_TYPES)[number];
 export type HcDataType = HcExportType | HcImportType;
 
 export function isExportType(type: HcDataType): type is HcExportType {
-  return (HC_EXPORT_TYPES as readonly HcDataType[]).includes(type);
+  return isOneOf(HC_EXPORT_TYPES, type);
 }
 
 export const HC_RECORD_TYPES: Readonly<Record<HcDataType, RecordType>> = {
@@ -306,7 +307,8 @@ export function stepsRecords(days: readonly DayRecord[], window: ExportWindow): 
   for (const day of days) {
     const hours: unknown = day.stepsByHour;
     if (!Array.isArray(hours)) continue;
-    for (const entry of hours as unknown[]) {
+    const entries: readonly unknown[] = hours;
+    for (const entry of entries) {
       if (!isObject(entry)) continue;
       const t = finite(entry.t);
       const steps = finite(entry.steps);

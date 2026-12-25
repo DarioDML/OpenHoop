@@ -1,4 +1,5 @@
 import { LOAD_MAX } from '@openhoop/analytics';
+import { keysOf, recordOf } from '@openhoop/protocol/guards';
 import type { DayRecord, Derived } from './store/types';
 
 export interface MetricDefinition {
@@ -152,14 +153,12 @@ const SPECS = {
 
 export type MetricKey = keyof typeof SPECS;
 
-const KEYS = Object.keys(SPECS) as MetricKey[];
+const KEYS = keysOf(SPECS);
 
-export const METRICS = Object.fromEntries(
-  KEYS.map((key) => {
-    const { name, unit, level, meaning } = SPECS[key];
-    return [key, { name, unit, level, meaning }];
-  }),
-) as Record<MetricKey, MetricDefinition>;
+export const METRICS: Record<MetricKey, MetricDefinition> = recordOf(KEYS, (key) => {
+  const { name, unit, level, meaning } = SPECS[key];
+  return { name, unit, level, meaning };
+});
 
 export type ExportedDay = Record<MetricKey, number | null> & {
   day: string;
@@ -176,15 +175,13 @@ export interface DaysExport {
 
 function exportDay(record: DayRecord): ExportedDay {
   const reasons: Partial<Record<MetricKey, string>> = {};
-  const values = Object.fromEntries(
-    KEYS.map((key) => {
-      const spec: MetricSpec = SPECS[key];
-      const { value, reason } = spec.read(record);
-      const shown = value === null || !Number.isFinite(value) ? null : Number(value.toFixed(spec.decimals));
-      if (shown === null && reason !== null) reasons[key] = reason;
-      return [key, shown];
-    }),
-  ) as Record<MetricKey, number | null>;
+  const values = recordOf(KEYS, (key): number | null => {
+    const spec: MetricSpec = SPECS[key];
+    const { value, reason } = spec.read(record);
+    const shown = value === null || !Number.isFinite(value) ? null : Number(value.toFixed(spec.decimals));
+    if (shown === null && reason !== null) reasons[key] = reason;
+    return shown;
+  });
   return { day: record.day, ...values, reasons, flags: record.flags };
 }
 

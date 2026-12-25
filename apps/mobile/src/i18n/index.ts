@@ -1,3 +1,5 @@
+import { isOneOf } from '@openhoop/protocol/guards';
+
 import type { Language } from '@/data/types';
 import { isIos } from '@/lib/platform';
 
@@ -101,7 +103,7 @@ export function detectLanguage(languageCode: string | null | undefined): Languag
 }
 
 export function isKnownReason(reason: string): reason is KnownReason {
-  return (KNOWN_REASONS as readonly string[]).includes(reason);
+  return isOneOf(KNOWN_REASONS, reason);
 }
 
 export function reasonKey(reason: string | null): TranslationKey {

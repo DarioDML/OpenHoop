@@ -395,6 +395,43 @@ describe('Analytics impact report', () => {
     expect(report.body).toContain('+25.0% slower');
     expect(report.body).toContain('Sleep Stages &amp; Need');
   });
+
+  it('says the values were not compared when there is no base snapshot', () => {
+    const dir = makeTempDir();
+    const headFile = join(dir, 'head.json');
+    writeFileSync(headFile, JSON.stringify({ seed: 42, days: [{ day: '2026-06-14', readiness: 78, flags: [] }] }));
+    const emptyFile = join(dir, 'empty.json');
+    writeFileSync(emptyFile, JSON.stringify({ seed: 42, days: [] }));
+
+    for (const baseSnapshotFile of [undefined, join(dir, 'missing.json'), emptyFile]) {
+      const report = buildAnalyticsReport({ baseSnapshotFile, headSnapshotFile: headFile });
+      expect(report.summary.notCompared).toBe(true);
+      expect(report.body).toContain('NOT compared');
+      expect(report.body).not.toContain('0 Δ');
+      expect(report.body).not.toContain('No score drift');
+      expect(report.body).not.toContain('unchanged');
+    }
+  });
+
+  it('does not warn when the change needed no snapshot at all', () => {
+    const report = buildAnalyticsReport({});
+    expect(report.summary.notCompared).toBe(false);
+    expect(report.body).not.toContain('NOT compared');
+  });
+
+  it('does not claim unchanged values when the snapshot of the change is missing', () => {
+    const dir = makeTempDir();
+    const baseFile = join(dir, 'base.json');
+    writeFileSync(baseFile, JSON.stringify({ seed: 42, days: [{ day: '2026-06-14', readiness: 78, flags: [] }] }));
+
+    for (const opts of [{}, { headSnapshotFile: join(dir, 'missing.json') }, { baseSnapshotFile: baseFile }]) {
+      const report = buildAnalyticsReport(opts);
+      expect(report.summary.snapshotMissing).toBe(true);
+      expect(report.body).toContain('Snapshot unavailable');
+      expect(report.body).not.toContain('No score drift');
+      expect(report.body).not.toContain('0 Δ');
+    }
+  });
 });
 
 describe('Android & iOS visual reports', () => {

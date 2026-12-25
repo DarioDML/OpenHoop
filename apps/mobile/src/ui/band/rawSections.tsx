@@ -364,7 +364,7 @@ export function StreamsSection() {
           testID="stream-hr"
           title={t('dev.stream.hr')}
           body={t('dev.stream.hrBody')}
-          right={<Toggle label={t('dev.stream.hr')} value={live.active} disabled={busy} onChange={(on) => void toggleLive(on)} testID="stream-hr-toggle" />}
+          right={<Toggle label={t('dev.stream.hr')} value={live.active || live.waiting === true} disabled={busy} onChange={(on) => void toggleLive(on)} testID="stream-hr-toggle" />}
         />
         <StreamRow
           testID="stream-ppg"

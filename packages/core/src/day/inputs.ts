@@ -2,8 +2,8 @@ import type { Calibration, Interval, Night, Profile, Sample } from '@openhoop/an
 import type { ActiveVersions, CandidateMetric, Features, Slots } from '../candidates/index';
 import type { MergedSleepPeriod } from '../sleepEdits';
 import type { DayRecord, SleepPeriodRecord, StageEpochRow } from '../store/types';
+import type { WearChange } from '../engine/wear';
 import type { TzTimeline } from '../tzTimeline';
-import type { WearChange } from '../wear';
 
 export interface ShadowValue {
   algo: string;

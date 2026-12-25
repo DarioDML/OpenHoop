@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
 import { StyleSheet } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
+import { itemAt } from '@openhoop/protocol/guards';
 
 import { periodStats, periodWindows } from '@/data/activityDerived';
 import { createFixtureDays } from '@/data/fixtureSource';
@@ -74,7 +75,7 @@ const days = createFixtureDays(FIXTURE_NOW);
 const band = { mean: 10, low: 7, high: 13, count: 20 };
 
 function day(dayKey: string, readiness: number | null, load: number | null): DayRecord {
-  const base = days[0] as DayRecord;
+  const base = itemAt(days, 0);
   return {
     ...base,
     day: dayKey,

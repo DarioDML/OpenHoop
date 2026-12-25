@@ -1,4 +1,4 @@
-import { Command, labradorGenerationBody, labradorSwitchBody, wristBody } from '@openhoop/protocol';
+import { ByteReader, Command, labradorGenerationBody, labradorSwitchBody, wristBody } from '@openhoop/protocol';
 import type { Wrist } from '@openhoop/protocol';
 import { normalizeEcgSymptoms, parseEcgSymptoms, type EcgSymptom } from './ecgSymptoms';
 import type { Session } from './session';
@@ -180,10 +180,7 @@ function packSamples(samples: readonly number[]): Uint8Array {
 }
 
 export function unpackSamples(data: Uint8Array): number[] {
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  const out: number[] = [];
-  for (let i = 0; i + 1 < data.byteLength; i += 2) out.push(view.getInt16(i, true));
-  return out;
+  return new ByteReader(data).i16Array(0, data.length >> 1);
 }
 
 function toSummary(row: Record<string, SqlValue>): EcgSummary {

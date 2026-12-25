@@ -187,6 +187,26 @@ describe('Reassembler', () => {
     expect(r.discardedBytes).toBe(0);
   });
 
+  it('does not hold back the next frame when a damaged header claims more bytes than there are', () => {
+    if (!FIRST || !SECOND) throw new Error('fixture');
+    const r = new Reassembler();
+    expect(r.feed(concat(patched(FIRST, 3, 0x0f), SECOND)).map(toHex)).toEqual([toHex(SECOND)]);
+    expect(r.discardedBytes).toBe(FIRST.length);
+  });
+
+  it('hands over the frames behind one that was cut off, once it is told to stop waiting', () => {
+    if (!FIRST || !SECOND || !THIRD) throw new Error('fixture');
+    const long = wrapFrame(new Uint8Array(400));
+    const r = new Reassembler();
+    expect(r.feed(concat(FIRST, long.slice(0, 50), SECOND, THIRD.slice(0, 9)))).toHaveLength(1);
+    const behind: string[] = [];
+    expect(r.skipCut((frame) => behind.push(toHex(frame)))).toBe(true);
+    expect(behind).toEqual([toHex(SECOND)]);
+    expect(r.discardedBytes).toBe(59);
+    expect(r.skipCut(() => undefined)).toBe(false);
+    expect(r.feed(THIRD).map(toHex)).toEqual([toHex(THIRD)]);
+  });
+
   it('counts every byte of a corrupt frame as discarded', () => {
     if (!FIRST || !SECOND || !THIRD) throw new Error('fixture');
     const r = new Reassembler();

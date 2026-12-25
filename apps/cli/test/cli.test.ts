@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openStore } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import type { MetricReport } from '@openhoop/core';
+import { isRecord } from '@openhoop/protocol/guards';
 import { formatMetric, offNightLine } from '../src/commands/compare';
 
 const ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
@@ -32,15 +33,18 @@ function cli(...args: string[]): Promise<Run> {
   });
 }
 
-function parseJson(run: Run): Record<string, unknown> {
-  const parsed: unknown = JSON.parse(run.stdout);
-  if (typeof parsed !== 'object' || parsed === null) throw new Error('stdout is not a JSON object');
-  return parsed as Record<string, unknown>;
+function asRecord(value: unknown): Record<string, unknown> {
+  if (!isRecord(value)) throw new Error('not an object');
+  return value;
 }
 
-function asRecord(value: unknown): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null) throw new Error('not an object');
-  return value as Record<string, unknown>;
+function asList(value: unknown): unknown[] {
+  if (!Array.isArray(value)) throw new Error('not a list');
+  return value;
+}
+
+function parseJson(run: Run): Record<string, unknown> {
+  return asRecord(JSON.parse(run.stdout));
 }
 
 let dir: string;
@@ -68,7 +72,7 @@ describe.concurrent('triage', () => {
     expect(run.stderr).not.toContain('Bluetooth path');
     for (const step of Object.values(asRecord(snapshot.steps))) expect(asRecord(step).status).toBe('ok');
 
-    const saved = JSON.parse(readFileSync(out, 'utf8')) as Record<string, unknown>;
+    const saved = asRecord(JSON.parse(readFileSync(out, 'utf8')));
     expect(saved.firmware).toBe('50.38.1.0');
     const store = await openStore(openNodeDriver(db));
     const [device] = await store.listDevices();
@@ -99,7 +103,7 @@ describe.concurrent('triage', () => {
     const verdictLine = run.stdout.split('\n').find((line) => /^(OPEN|LOCKED|NO DATA)/.test(line));
     expect(verdictLine?.startsWith('LOCKED')).toBe(true);
     expect(run.stdout).toContain('REMINDER: never connect this band to the official WHOOP app');
-    const saved = JSON.parse(readFileSync(out, 'utf8')) as Record<string, unknown>;
+    const saved = asRecord(JSON.parse(readFileSync(out, 'utf8')));
     expect(saved.state).toBe('locked');
     expect(saved.firmware).toBe('50.43.2.0');
     expect(asRecord(saved.verdict).line).toEqual(expect.stringMatching(/^LOCKED/));
@@ -276,7 +280,7 @@ describe('a simulated database', () => {
     expect(run.code).toBe(0);
     const days = parseJson(run).days;
     expect(Array.isArray(days)).toBe(true);
-    expect((days as unknown[]).length).toBeGreaterThanOrEqual(3);
+    expect(asList(days).length).toBeGreaterThanOrEqual(3);
   });
 
   it('prints a readable table with the reason for a missing value', async () => {
@@ -325,8 +329,8 @@ describe('a simulated database', () => {
     const data = asRecord(JSON.parse(readFileSync(join(target, 'openhoop_days.json'), 'utf8')));
     expect(Object.keys(data)).toEqual(['generated_at', 'app_version', 'metrics', 'days']);
     expect(data.app_version).toMatch(/^\d+\.\d+\.\d+/);
-    const exported = (data.days as unknown[]).map(asRecord);
-    const stored = (parseJson(await cli('days', '--json', '--db', db())).days as unknown[]).map(asRecord);
+    const exported = asList(data.days).map(asRecord);
+    const stored = asList(parseJson(await cli('days', '--json', '--db', db())).days).map(asRecord);
     expect(exported.map((d) => d.day)).toEqual(stored.map((d) => d.day));
     expect(exported.map((d) => d.day)).toEqual(exported.map((d) => d.day).sort());
     for (const day of exported) {
@@ -350,6 +354,20 @@ describe('a simulated database', () => {
     const after = parseJson(await cli('days', '--json', '--db', db()));
     expect(after).toEqual(before);
   }, 120_000);
+
+  it('reads a stored profile outside the limits as not set', async () => {
+    const path = join(dir, 'profile-damaged.db');
+    const store = await openStore(openNodeDriver(path));
+    for (const [stored, profile] of [
+      ['{"birthYear":2999,"maxHr":-5,"restingHr":55}', { birthYear: null, maxHr: null, restingHr: 55 }],
+      ['{"birthYear":1990.5,"maxHr":"188","restingHr":1e9}', { birthYear: null, maxHr: null, restingHr: null }],
+      ['{"birthYear":1990,"maxHr":188,', { birthYear: null, maxHr: null, restingHr: null }],
+    ] as const) {
+      await store.setSetting('profile', stored);
+      expect(parseJson(await cli('profile', '--json', '--db', path)).profile).toEqual(profile);
+    }
+    await store.driver.close();
+  });
 
   it('stores and reads the profile', async () => {
     const saved = await cli('profile', '--birth-year', '1990', '--max-hr', '188', '--json', '--db', db());
@@ -453,7 +471,7 @@ describe.concurrent('decode', () => {
     writeFileSync(file, '# one good, one bad\naa0108000001e67123019101363e5c8d\naa0108000001e67123019101363e5c00\n');
     const run = await cli('decode', file, '--json');
     expect(run.code).toBe(1);
-    const packets = parseJson(run).packets as unknown[];
+    const packets = asList(parseJson(run).packets);
     expect(packets.length).toBe(2);
     expect(JSON.stringify(packets[1])).toContain('INVALID FRAME');
   });

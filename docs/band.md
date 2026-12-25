@@ -2,7 +2,7 @@
 
 ## The data lock
 
-The band can withhold its history unless it holds a certificate signed by the vendor. OpenHoop does not and will not bypass this: it never tries to capture, replay or forge that certificate, and the commands involved cannot be built in the code. Live heart rate over the standard Bluetooth heart rate profile keeps working on a locked band. The last row of the table in [provenance.md](provenance.md) has the source.
+The band can withhold its history unless it holds a certificate signed by the vendor. OpenHoop does not and will not bypass this: it never tries to capture, replay or forge that certificate, and the commands involved cannot be built in the code. Live heart rate over the standard Bluetooth heart rate profile keeps working on a locked band. The row on the firmware 50.43 data lock in [provenance.md](provenance.md) has the source.
 
 OpenHoop reads the lock two ways. The band states its own lock in a revision-3 `GET_HELLO` reply: a status byte at body offset 103 whose `0x40` bit is set means locked, and the little-endian `u32` at body offset 107 is the seconds left on the certificate (`0` once it has expired). On an MG that timer counted down between two connections and ends on the date the certificate was known to run out; bytes 104–106 read `0`. OpenHoop reads this without writing anything and treats a set bit as locked whatever the firmware version — so a band that reports locked on firmware 50.42 is caught, not only firmware 50.43 and later. Firmware before 50.42 rejects a revision-3 hello, so it reports neither the flag nor the timer; Diagnostics and `triage` say the firmware does not report them. When a band does not answer a revision-3 hello, OpenHoop falls back to inferring the lock from silence: a band on data-lock firmware that answers a history request with nothing counts as locked, unless it sent history earlier on the same connection. A band that has just sent history can refuse one request while its previous transfer is still open, so OpenHoop then asks once more. A sync that brings history clears the label.
 
@@ -44,6 +44,10 @@ What a locked band does:
 - On macOS the band must be in pairing mode before the first connection: tap it repeatedly until the blue LED flashes. This comes from the owner-supplied specification of 2026-12-14; OpenHoop has not been tried on a Mac yet.
 - Windows and macOS usually settle on an ATT MTU of about 185 bytes (same source). A notification then carries fewer bytes than on a phone, so one frame arrives in several pieces. OpenHoop puts frames together from pieces of any size, but a full history takes longer.
 - `triage` reads the standard Device Information Service (`0x180A`: firmware, serial number, model) in its third step, before it bonds. A value the band does not give counts as unknown and does not stop the run.
+
+## History that arrives damaged
+
+A stretch of history that arrives damaged is not acknowledged, so it stays on the band and OpenHoop asks for it again, three times in one sync. An MG sends a stretch whole only once per connection and after that only its end, so there one damaged copy counts for that sync. Once the same stretch has failed in at least four syncs on at least three different days, the damage is taken to be in the band's memory. OpenHoop then stores the records that are intact, acknowledges the stretch, tells you once and goes on with the newer history. The two limits are our own choice, not measured: no band has shown this yet. Band → Diagnostics → Sync shows how many stretches were passed over, and how many records the band numbered in the last sync that never arrived. That second number is for information only. Nobody has confirmed that the numbers always follow each other, so a missing number is never treated as damage.
 
 ## Filling a gap from a file
 

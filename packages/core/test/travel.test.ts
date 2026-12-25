@@ -145,6 +145,38 @@ describe('days and nights across time zones', () => {
       expect(asleepS).toBe(6 * 8 * HOUR_S);
     }
   }, 240_000);
+
+  describe('with a stored day that cannot be read', () => {
+    const damage = (day: number): Promise<unknown> => store.driver.run('UPDATE daily_metrics SET record = ? WHERE device_id = ? AND day = ?', ['{"day":', deviceId, keyOf(day)]);
+
+    it('still notes the time zone from the other days', async () => {
+      await sleep(span(3), HOME);
+      await recompute(HOME);
+      await damage(1);
+      await note(midnight(4, HOME), HOME);
+      expect(await store.getSetting(tzTimelineKey(deviceId))).toBe(serializeTzTimeline([{ from: midnight(0, HOME) - HOUR_S, offsetS: HOME }]));
+    });
+
+    it('works that day out again and gives the same days as before', async () => {
+      await sleep(span(4), HOME);
+      const before = await recompute(HOME);
+      await damage(1);
+      await recompute(HOME, midnight(1, HOME));
+      expect(await stored()).toEqual(before);
+    });
+
+    it('leaves the row of a day without readings alone and finishes the others', async () => {
+      await sleep(span(3), HOME);
+      const before = await recompute(HOME);
+      const last = before.at(-1);
+      if (last === undefined) throw new Error('No day was calculated');
+      await store.replaceDay({ ...last, day: keyOf(6) });
+      await damage(6);
+      await recompute(HOME);
+      expect(await stored()).toEqual(before);
+      expect(await store.driver.all('SELECT record FROM daily_metrics WHERE day = ?', [keyOf(6)])).toEqual([{ record: '{"day":' }]);
+    });
+  });
 });
 
 describe('day records that a new calculation no longer gives', () => {

@@ -25,5 +25,7 @@ export interface Transport {
   ): Promise<() => Promise<void>>;
   bond(): Promise<BondResult>;
   readRssi?(): Promise<number | null>;
+  /** Fast costs the band and the phone more power, so it is for a transfer or a live stream only. */
+  setTransferSpeed?(fast: boolean): Promise<void>;
   onDisconnect(callback: () => void): () => void;
 }

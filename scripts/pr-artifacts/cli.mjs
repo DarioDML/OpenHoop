@@ -158,7 +158,7 @@ async function run() {
       type: res.type,
       status: res.status,
       url: res.url,
-      detail: `${report.summary.changedCells} metric delta(s), ${report.summary.benchmarksCount} benchmarks (${report.summary.benchRegressions} slower)`,
+      detail: `${report.summary.snapshotMissing ? 'snapshot unavailable' : report.summary.notCompared ? 'values NOT compared with base' : `${report.summary.changedCells} metric delta(s)`}, ${report.summary.benchmarksCount} benchmarks (${report.summary.benchRegressions} slower)`,
     });
   } else if (command === 'android') {
     const reportDir = resolve(String(flags['report-dir'] || '.'));

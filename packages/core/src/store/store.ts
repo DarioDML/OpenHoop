@@ -1,12 +1,17 @@
 import { HR_SIGNAL_CLEAR, SLEEP_STAGES } from '@openhoop/analytics';
 import type { SleepStage } from '@openhoop/analytics';
+import { isOneOf, isRecord } from '@openhoop/protocol/guards';
 import { ChunkIntegrityError, decodeChunk, encodeChunk } from './chunkCodec';
+import { UNDATED_BEFORE_S } from '../clockDrift';
+import { forgetHistoryProof } from '../clockRestart';
 import { insertSignals } from '../signals';
+import { believableEdit } from '../sleepEdits';
 import { bulkInsert } from './bulk';
 import { migrate } from './migrations';
 import type {
   ConsoleRow,
   DayRecord,
+  Derived,
   DeviceRow,
   EventRow,
   HistoryExtras,
@@ -167,14 +172,33 @@ function toSyncState(row: SyncDb): SyncStateRow {
   };
 }
 
+function isNumberOrNull(value: unknown): value is number | null {
+  return value === null || typeof value === 'number';
+}
+
+function isDerived(value: unknown): value is Derived {
+  return isRecord(value) && isNumberOrNull(value.value);
+}
+
+/** Checks what every version so far has written; later fields are optional and readers treat them as such. */
 function isDayRecord(value: unknown): value is DayRecord {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as { deviceId?: unknown; day?: unknown };
-  return typeof candidate.deviceId === 'number' && typeof candidate.day === 'string';
+  if (!isRecord(value)) return false;
+  const { sleep, heartRate } = value;
+  return (
+    typeof value.day === 'string' &&
+    [value.deviceId, value.start, value.end, value.tzOffsetS].every((n) => typeof n === 'number') &&
+    [value.flags, value.zoneSeconds, value.workouts].every((list) => Array.isArray(list)) &&
+    [value.hrv, value.restingHr, value.respiratoryRate, value.spo2, value.skinTempC, value.skinTempDeviationC, value.readiness, value.load].every(isDerived) &&
+    isRecord(sleep) &&
+    Array.isArray(sleep.periods) &&
+    [sleep.need, sleep.debt, sleep.consistency, sleep.score].every(isDerived) &&
+    isRecord(heartRate) &&
+    [heartRate.min, heartRate.avg, heartRate.max].every(isNumberOrNull)
+  );
 }
 
 function isSleepStage(value: string): value is SleepStage {
-  return (SLEEP_STAGES as readonly string[]).includes(value);
+  return isOneOf(SLEEP_STAGES, value);
 }
 
 function isSleepSource(value: unknown): value is SleepSource {
@@ -182,8 +206,6 @@ function isSleepSource(value: unknown): value is SleepSource {
 }
 
 function withSleepSourcesInPlace(record: DayRecord): DayRecord {
-  const sleep: unknown = record.sleep;
-  if (typeof sleep !== 'object' || sleep === null || !Array.isArray(record.sleep.periods)) return record;
   const periods = record.sleep.periods;
   for (let i = 0; i < periods.length; i++) {
     const p = periods[i];
@@ -196,10 +218,15 @@ function withSleepSourcesInPlace(record: DayRecord): DayRecord {
   return record;
 }
 
-function parseDayRecord(text: string): DayRecord {
-  const parsed: unknown = JSON.parse(text);
-  if (!isDayRecord(parsed)) throw new Error('Stored daily record is malformed');
-  return withSleepSourcesInPlace(parsed);
+/** An unreadable day reads as missing, so the others still load; its row stays until the day is worked out again. */
+function parseDayRecord(text: string): DayRecord | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  return isDayRecord(parsed) ? withSleepSourcesInPlace(parsed) : null;
 }
 
 type SleepEditDb = {
@@ -398,6 +425,7 @@ export function bindStore(driver: SqlDriver): Store {
     getDevice,
 
     async upsertDevice(device) {
+      const before = await driver.all<DeviceDb>('SELECT * FROM devices WHERE ble_id = ?', [device.bleId]);
       await driver.run(
         `INSERT INTO devices (ble_id, name, model, firmware, serial, owner_since, config_snapshot)
          VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -413,6 +441,7 @@ export function bindStore(driver: SqlDriver): Store {
       const rows = await driver.all<DeviceDb>('SELECT * FROM devices WHERE ble_id = ?', [device.bleId]);
       const row = rows[0];
       if (row === undefined) throw new Error('Device upsert did not persist');
+      if (before[0]?.owner_since !== row.owner_since) await forgetHistoryProof(driver, row.id);
       return toDevice(row);
     },
 
@@ -438,8 +467,8 @@ export function bindStore(driver: SqlDriver): Store {
           existing[0]?.id ??
           (
             await tx.run(
-              `INSERT INTO raw_chunks (device_id, end_token, frames, frame_count, sha256, clock_offset_s, received_at, unknown_frames)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+              `INSERT INTO raw_chunks (device_id, end_token, frames, frame_count, sha256, clock_offset_s, restart_offset_s, received_at, unknown_frames)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               [
                 chunk.deviceId,
                 chunk.endToken,
@@ -447,11 +476,15 @@ export function bindStore(driver: SqlDriver): Store {
                 encoded.frameCount,
                 encoded.sha256,
                 chunk.clockOffsetS,
+                chunk.restartOffsetS ?? null,
                 chunk.receivedAt,
                 extras.unknownFrames,
               ],
             )
           ).lastInsertRowid;
+        if (existing.length > 0 && typeof chunk.restartOffsetS === 'number') {
+          await tx.run('UPDATE raw_chunks SET restart_offset_s = COALESCE(restart_offset_s, ?) WHERE id = ?', [chunk.restartOffsetS, chunkId]);
+        }
         await insertHistoryRows(tx, samples, extras, chunkId);
         return chunkId;
       });
@@ -472,14 +505,14 @@ export function bindStore(driver: SqlDriver): Store {
     },
 
     async getChunkMeta(chunkId) {
-      const rows = await driver.all<{ device_id: number; clock_offset_s: number | null; received_at: number }>(
-        'SELECT device_id, clock_offset_s, received_at FROM raw_chunks WHERE id = ?',
+      const rows = await driver.all<{ device_id: number; clock_offset_s: number | null; restart_offset_s: number | null; received_at: number }>(
+        'SELECT device_id, clock_offset_s, restart_offset_s, received_at FROM raw_chunks WHERE id = ?',
         [chunkId],
       );
       const row = rows[0];
       return row === undefined
         ? null
-        : { deviceId: row.device_id, clockOffsetS: row.clock_offset_s, receivedAt: row.received_at };
+        : { deviceId: row.device_id, clockOffsetS: row.clock_offset_s, restartOffsetS: row.restart_offset_s, receivedAt: row.received_at };
     },
 
     async skewedChunkIds(deviceId, firstId, lastId, limitS) {
@@ -525,7 +558,8 @@ export function bindStore(driver: SqlDriver): Store {
         [deviceId, from, to],
       );
       const out = new Array<SampleRow>(rows.length);
-      for (let i = 0; i < rows.length; i++) out[i] = toSample(rows[i] as SampleDb);
+      let i = 0;
+      for (const row of rows) out[i++] = toSample(row);
       return out;
     },
 
@@ -618,9 +652,7 @@ export function bindStore(driver: SqlDriver): Store {
         'SELECT record FROM daily_metrics WHERE device_id = ? AND day >= ? AND day <= ? ORDER BY day',
         [deviceId, fromDay, toDay],
       );
-      const out = new Array<DayRecord>(rows.length);
-      for (let i = 0; i < rows.length; i++) out[i] = parseDayRecord((rows[i] as { record: string }).record);
-      return out;
+      return rows.map((row) => parseDayRecord(row.record)).filter((day) => day !== null);
     },
 
     async getSetting(key) {
@@ -631,7 +663,7 @@ export function bindStore(driver: SqlDriver): Store {
     async getSettings(keys) {
       const out: Record<string, string | null> = {};
       if (keys.length === 0) return out;
-      for (let i = 0; i < keys.length; i++) out[keys[i] as string] = null;
+      for (const key of keys) out[key] = null;
       const CHUNK = 900;
       for (let start = 0; start < keys.length; start += CHUNK) {
         const batch = keys.slice(start, start + CHUNK);
@@ -673,7 +705,7 @@ export function bindStore(driver: SqlDriver): Store {
 
     async listSleepEdits(deviceId) {
       const rows = await driver.all<SleepEditDb>('SELECT * FROM sleep_edits WHERE device_id = ? ORDER BY onset, id', [deviceId]);
-      return rows.map(toSleepEdit);
+      return rows.map(toSleepEdit).filter(believableEdit);
     },
 
     async saveSleepEdit(edit) {
@@ -707,19 +739,21 @@ export function bindStore(driver: SqlDriver): Store {
               `SELECT chunk_id FROM samples_1hz WHERE device_id = ? AND t >= ? AND chunk_id IS NOT NULL
                UNION SELECT chunk_id FROM events WHERE device_id = ? AND t >= ? AND chunk_id IS NOT NULL
                UNION SELECT chunk_id FROM battery_pack_events WHERE device_id = ? AND t >= ? AND chunk_id IS NOT NULL
-               UNION SELECT chunk_id FROM console_log WHERE device_id = ? AND t >= ? AND chunk_id IS NOT NULL`,
-              [deviceId, t, deviceId, t, deviceId, t, deviceId, t],
+               UNION SELECT chunk_id FROM console_log WHERE device_id = ? AND t >= ? AND chunk_id IS NOT NULL
+               UNION SELECT chunk_id FROM imu_blocks WHERE device_id = ? AND t >= ? AND chunk_id IS NOT NULL
+               UNION SELECT chunk_id FROM optical_bursts WHERE device_id = ? AND t >= ? AND chunk_id IS NOT NULL`,
+              [deviceId, t, deviceId, t, deviceId, t, deviceId, t, deviceId, t, deviceId, t],
             )
           ).map((row) => row.chunk_id),
         );
         const ids = await tx.all<{ id: number }>('SELECT id FROM raw_chunks WHERE device_id = ? ORDER BY id', [deviceId]);
         // A raw chunk is the band's bytes as received, so it is kept whole: it is removed only when every
-        // dated frame in it is older than t. A chunk straddling t, or with no dated frame, stays on disk.
+        // dated frame in it is older than t, or when it was received before t. A chunk straddling t stays on disk.
         const doomed: number[] = [];
         for (const { id } of ids) {
           if (retained.has(id)) continue;
-          const rows = await tx.all<{ frames: Uint8Array; sha256: Uint8Array }>(
-            'SELECT frames, sha256 FROM raw_chunks WHERE id = ?',
+          const rows = await tx.all<{ frames: Uint8Array; sha256: Uint8Array; restart_offset_s: number | null; received_at: number }>(
+            'SELECT frames, sha256, restart_offset_s, received_at FROM raw_chunks WHERE id = ?',
             [id],
           );
           const row = rows[0];
@@ -731,8 +765,9 @@ export function bindStore(driver: SqlDriver): Store {
             if (error instanceof ChunkIntegrityError) continue;
             throw error;
           }
-          const newest = newestInChunk(frames);
-          if (newest !== null && newest < t) doomed.push(id);
+          const newest = newestInChunk(frames, row.restart_offset_s);
+          const receivedBefore = row.received_at >= UNDATED_BEFORE_S && row.received_at < t;
+          if (receivedBefore || (newest !== null && newest < t)) doomed.push(id);
         }
         const samples = await tx.run('DELETE FROM samples_1hz WHERE device_id = ? AND t < ?', [deviceId, t]);
         const events = await tx.run('DELETE FROM events WHERE device_id = ? AND t < ?', [deviceId, t]);
@@ -752,6 +787,7 @@ export function bindStore(driver: SqlDriver): Store {
         const samples = await tx.run('DELETE FROM samples_1hz WHERE device_id = ?', [deviceId]);
         for (const table of RECORDING_TABLES) await tx.run(`DELETE FROM ${table} WHERE device_id = ?`, [deviceId]);
         await tx.run('DELETE FROM raw_chunks WHERE device_id = ?', [deviceId]);
+        await forgetHistoryProof(tx, deviceId);
         await clearDerivedRaw(tx, deviceId);
         return samples.changes;
       });

@@ -1,6 +1,7 @@
 import { PILLAR_MIN_NIGHTS } from '@openhoop/analytics';
 import type { ExposureId } from '@openhoop/analytics';
 import type { ActivityRow, BodyMeasurement, DayRecord, StrengthSession } from '@openhoop/core';
+import { isOneOf } from '@openhoop/protocol/guards';
 
 import { sortMeasurements } from './bodyComposition';
 import { addDays, mean } from './derived';
@@ -13,7 +14,7 @@ export const CONTRIBUTOR_IDS = ['sleepConsistency', 'sleepHours', 'moderateVigor
 export type ContributorId = (typeof CONTRIBUTOR_IDS)[number];
 
 export function isContributorId(value: unknown): value is ContributorId {
-  return typeof value === 'string' && (CONTRIBUTOR_IDS as readonly string[]).includes(value);
+  return isOneOf(CONTRIBUTOR_IDS, value);
 }
 
 export const CONTRIBUTOR_WINDOW_DAYS = 28;

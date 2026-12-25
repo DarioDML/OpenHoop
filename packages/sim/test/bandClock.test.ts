@@ -14,6 +14,7 @@ import {
 import { Command, ConfirmationRequiredError, fromHex, realtimeStepsBody } from '@openhoop/protocol';
 import { SimBand } from '../src/index';
 import type { SimOptions } from '../src/index';
+import { PAGE_RECORDS } from '../src/ring';
 
 const NOW_S = Date.UTC(2027, 0, 15, 12, 0, 0) / 1000;
 const RENAME = { confirmDangerous: 'SET_ADVERTISING_NAME' } as const;
@@ -57,6 +58,33 @@ describe('band clock on the simulated band', () => {
     expect(await syncBandClock(session, NOW_S * 1000)).toEqual({ set: true, beforeS: 300, afterS: 0 });
     expect(band.clockSets).toEqual([NOW_S]);
     expect(session.clockOffsetS()).toBe(0);
+    await session.close();
+  });
+
+  it('keeps the history it holds, with the times it was stored with, when a restarted clock is set', async () => {
+    let nowS = NOW_S;
+    const { band, session } = await openBand({ clockOffsetS: 5_000 - NOW_S, now: () => nowS });
+    const before = await session.dataRange();
+    await syncBandClock(session, NOW_S * 1000);
+    expect((await session.dataRange()).pagesBehind).toBe(before.pagesBehind);
+    nowS += 10 * PAGE_RECORDS;
+    expect((await session.dataRange()).pagesBehind).toBe((before.pagesBehind ?? 0) + 10);
+    const times: number[] = [];
+    session.onPacket((packet) => {
+      if (packet.kind === 'record') times.push(packet.unixS);
+    });
+    const done = new Promise<void>((resolve) => {
+      session.onPacket((packet) => {
+        if (packet.kind === 'metadata' && packet.metaName === 'HISTORY_COMPLETE') resolve();
+        if (packet.kind === 'metadata' && packet.metaName === 'HISTORY_END' && packet.endToken !== undefined) void session.acknowledgeHistory(packet.endToken);
+      });
+    });
+    await session.send(Command.SEND_HISTORICAL_DATA, Uint8Array.of(0));
+    await done;
+    const early = times.filter((t) => t <= 5_000);
+    expect(early.length + times.filter((t) => t > NOW_S && t <= nowS).length).toBe(times.length);
+    expect(early).toHaveLength(3_600);
+    expect(band.clockSets).toEqual([NOW_S]);
     await session.close();
   });
 
