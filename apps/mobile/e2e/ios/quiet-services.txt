@@ -4,16 +4,15 @@
 # between 145 and 490 for the whole job. apsd alone wrote more than half of the device log, reconnecting for ever.
 #
 # Leave on, because the app or its tests use them: health*, sharingd, usernotificationsd, assistantd and corespeechd
-# (speech), assetsd (photos), searchd, financed, passd, mobileassetd, dasd (background work).
+# (speech), assetsd (photos), searchd, financed, passd, mobileassetd, dasd (background work), chronod (it starts the app's
+# widget extension after the install, so a widget that crashes at launch fails the job) and liveactivitiesd.
 # Leave on, because the simulator itself needs them: nanoregistryd (bootstatus never returns without it), sleepd
 # (SpringBoard retries it in a tight loop), gamed (every app launch by a UI test waits about 10 s for it) and
 # intelligenceplatformd (biomed retries it).
 
-# Wallpapers and widgets on the home screen
+# Wallpapers
 com.apple.PosterBoard
 com.apple.contacts.postersyncd
-com.apple.chronod
-com.apple.liveactivitiesd
 # Siri and on-device models
 com.apple.assistant_cdmd
 com.apple.siriactionsd
