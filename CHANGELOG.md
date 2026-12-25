@@ -4,7 +4,7 @@ What changed for the people who use OpenHoop. Each version has up to three parts
 
 ## 0.6.0 (2026-12-25)
 
-Several calculations changed, so OpenHoop works your stored days out again once after this update. Numbers of past days can change, most of all sleep stages and active calories. This version also holds everything from the 0.5.2 beta.
+Several calculations changed, so OpenHoop works your stored days out again once after this update. On a test phone 30 days took about 12 minutes; a longer history takes longer. You can use the app meanwhile, but keep it open until it is done: if it is closed, it finishes the next time. Numbers of past days can change, most of all sleep stages and active calories. This version also holds everything from the 0.5.2 beta.
 
 ### New
 
