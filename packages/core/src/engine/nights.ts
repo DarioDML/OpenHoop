@@ -57,12 +57,17 @@ export function nightsOf(periods: MergedSleepPeriod[]): MainNight[] {
   return groupNights(periods.filter((p) => p.source !== 'manual' || p.role === 'main'));
 }
 
+/** The end of the readings that can decide a date's main night. */
+export function nightScanEnd(ctx: EngineContext, index: number): number {
+  return index * DAY_S - Math.min(...tzOffsetsBetween(ctx.zones, (index - 2) * DAY_S, (index + 2) * DAY_S)) + SCAN_AFTER_S;
+}
+
 /** The readings that decide a date's main night, or null when they are already judged or there are none. */
 export function nightScan(ctx: EngineContext, index: number): Span | null {
   if (ctx.mains.has(index)) return null;
   const offsets = tzOffsetsBetween(ctx.zones, (index - 2) * DAY_S, (index + 2) * DAY_S);
   const from = Math.max(index * DAY_S - Math.max(...offsets) - SCAN_BEFORE_S, ctx.first);
-  const to = Math.min(index * DAY_S - Math.min(...offsets) + SCAN_AFTER_S, ctx.last + 1);
+  const to = Math.min(nightScanEnd(ctx, index), ctx.last + 1);
   return from < to ? { from, to } : null;
 }
 

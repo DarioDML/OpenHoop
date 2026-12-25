@@ -1713,7 +1713,7 @@ export class AppController {
       }
       if (result.stoppedBy === 'complete') this.backlogPages = 0;
       const computeStarted = Date.now();
-      await this.recompute(deviceId, since);
+      await this.recompute(deviceId, since, { newFrom: earliest });
       await this.syncAlarm(conn);
       await this.pruneRaw();
       await this.loadBandReports(deviceId);
@@ -1821,7 +1821,9 @@ export class AppController {
     });
   }
 
-  private async recompute(deviceId: number, asked: number | null, onProgress?: (done: number, total: number) => void, choices?: AlgoChoices): Promise<void> {
+  /** `newFrom` is the first moment that can have new readings. The days before it are only calculated again if something else about them changed. */
+  private async recompute(deviceId: number, asked: number | null, options: { newFrom?: number | null; onProgress?: (done: number, total: number) => void; choices?: AlgoChoices } = {}): Promise<void> {
+    const { newFrom = null, onProgress, choices } = options;
     const { store } = this.requireApp();
     await this.noteTimeZone();
     let owed = await markRecomputeOwed(store, deviceId, asked ?? 0);
@@ -1835,6 +1837,8 @@ export class AppController {
       {
         deviceId,
         from: from ?? 0,
+        // Older work that is still owed starts further back, and then nothing is known about the days in between.
+        ...(newFrom !== null && from === asked ? { newFrom } : {}),
         to: Number.MAX_SAFE_INTEGER,
         nowS: nowSeconds(),
         profile: this.analyticsProfile(),
@@ -2650,10 +2654,12 @@ export class AppController {
           await this.recompute(
             deviceId,
             null,
-            (done, total) => {
-              this.patch({ syncProgress: this.progressView('compute', 0, null, done, total) });
+            {
+              onProgress: (done, total) => {
+                this.patch({ syncProgress: this.progressView('compute', 0, null, done, total) });
+              },
+              choices,
             },
-            choices,
           );
         } finally {
           this.patch({ syncProgress: null });

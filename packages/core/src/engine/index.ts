@@ -10,7 +10,7 @@ export type { ComputedDay, DayExtras, DayWindow } from './day';
 export type { DayBreakdown, HrvDayBreakdown, LoadDayBreakdown, ReadinessDayBreakdown, RestingHrSource, SleepDayBreakdown } from './breakdown';
 export { engineContext, newestTime } from './context';
 export type { EngineContext, EngineReadings, EngineSettings } from './context';
-export { doneBefore, nightScan, pickMainNight, startingNights } from './nights';
+export { dayStart, doneBefore, nightScan, nightScanEnd, pickMainNight, startingNights } from './nights';
 export { BLOCK_S } from './blocks';
 export type { Block, BlockRun, Span } from './blocks';
 export { dayKey, dayNumber, formatDayIndex, localDayIndex, utcYear } from './calendar';

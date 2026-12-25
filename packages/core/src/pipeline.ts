@@ -18,6 +18,7 @@ import {
   datesAround,
   dayNumber,
   daySpan,
+  dayStart,
   dayWindow,
   doneBefore,
   engineContext,
@@ -26,6 +27,7 @@ import {
   localDayIndex,
   newestTime,
   nightScan,
+  nightScanEnd,
   startingNights,
   utcYear,
 } from './engine/index';
@@ -33,6 +35,7 @@ import type { Block, BlockRun, ComputedDay, DayBreakdown, DayWindow, EngineConte
 import { packEventFromPacket, sampleFromPacket } from './mapping';
 import { observedMaxHr } from './observedMax';
 import { plausibleDay } from './plausibility';
+import { LOOK_BACK_MAX_S, inputsBefore, parseKnownInputs, recomputeInputsKey } from './recomputeInputs';
 import { emptySignals, insertSignals, mergeSignals, signalRangeOf, signalsFromPacket } from './signals';
 import { loadWearChanges } from './wear';
 import { ChunkIntegrityError } from './store/chunkCodec';
@@ -52,6 +55,11 @@ export interface RecomputeOptions extends Omit<EngineSettings, 'zones'> {
   /** The phone's time. Readings dated later are left out: a clock was wrong when they were made. */
   nowS?: number;
   from: number;
+  /**
+   * Readings before this moment are the ones the last run had. When that proves true of everything else the days are made of,
+   * the run starts at the first day that changes from here on, and not at `from`.
+   */
+  newFrom?: number;
   to: number;
   /** Used only while the device has no stored history of time zones. */
   tzOffsetS: number;
@@ -202,6 +210,33 @@ async function firstAffectedDay(run: Run, from: number): Promise<DayWindow | nul
   return null;
 }
 
+async function hasReadings({ store, engine }: Run, { start, end }: DayWindow): Promise<boolean> {
+  return end > start && (await store.driver.all('SELECT 1 FROM samples_1hz WHERE device_id = ? AND t >= ? AND t < ? LIMIT 1', [engine.deviceId, start, end])).length > 0;
+}
+
+/**
+ * The first day whose record can differ now that there are readings from this moment on, when everything before it is as the last run had it.
+ * A day can end before the new readings and still change: they can make another sleep the main night of the next date, and that moves its end.
+ */
+async function firstDayBehind(run: Run, from: number): Promise<DayWindow | null> {
+  const { store, engine } = run;
+  const { last } = engine;
+  const lastIndex = datesAround(engine, last).last;
+  for (let index = datesAround(engine, from).first; index <= lastIndex; index++) {
+    const stored = await store.getDay(engine.deviceId, formatDayIndex(index));
+    if (stored !== null && nightScanEnd(engine, index) <= from) {
+      // No new reading can move the night this day started with, so its start is as stored and only its end is looked at.
+      for (const night of startingNights(engine, index + 1)) await load(run, nightScan(engine, night));
+      const end = Math.min(dayStart(engine, index + 1), last + 1);
+      if (end <= from && end === stored.end) continue;
+    }
+    const window = await windowOf(run, index);
+    if (window.start > last) return null;
+    if (window.end > from || stored !== null || (await hasReadings(run, window))) return window;
+  }
+  return null;
+}
+
 async function openRun(store: Store, opts: RecomputeOptions, first: number, lastSampleT: number, allVersions: boolean): Promise<Run | null> {
   const { deviceId } = opts;
   const edits = await store.listSleepEdits(deviceId);
@@ -229,6 +264,8 @@ async function openRun(store: Store, opts: RecomputeOptions, first: number, last
 }
 
 interface Visitor {
+  /** Before anything is calculated. Gives the moment from which readings are new when nothing else changed since the last run, null otherwise. */
+  begin?(run: Run): Promise<number | null>;
   /** The metrics whose other versions run beside the one in use; undefined runs none. */
   shadow?: CandidateMetric | null;
   visit(day: ComputedDay, window: DayWindow, values: ShadowValues, engine: EngineContext): Promise<void> | void;
@@ -237,8 +274,8 @@ interface Visitor {
 }
 
 /** Where a run starts and the days before it; null when no day is affected. */
-async function startFrom(run: Run, from: number): Promise<{ firstIndex: number; history: DayRecord[] } | null> {
-  const affected = await firstAffectedDay(run, from);
+async function startFrom(run: Run, from: number, onlyNew = false): Promise<{ firstIndex: number; history: DayRecord[] } | null> {
+  const affected = await (onlyNew ? firstDayBehind(run, from) : firstAffectedDay(run, from));
   if (affected === null) return null;
   const before = await run.store.listDays(run.engine.deviceId, EARLIEST_DAY, formatDayIndex(affected.index - 1));
   const firstIndex = firstToCompute(affected, before);
@@ -254,10 +291,11 @@ async function runDays(store: Store, opts: RecomputeOptions, visitor: Visitor, o
   const { engine } = run;
   const { last } = engine;
   const to = Math.min(opts.to, last + 1);
-  const from = Math.max(opts.from, range.first);
+  const newFrom = (await visitor.begin?.(run)) ?? null;
+  const from = Math.max(newFrom ?? opts.from, range.first);
   if (from >= to) return;
 
-  let start = await startFrom(run, from);
+  let start = await startFrom(run, from, newFrom !== null);
   if (start !== null && start.history.length === 0 && from > range.first) start = await startFrom(run, range.first);
   if (start === null) return;
   const { firstIndex, history } = start;
@@ -306,8 +344,10 @@ async function removeReplacedDays({ store, engine, manualDays }: Run, computed: 
 type PendingWrite = Pick<ComputedDay, 'record' | 'stages'>;
 
 export async function recomputeDays(store: Store, opts: RecomputeOptions, onProgress?: (done: number, total: number) => void): Promise<DayRecord[]> {
+  const { deviceId, from, newFrom } = opts;
   const records: DayRecord[] = [];
   const pending: PendingWrite[] = [];
+  let inputs: string | null = null;
   const flush = async (): Promise<void> => {
     if (pending.length === 0) return;
     const batch = pending.splice(0, pending.length);
@@ -322,6 +362,15 @@ export async function recomputeDays(store: Store, opts: RecomputeOptions, onProg
     store,
     opts,
     {
+      begin: async ({ engine }) => {
+        const known = parseKnownInputs(await store.getSetting(recomputeInputsKey(deviceId)));
+        const newest = (await store.getSyncState(deviceId))?.newestSampleT ?? null;
+        inputs = newest === null || opts.to <= engine.last ? null : await inputsBefore(store, engine, newest);
+        // Days that are half written match no inputs at all until the run is over.
+        if (known !== null) await store.setSetting(recomputeInputsKey(deviceId), '');
+        if (known === null || newFrom === undefined || known.covers > from || from > newFrom || newFrom - from > LOOK_BACK_MAX_S) return null;
+        return known.inputs === (await inputsBefore(store, engine, newFrom)) ? newFrom : null;
+      },
       visit: async ({ record, stages }) => {
         records.push(record);
         pending.push({ record, stages });
@@ -330,6 +379,7 @@ export async function recomputeDays(store: Store, opts: RecomputeOptions, onProg
       finish: async (run, fromDay, toDay) => {
         await flush();
         await removeReplacedDays(run, records, fromDay, toDay);
+        if (inputs !== null) await store.setSetting(recomputeInputsKey(deviceId), JSON.stringify({ covers: from, inputs }));
       },
     },
     onProgress,
