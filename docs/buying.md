@@ -54,16 +54,18 @@ Then, on your phone:
 
 1. Install OpenHoop and open it. On a fresh install you reach the pairing step during setup; if you already tried the demo band, go to the band page and choose to pair another band.
 2. Tap **Search for bands**. When the band appears, tap **Pair** next to it.
-3. A sheet asks **"Since when have you worn this band?"**. Readings from before that date are never stored, which keeps the seller's data out of your archive. Set it and tap **Pair the band**.
-4. The **Band connected** screen shows the model, firmware and a **Lock state** row. **This screen does not sync and does not change the band**, so you can read it safely. If Lock state is **Locked**, stop here: the band gives only live heart rate, so do not buy it for sleep or scores. **Open** means it is sharing now.
-5. **Lock state tells you locked or not, but not how many days are left.** To see that you have two choices: tap **Continue**, which starts an automatic sync (only with the seller's agreement, because it frees pages from the band); or, without touching the band's data, plug it into a laptop and run the read-only `triage` command (see [From a computer](band.md#from-a-computer)), which prints the exact days left.
-6. If you did sync, open the **Data lock** details to confirm. The quickest route when the home screen is still empty: open the **Sleep**, **Training** or **Health** tab, tap the band icon at the top, then **Something wrong with the band? → Connection and lock**.
+3. A sheet asks **"Since when have you worn this band?"**. OpenHoop never stores readings from before that date, which keeps the seller's older data out of your archive. It works by whole days in your time zone, not by the hour, so it cannot keep out the seller's unsynced readings from the chosen day itself: a later sync can still store those. Agree with the seller before you sync. Set the date and tap **Pair the band**.
+4. The **Band connected** screen shows the model, firmware and a **Lock state** row. **This screen does not sync and does not change the band's data**, so you can read it safely. **Locked** means live heart rate only: stop here and do not buy it for sleep or scores. **Open** means the band is not holding its history back right now, but on its own that does not prove a history sync will work, so confirm it with step 5.
+5. To confirm it shares history, and to read the certificate time left, tap **Continue**. This starts a sync, so do it only with the seller's agreement: it frees pages from the band as it saves them. If nights come in and the **Data lock** details show days remaining, the band is sharing. On firmware **before 50.42** the band reports no timer at all, so the days-left figure is simply unavailable there; judge those bands by whether the sync brings any nights.
+6. To reach the **Data lock** details after the sync, open the **Sleep**, **Training** or **Health** tab, tap the band icon at the top, then **Something wrong with the band? → Connection and lock**.
 
 | You see on the band page | It means |
 | --- | --- |
 | **Data lock: Locked**, or **Certificate time left: Expired (0 s)** | Live heart rate only. Do not buy it for sleep or scores |
-| **Data lock: Unlocked**, with a time such as **12 d (…s)** left | It is sharing now. It can stop when that time runs out |
+| **Data lock: Unlocked**, with a time such as **12 d (…s)** left, and nights that synced in | It is sharing now. It can stop when that time runs out |
 | **Not initialised**, or **Known at the next connection** | Not answered yet. Tap **Sync now** on the band page and look again |
+
+Prefer a laptop? The read-only [`triage`](band.md#from-a-computer) command prints the firmware, the lock flag and the certificate days left without storing any readings. But it bonds the band to that laptop, and a band keeps one bond only, so the pairing you made on the phone stops working. To use the phone again afterwards, remove the band in the phone's Bluetooth settings, put the band back in pairing mode, and pair it once more in OpenHoop. `triage` also cannot read the timer on firmware before 50.42.
 
 Live heart rate on its own proves nothing: a locked band shows that too.
 
