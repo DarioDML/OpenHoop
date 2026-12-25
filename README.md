@@ -11,6 +11,7 @@ No account, no server, no subscription.
 [![CI](https://github.com/DarioDML/OpenHoop/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/DarioDML/OpenHoop/actions/workflows/ci.yml)
 [![Licence: Apache-2.0 and GPL-3.0](https://img.shields.io/badge/licence-Apache--2.0%20%2B%20GPL--3.0-3557B7)](#licence)
 [![Android and iPhone](https://img.shields.io/badge/platform-Android%20%C2%B7%20iPhone-3557B7)](docs/install.md)
+[![Stars](https://img.shields.io/github/stars/DarioDML/OpenHoop?color=3557B7)](https://github.com/DarioDML/OpenHoop/stargazers)
 [![No telemetry](https://img.shields.io/badge/telemetry-none-3557B7)](PRIVACY.md)
 
 [Install](#install) · [Does it work with my band?](#does-it-work-with-my-band) · [What it does](#what-it-does) · [Try it without a band](#try-it-without-a-band) · [How each number is made](docs/metrics.md) · [Help out](#help-out)
@@ -187,6 +188,23 @@ Reports from real bands are the most useful thing you can send. You can help wit
 | None of these | [Support the project](docs/support.md) |
 
 A question, an idea or a band that behaves differently: [start a discussion](https://github.com/DarioDML/OpenHoop/discussions).
+
+## Contributors
+
+Thank you to everyone who sent code:
+
+<a href="https://github.com/DarioDML/OpenHoop/graphs/contributors"><img src="https://contrib.rocks/image?repo=DarioDML/OpenHoop" alt="Profile pictures of the people who contributed code to OpenHoop"></a>
+
+Want to be here too? The [good first issues](https://github.com/DarioDML/OpenHoop/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) need no band.
+
+## Stars
+
+<a href="https://star-history.com/#DarioDML/OpenHoop&Date">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=DarioDML/OpenHoop&type=Date&theme=dark">
+<img src="https://api.star-history.com/svg?repos=DarioDML/OpenHoop&type=Date" width="600" alt="Line chart of the number of GitHub stars of OpenHoop over time">
+</picture>
+</a>
 
 ## Not a medical device
 
