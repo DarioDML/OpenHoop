@@ -86,18 +86,78 @@ function latin1(frame: Uint8Array): string {
   return text;
 }
 
+/** Every serial and address has at least this many digits, hex letters or colons in a row. */
+const TEXT_RUN = 6;
+const IN_TEXT_RUN = 1;
+const IN_KNOWN_VALUE = 2;
+
+function isTextRunByte(byte: number): boolean {
+  return (byte >= 0x30 && byte <= 0x3a) || (byte >= 0x41 && byte <= 0x46) || (byte >= 0x61 && byte <= 0x66);
+}
+
+function holdsAt(frame: Uint8Array, value: Uint8Array, start: number): boolean {
+  return start >= 0 && start + value.length <= frame.length && value.every((byte, i) => frame[start + i] === byte);
+}
+
+/**
+ * Whether a frame can hold a serial, an address or a known value. It may say yes to a frame that holds none, but never no
+ * to one that does: it looks at one byte in every `stride`, and whatever is searched for is at least that long.
+ */
+function identityScan(known: readonly string[]): (frame: Uint8Array) => boolean {
+  const values = known.filter((value) => /^[\0-\xff]*$/.test(value)).map((value) => Uint8Array.from(value, (c) => c.charCodeAt(0)));
+  const stride = Math.min(TEXT_RUN, ...values.map((value) => value.length));
+  if (stride === 0) return () => true;
+  const kinds = Uint8Array.from({ length: 256 }, (_, byte) => (isTextRunByte(byte) ? IN_TEXT_RUN : 0));
+  for (const value of values) for (const byte of value.subarray(0, stride)) kinds[byte] = (kinds[byte] ?? 0) | IN_KNOWN_VALUE;
+
+  const inTextRun = (frame: Uint8Array, at: number): boolean => ((kinds[frame[at] ?? 0] ?? 0) & IN_TEXT_RUN) !== 0;
+  const longTextRun = (frame: Uint8Array, at: number): boolean => {
+    let start = at;
+    let end = at + 1;
+    while (start > 0 && inTextRun(frame, start - 1)) start -= 1;
+    while (end < frame.length && inTextRun(frame, end)) end += 1;
+    return end - start >= TEXT_RUN;
+  };
+  const knownValue = (frame: Uint8Array, at: number): boolean =>
+    values.some((value) => {
+      for (let i = 0; i < stride; i += 1) if (value[i] === frame[at] && holdsAt(frame, value, at - i)) return true;
+      return false;
+    });
+
+  return (frame) => {
+    const { length } = frame;
+    for (let at = stride - 1; at < length; at += stride) {
+      const kind = kinds[frame[at] ?? 0] ?? 0;
+      if (kind === 0) continue;
+      if ((kind & IN_TEXT_RUN) !== 0 && longTextRun(frame, at)) return true;
+      if ((kind & IN_KNOWN_VALUE) !== 0 && knownValue(frame, at)) return true;
+    }
+    return false;
+  };
+}
+
+export type IdentityFilter = (frame: Uint8Array, packet: Packet) => RemovalReason | null;
+
+export function identityFilter(known: readonly string[]): IdentityFilter {
+  const mayHoldText = identityScan(known);
+  return (frame, packet) => {
+    const packetType = frame[PACKET_TYPE_OFFSET];
+    const command = frame[COMMAND_OFFSET] ?? -1;
+    if (packetType === COMMAND_RESPONSE_PACKET && IDENTITY_RESPONSE_COMMANDS.has(command)) return 'identityCommand';
+    if (packetType === COMMAND_PACKET && IDENTITY_OUTGOING_COMMANDS.has(command)) return 'identityCommand';
+    if (packet.kind === 'event' && IDENTITY_EVENTS.has(packet.event)) return 'identityEvent';
+    if (packet.kind === 'packEvent' && (packet.event !== PACK_SOC_EVENT || packet.pack === undefined)) return 'identityEvent';
+    if (!mayHoldText(frame)) return null;
+    const text = latin1(frame);
+    if (SERIAL_TEXT.test(text)) return 'serialText';
+    if (ADDRESS_TEXT.test(text)) return 'addressText';
+    if (known.some((value) => text.includes(value))) return 'knownText';
+    return null;
+  };
+}
+
 export function identityReason(frame: Uint8Array, packet: Packet, known: readonly string[]): RemovalReason | null {
-  const packetType = frame[PACKET_TYPE_OFFSET];
-  const command = frame[COMMAND_OFFSET] ?? -1;
-  if (packetType === COMMAND_RESPONSE_PACKET && IDENTITY_RESPONSE_COMMANDS.has(command)) return 'identityCommand';
-  if (packetType === COMMAND_PACKET && IDENTITY_OUTGOING_COMMANDS.has(command)) return 'identityCommand';
-  if (packet.kind === 'event' && IDENTITY_EVENTS.has(packet.event)) return 'identityEvent';
-  if (packet.kind === 'packEvent' && (packet.event !== PACK_SOC_EVENT || packet.pack === undefined)) return 'identityEvent';
-  const text = latin1(frame);
-  if (SERIAL_TEXT.test(text)) return 'serialText';
-  if (ADDRESS_TEXT.test(text)) return 'addressText';
-  if (known.some((value) => text.includes(value))) return 'knownText';
-  return null;
+  return identityFilter(known)(frame, packet);
 }
 
 export function duplicateKey(frame: Uint8Array, t: number): string {
@@ -190,8 +250,10 @@ export function timeChunkFrames(frames: readonly Uint8Array[], removed: RemovalC
   });
 }
 
+const HEX_PAIRS: readonly string[] = Array.from({ length: 256 }, (_, byte) => byte.toString(16).padStart(2, '0'));
+
 export function frameHex(frame: Uint8Array): string {
   let hex = '';
-  for (const byte of frame) hex += byte.toString(16).padStart(2, '0');
+  for (const byte of frame) hex += HEX_PAIRS[byte] ?? '';
   return hex;
 }
