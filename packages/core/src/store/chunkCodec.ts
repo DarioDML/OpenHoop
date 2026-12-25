@@ -96,7 +96,30 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   return true;
 }
 
+export interface InflatedChunk {
+  raw: Uint8Array;
+  /** The SHA-256 of `raw`, worked out from the inflated bytes. */
+  sha256: Uint8Array;
+}
+
+/** Inflates raw DEFLATE that ends with its final block and hashes the result; null when it cannot. */
+export type ChunkInflater = (blob: Uint8Array) => InflatedChunk | null;
+
+let inflater: ChunkInflater | null = null;
+
+/** Null goes back to JavaScript. */
+export function setChunkInflater(next: ChunkInflater | null): void {
+  inflater = next;
+}
+
 export function decodeChunk(blob: Uint8Array, expectedSha256: Uint8Array): Uint8Array[] {
+  const fast = inflater?.(blob) ?? null;
+  // Only a chunk that is whole takes the fast way: JavaScript judges and names every fault.
+  if (fast !== null && sameBytes(fast.sha256, expectedSha256)) return splitFrames(fast.raw);
+  return splitFrames(inflateChecked(blob, expectedSha256));
+}
+
+function inflateChecked(blob: Uint8Array, expectedSha256: Uint8Array): Uint8Array {
   let raw: Uint8Array;
   try {
     raw = inflateSync(blob);
@@ -106,6 +129,10 @@ export function decodeChunk(blob: Uint8Array, expectedSha256: Uint8Array): Uint8
   if (!sameBytes(sha256(raw), expectedSha256)) {
     throw new ChunkIntegrityError('Raw chunk is corrupted: SHA-256 checksum does not match');
   }
+  return raw;
+}
+
+function splitFrames(raw: Uint8Array): Uint8Array[] {
   const frames: Uint8Array[] = [];
   let offset = 0;
   while (offset < raw.length) {

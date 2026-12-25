@@ -1,9 +1,11 @@
 import { requireOptionalNativeModule } from 'expo';
 import { inflateSync } from 'fflate';
-import { compressChunk, type ChunkCompressor, type CompressedChunk } from '@openhoop/core';
+import { compressChunk, setChunkInflater, type ChunkCompressor, type ChunkInflater, type CompressedChunk } from '@openhoop/core';
 
 export interface ChunkCodecModule {
   compress(raw: Uint8Array): Promise<unknown>;
+  /** Missing in an app that is older than its JavaScript. */
+  decompress?(blob: Uint8Array): unknown;
 }
 
 const SHA256_BYTES = 32;
@@ -70,4 +72,33 @@ export function chunkCompressor(module: ChunkCodecModule | null): ChunkCompresso
   };
 }
 
-export const nativeChunkCompressor: ChunkCompressor = chunkCompressor(requireOptionalNativeModule<ChunkCodecModule>('OpenHoopChunkCodec'));
+/** Uses the phone's own inflate and SHA-256 once they give the same result as the JavaScript codec. */
+export function chunkInflater(module: ChunkCodecModule | null): ChunkInflater {
+  let usable: boolean | null = null;
+  const inflate: ChunkInflater = (blob) => {
+    try {
+      const out = splitCompressed(module?.decompress?.(blob));
+      return out === null ? null : { raw: out.blob, sha256: out.sha256 };
+    } catch {
+      return null;
+    }
+  };
+  const matches = (): boolean => {
+    const raw = probe();
+    const { blob, sha256 } = compressChunk(raw);
+    const out = inflate(blob);
+    return out !== null && sameBytes(out.raw, raw) && sameBytes(out.sha256, sha256);
+  };
+  return (blob) => {
+    usable ??= module?.decompress !== undefined && matches();
+    return usable ? inflate(blob) : null;
+  };
+}
+
+const nativeModule = requireOptionalNativeModule<ChunkCodecModule>('OpenHoopChunkCodec');
+
+export const nativeChunkCompressor: ChunkCompressor = chunkCompressor(nativeModule);
+
+export function installNativeInflater(): void {
+  setChunkInflater(chunkInflater(nativeModule));
+}

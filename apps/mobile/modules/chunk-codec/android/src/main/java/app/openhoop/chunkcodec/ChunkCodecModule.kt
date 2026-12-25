@@ -9,6 +9,7 @@ import java.net.URI
 import java.security.MessageDigest
 import java.util.zip.CRC32
 import java.util.zip.Deflater
+import java.util.zip.Inflater
 
 private const val BUFFER_BYTES = 16 * 1024
 private const val SEGMENT_BUFFER_BYTES = 64 * 1024
@@ -85,6 +86,24 @@ private fun deflateRaw(raw: ByteArray): ByteArray {
   }
 }
 
+private fun inflateRaw(blob: ByteArray): ByteArray {
+  val inflater = Inflater(true)
+  try {
+    // With nowrap, zlib asks for one extra byte after the stream.
+    inflater.setInput(blob.copyOf(blob.size + 1))
+    val out = ByteArrayOutputStream(blob.size * 4 + 64)
+    val buffer = ByteArray(SEGMENT_BUFFER_BYTES)
+    while (!inflater.finished()) {
+      val written = inflater.inflate(buffer)
+      check(written > 0 || inflater.finished()) { "The chunk ends before its last block" }
+      out.write(buffer, 0, written)
+    }
+    return out.toByteArray()
+  } finally {
+    inflater.end()
+  }
+}
+
 class ChunkCodecModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("OpenHoopChunkCodec")
@@ -92,6 +111,12 @@ class ChunkCodecModule : Module() {
     // The 32-byte SHA-256 of the input, then the deflated input.
     AsyncFunction("compress") { raw: ByteArray ->
       MessageDigest.getInstance("SHA-256").digest(raw) + deflateRaw(raw)
+    }
+
+    // The 32-byte SHA-256 of the inflated input, then the inflated input.
+    Function("decompress") { blob: ByteArray ->
+      val raw = inflateRaw(blob)
+      MessageDigest.getInstance("SHA-256").digest(raw) + raw
     }
 
     // The CRC-32 of the input continued from `crc`, as 4 little-endian bytes, then the deflated segment.

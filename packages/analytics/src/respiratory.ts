@@ -1,6 +1,6 @@
-import { noItem } from './guards';
+import { itemAt, noItem } from './guards';
+import { numericKernels } from './kernels';
 import { RR_MAX_STEP_MS, cleanRrRelative, inRrRange } from './rr';
-import { dftPowers } from './spectrum';
 import { beatRuns, median, nightGuard, nightSeconds, periodSlices, sortedUnique } from './series';
 import { ALGO, CANDIDATE_ALGO, fail, succeed } from './types';
 import type { Night, Outcome, Sample } from './types';
@@ -43,8 +43,6 @@ interface SpectralTables {
   hann: Float64Array;
   cos: Float64Array;
   sin: Float64Array;
-  power: Float64Array;
-  ys: Float64Array;
   den: number;
 }
 
@@ -76,26 +74,76 @@ function spectralTables(windowS: number, fs: number, loHz: number, hiHz: number,
     hann[m] = 0.5 - 0.5 * Math.cos((2 * Math.PI * m) / (n - 1));
     den += (m - xm) ** 2;
   }
-  const value = { n, count, freqs, hann, cos, sin, power: new Float64Array(count), ys: new Float64Array(n), den };
+  const value = { n, count, freqs, hann, cos, sin, den };
   tables = { key, value };
   return value;
 }
 
-function spectralPeak(
+/** The windows of a night whose spectra are still to be worked out, so all of them go through the kernel together. */
+class PeakBatch {
+  private readonly rows: { row: RespiratoryWindow; ys: Float64Array; bins: number }[] = [];
+  constructor(private readonly tab: SpectralTables) {}
+
+  add(row: RespiratoryWindow, ys: Float64Array, bins: number): void {
+    this.rows.push({ row, ys, bins });
+  }
+
+  /** Calls `found` with the strongest breathing rate of each window that has one. */
+  finish(found: (row: RespiratoryWindow, f: number, fraction: number) => void): void {
+    const { n, count, cos, sin, freqs } = this.tab;
+    const size = this.rows.length;
+    if (size === 0) return;
+    const series = new Float64Array(size * n);
+    this.rows.forEach(({ ys }, r) => series.set(ys, r * n));
+    const powers = new Float64Array(size * count);
+    numericKernels().powers(series, cos, sin, Int32Array.from(this.rows, (r) => r.bins), powers);
+    this.rows.forEach(({ row, bins }, r) => {
+      const peak = strongest(powers.subarray(r * count, (r + 1) * count), freqs, bins);
+      if (peak !== null) found(row, peak.f, peak.fraction);
+    });
+  }
+}
+
+function strongest(power: Float64Array, freqs: Float64Array, bins: number): { f: number; fraction: number } | null {
+  let bestF: number | null = null;
+  let bestP = -1;
+  let total = 0;
+  for (let s = 0; s < bins; s++) {
+    const f = freqs[s];
+    const raw = power[s];
+    if (f === undefined || raw === undefined) throw noItem(s, power.length);
+    const p = raw * f * f;
+    total += p;
+    if (p > bestP) {
+      bestF = f;
+      bestP = p;
+    }
+  }
+  if (bestF === null || !(total > 0)) return null;
+  return { f: bestF, fraction: bestP / total };
+}
+
+/** The frequencies a window with this many beats can show. */
+function binsFor(beats: number, windowS: number, hiHz: number, tab: SpectralTables): number {
+  const top = Math.min(hiHz, (0.5 * beats) / windowS);
+  let bins = 0;
+  while (bins < tab.count && itemAt(tab.freqs, bins) <= top + 1e-9) bins++;
+  return bins;
+}
+
+/** The beat intervals of a window at even steps, without their trend and faded out at both ends. */
+function windowSeries(
   times: readonly number[],
   values: readonly number[],
   from: number,
   to: number,
   start: number,
-  windowS: number,
   fs: number,
-  hiHz: number,
   tab: SpectralTables,
-): { f: number; fraction: number } | null {
+): Float64Array {
   const n = tab.n;
-  const ys = tab.ys;
+  const ys = new Float64Array(n);
   const hann = tab.hann;
-  const len = to - from;
   const lastIdx = to - 2;
   let k = from;
   for (let m = 0; m < n; m++) {
@@ -135,33 +183,7 @@ function spectralPeak(
     if (y === undefined || w === undefined) throw noItem(m, n);
     ys[m] = (y - mean - slope * (m - xm)) * w;
   }
-  const top = Math.min(hiHz, (0.5 * len) / windowS);
-  let bestF: number | null = null;
-  let bestP = -1;
-  let total = 0;
-  let bins = 0;
-  const freqs = tab.freqs;
-  const power = tab.power;
-  while (bins < tab.count) {
-    const f = freqs[bins];
-    if (f === undefined) throw noItem(bins, freqs.length);
-    if (!(f <= top + 1e-9)) break;
-    bins++;
-  }
-  dftPowers(ys, tab.cos, tab.sin, bins, power);
-  for (let s = 0; s < bins; s++) {
-    const f = freqs[s];
-    const raw = power[s];
-    if (f === undefined || raw === undefined) throw noItem(s, power.length);
-    const p = raw * f * f;
-    total += p;
-    if (p > bestP) {
-      bestF = f;
-      bestP = p;
-    }
-  }
-  if (bestF === null || !(total > 0)) return null;
-  return { f: bestF, fraction: bestP / total };
+  return ys;
 }
 
 /** The index of the first time at or after `limit`, looking from `from` on. */
@@ -203,6 +225,7 @@ export function respiratoryWindows(rrMs: number[], options: RespiratoryOptions =
   const out: RespiratoryWindow[] = [];
   const lastTime = times[n - 1];
   const tab = spectralTables(windowS, fs, loHz, hiHz, stepHz);
+  const batch = new PeakBatch(tab);
   const minBeats = Math.max(4, windowS / 3);
   let start = 0;
   let i = 0;
@@ -213,15 +236,15 @@ export function respiratoryWindows(rrMs: number[], options: RespiratoryOptions =
     const beats = j - i;
     const row: RespiratoryWindow = { startS: start, endS: end, beats, breathsPerMin: null, peakFraction: null };
     if (beats >= minBeats) {
-      const peak = spectralPeak(times, rr, i, j, start, windowS, fs, hiHz, tab);
-      if (peak !== null) {
-        row.breathsPerMin = peak.f * 60;
-        row.peakFraction = peak.fraction;
-      }
+      batch.add(row, windowSeries(times, rr, i, j, start, fs, tab), binsFor(beats, windowS, hiHz, tab));
     }
     out.push(row);
     start = end;
   }
+  batch.finish((row, f, fraction) => {
+    row.breathsPerMin = f * 60;
+    row.peakFraction = fraction;
+  });
   return out;
 }
 
@@ -275,6 +298,7 @@ export function respiratoryWindowsV2(
   }
   const out: RespiratoryWindow[] = [];
   const tab = spectralTables(windowS, fs, loHz, hiHz, stepHz);
+  const batch = new PeakBatch(tab);
   const minBeats = Math.max(4, windowS / 3);
   let start = 0;
   let i = 0;
@@ -285,15 +309,15 @@ export function respiratoryWindowsV2(
     const beats = j - i;
     const row: RespiratoryWindow = { startS: start, endS: end, beats, breathsPerMin: null, peakFraction: null };
     if (beats >= minBeats) {
-      const peak = spectralPeak(times, values, i, j, start, windowS, fs, hiHz, tab);
-      if (peak !== null) {
-        row.peakFraction = peak.fraction;
-        if (peak.fraction >= minPeakFraction) row.breathsPerMin = peak.f * 60;
-      }
+      batch.add(row, windowSeries(times, values, i, j, start, fs, tab), binsFor(beats, windowS, hiHz, tab));
     }
     out.push(row);
     start = end;
   }
+  batch.finish((row, f, fraction) => {
+    row.peakFraction = fraction;
+    if (fraction >= minPeakFraction) row.breathsPerMin = f * 60;
+  });
   return out;
 }
 

@@ -328,3 +328,5 @@ export {
   spanProblem,
 } from './plausibility';
 export type { HeartRateProblem, PlausibilityProblem, SetAsideValueReason, SpanProblem } from './plausibility';
+export { JS_KERNELS, setNumericKernels } from './kernels';
+export type { DenseNet, NumericKernels } from './kernels';
