@@ -11,6 +11,7 @@ module.exports = {
   modulePaths: ['<rootDir>/node_modules'],
   setupFilesAfterEnv: ['<rootDir>/jest/equality.js'],
   sandboxInjectedGlobals: injectedGlobals,
+  testSequencer: '<rootDir>/jest/sequencer.mjs',
   // A whole screen can take more than the default 5 s to render on a slow or busy computer.
   testTimeout: 30_000,
 };
