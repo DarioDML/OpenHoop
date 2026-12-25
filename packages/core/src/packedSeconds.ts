@@ -9,15 +9,18 @@ import type { SqlDriver } from './store/types';
  * One row per second across the native bridge costs more than the calculation it feeds, so SQLite packs each hour into one text:
  * three whole numbers a second, followed by that second's beats.
  *
- *   first   2^49 | second of the hour, 12 bits | hr 9 | spo2_raw 9 | source and state 5 | skin_temp_c in hundredths 14
- *   second  aux_temp_dc 11 | steps 18 | chunk_id 24
+ *   first   2^52 | second of the hour, 12 bits | hr 9 | spo2_raw 9 | source and state 5 | skin_temp_c in hundredths 14
+ *   second  aux_temp_dc 11 | steps 17 | chunk_id 24
  *   third   motion_g times 2^42
  *
  * They stay below 2^53, so text carries them exactly. Null is all ones, and 2^47 in the third. SQLite checks for every value that it
  * fits and that unpacking gives the same double back; dividing by 100 or by a power of two gives the same bits there and here.
  * An hour in which one second fails that check is read row by row instead.
+ *
+ * Only a first number reaches 2^52. Beats are the one part that is stored text, so one of them could be that large: it is then taken for a
+ * first number, and either finds a real one where its second or third belongs, or makes one second more than SQLite counted.
  */
-const HEADER = 2 ** 49;
+const HEADER = 2 ** 52;
 const HALF = 2 ** 28;
 const CHUNK = 2 ** 24;
 const MOTION = 2 ** 42;
@@ -26,7 +29,7 @@ const HR_NULL = 0x1ff;
 const SPO2_NULL = 0x1ff;
 const SKIN_NULL = 0x3fff;
 const AUX_NULL = 0x7ff;
-const STEPS_NULL = 0x3ffff;
+const STEPS_NULL = 0x1ffff;
 const CHUNK_NULL = 0xffffff;
 
 const STATES = ['WAKE', 'STILL', 'SLEEP', 'UP', null] as const;
@@ -39,15 +42,15 @@ const FITS = [
   'hr = (hr & 255)',
   'spo2_raw = (spo2_raw & 255)',
   'aux_temp_dc = (aux_temp_dc & 1023)',
-  'steps = (steps & 131071)',
+  'steps = (steps & 65535)',
   'chunk_id = (chunk_id & 8388607)',
   `skin_temp_c = (${HUNDREDTHS} & 8191) / 100.0`,
   `motion_g = (${SCALED} & ${MOTION_NULL - 1}) / ${MOTION}.0`,
 ].join(' AND ');
 const SOURCE = "CASE source WHEN 'history' THEN 0 WHEN 'live' THEN 8 WHEN 'hrm' THEN 16 END";
 const STATE = "CASE state WHEN 'SLEEP' THEN 2 WHEN 'WAKE' THEN 0 WHEN 'STILL' THEN 1 WHEN 'UP' THEN 3 ELSE CASE WHEN state IS NULL THEN 4 END END";
-const FIRST = `((((4096 + t - h) << 9 | ifnull(hr, ${HR_NULL})) << 9 | ifnull(spo2_raw, ${SPO2_NULL})) << 5 | (${SOURCE}) + (${STATE})) << 14 | ifnull(${HUNDREDTHS}, ${SKIN_NULL})`;
-const SECOND = `(ifnull(aux_temp_dc, ${AUX_NULL}) << 18 | ifnull(steps, ${STEPS_NULL})) << 24 | ifnull(chunk_id, ${CHUNK_NULL})`;
+const FIRST = `((((32768 + t - h) << 9 | ifnull(hr, ${HR_NULL})) << 9 | ifnull(spo2_raw, ${SPO2_NULL})) << 5 | (${SOURCE}) + (${STATE})) << 14 | ifnull(${HUNDREDTHS}, ${SKIN_NULL})`;
+const SECOND = `(ifnull(aux_temp_dc, ${AUX_NULL}) << 17 | ifnull(steps, ${STEPS_NULL})) << 24 | ifnull(chunk_id, ${CHUNK_NULL})`;
 const THIRD = `ifnull(${SCALED}, ${MOTION_NULL})`;
 const SECONDS = `(${FIRST}) || ',' || (${SECOND}) || ',' || (${THIRD}) || CASE rr WHEN '' THEN '' ELSE ',' || rr END`;
 
@@ -97,7 +100,7 @@ function unpackHour(start: number, seconds: string | number): Block | null {
     const first = cells[i];
     const second = cells[i + 1];
     const third = cells[i + 2];
-    if (typeof first !== 'number' || typeof second !== 'number' || typeof third !== 'number' || first < HEADER) return null;
+    if (typeof first !== 'number' || typeof second !== 'number' || typeof third !== 'number' || first < HEADER || second >= HEADER || third >= HEADER) return null;
     i += 3;
     const rr: number[] = [];
     while (i < length) {
@@ -127,7 +130,7 @@ function unpackHour(start: number, seconds: string | number): Block | null {
     const skin = low & SKIN_NULL;
     const rest = Math.floor(second / CHUNK);
     const chunk = second - rest * CHUNK;
-    const aux = rest >> 18;
+    const aux = rest >> 17;
     const steps = rest & STEPS_NULL;
     samples.push({
       t: start + t,

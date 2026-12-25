@@ -157,7 +157,7 @@ describe('packed seconds', () => {
     ['beats with a leading zero', { rr: '0812' }],
     ['a beat of minus zero', { rr: '-0' }],
     ['a beat of zero', { rr: '0' }],
-    ['beats that look like a second of their own', { rr: '562949953421312,1,1' }],
+    ['beats that look like a second of their own', { rr: '4503599627370496,1,1' }],
     ['beats with brackets', { rr: '812],[790' }],
     ['a list inside the beats', { rr: '812,[1]' }],
     ['an endless beat', { rr: '1e999' }],
@@ -171,6 +171,19 @@ describe('packed seconds', () => {
       expect(b.slow()).toBe(1);
     });
   }
+
+  it('never takes a beat for the start of a second', async () => {
+    for (const header of [2 ** 49, 2 ** 52]) {
+      const secondOne = String(header + 2 ** 37);
+      for (const rr of [String(header), secondOne, `812,${secondOne}`, `${secondOne},812`, `${secondOne},812,790`, `${secondOne},${secondOne},${secondOne}`, `${secondOne},812,790,${secondOne}`, `${header / 1e3}e3`]) {
+        for (const source of ['history', 'live']) {
+          const b = await bench();
+          await b.put({ source, rr }, { t: START + 1 }, { t: START + 2, aux_temp_dc: null, steps: null }, { t: START + 3 });
+          await same(b);
+        }
+      }
+    }
+  });
 
   it('leaves a number past 2^53 to the driver, as before', async () => {
     const b = await bench();
@@ -194,7 +207,7 @@ describe('packed seconds', () => {
   it('holds every hundredth, every tenth and every heart rate', async () => {
     const b = await bench();
     const rows: Partial<Row>[] = [];
-    for (let i = 0; i < 8_192; i++) rows.push({ t: START + i, skin_temp_c: i / 100, aux_temp_dc: i % 1_024, hr: i % 256, spo2_raw: (i >> 3) % 256, steps: i * 16, chunk_id: i * 1_023 });
+    for (let i = 0; i < 8_192; i++) rows.push({ t: START + i, skin_temp_c: i / 100, aux_temp_dc: i % 1_024, hr: i % 256, spo2_raw: (i >> 3) % 256, steps: i * 8, chunk_id: i * 1_023 });
     await b.driver.transaction(async (tx) => {
       for (const part of rows) {
         const r = { ...PLAIN, ...part };
