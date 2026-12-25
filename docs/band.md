@@ -59,7 +59,8 @@ What a locked band does:
 
 ### From a computer
 
-- The band keeps one bond only. To pair it with another computer or phone, put it in pairing mode again; the old pairing then no longer works, so remove it there.
+- You need this repository, [Node](building.md), and Bluetooth on the computer. Clone it, run `npm install` once in the main folder, then run `npm run openhoop -- triage`. It prints the firmware, the lock flag, the certificate time left and whether the band releases data, and writes nothing to the band's stored readings.
+- The band keeps one bond only. To pair it with another computer or phone, put it in pairing mode again; the old pairing then no longer works, so remove it there. `triage` bonds the band to this computer, so a band you also use with the phone app has to be paired again on the phone afterwards.
 - On macOS the band must be in pairing mode before the first connection: tap it repeatedly until the blue LED flashes. This comes from the owner-supplied specification of 2026-12-14; OpenHoop has not been tried on a Mac yet.
 - Windows and macOS usually settle on an ATT MTU of about 185 bytes (same source). A notification then carries fewer bytes than on a phone, so one frame arrives in several pieces. OpenHoop puts frames together from pieces of any size, but a full history takes longer.
 - `triage` reads the standard Device Information Service (`0x180A`: firmware, serial number, model) in its third step, before it bonds. A value the band does not give counts as unknown and does not stop the run.
