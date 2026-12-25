@@ -4,7 +4,7 @@ import {
   consoleLineReasons,
   duplicateKey,
   emptyRemovalCounts,
-  identityReason,
+  identityFilter,
   timeChunkFrames,
   type DayFrame,
   type RemovalCounts,
@@ -125,6 +125,7 @@ export async function collectBandDayFrames(
   known: readonly string[],
   removed: RemovalCounts,
 ): Promise<DayFrame[]> {
+  const reasonFor = identityFilter(known);
   const consoleFrames: TimedFrame[] = [];
   const candidates: Candidate[] = [];
   for (const chunkId of await chunkIdsIn(store.driver, band)) {
@@ -151,7 +152,7 @@ export async function collectBandDayFrames(
         removed.beforeOwner += 1;
         continue;
       }
-      const reason = identityReason(entry.frame, entry.packet, known);
+      const reason = reasonFor(entry.frame, entry.packet);
       candidates.push({ frame: entry.frame, t: entry.t, reason, console: isConsole ? entry : null });
     }
   }

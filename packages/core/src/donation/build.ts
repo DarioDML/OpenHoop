@@ -1,8 +1,9 @@
-import { Deflate, Zip, ZipDeflate, strToU8 } from 'fflate';
+import { Zip, ZipDeflate, strToU8 } from 'fflate';
 
 import type { BandModel, DeviceRow, Store } from '../store/types';
 import { collectBandDayFrames, listDonationDays, type DonationBandDay } from './days';
-import { REMOVAL_REASONS, emptyRemovalCounts, frameHex, knownIdentityValues, type DayFrame, type RemovalCounts } from './frames';
+import { REMOVAL_REASONS, emptyRemovalCounts, knownIdentityValues, type DayFrame, type RemovalCounts } from './frames';
+import { FramesEntry, frameLines } from './framesEntry';
 import {
   DONATION_FORMAT,
   DONATION_LICENCE,
@@ -19,6 +20,8 @@ const CODE_LENGTH = 8;
 const LINE_BATCH = 1_000;
 const MAX_RETRIES = 2;
 const LEVEL = 6;
+/** Compressed frames that may wait in memory for their part to be written; about one full part. */
+const DRAFTS_LIMIT_BYTES = PART_LIMIT_BYTES;
 const PART_FILES = ['frames.jsonl', ...DONATION_TABLE_FILES, 'MANIFEST.json', 'README.txt'];
 
 export class DonationAbortedError extends Error {
@@ -127,26 +130,134 @@ interface BandSet {
   days: MeasuredDay[];
 }
 
-function frameLine(frame: DayFrame): string {
-  return `{"hex":"${frameHex(frame.frame)}"}\n`;
-}
-
 function nextTurn(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-async function compressedSize(frames: readonly DayFrame[], checkAbort: () => void): Promise<number> {
-  let size = 0;
-  const deflate = new Deflate({ level: LEVEL }, (chunk) => {
-    size += chunk.length;
-  });
+class FrameStats {
+  readonly types: Record<string, number> = {};
+  count = 0;
+  first: number | null = null;
+  last: number | null = null;
+
+  add(frames: readonly DayFrame[]): void {
+    for (const { frame, t } of frames) {
+      const type = String(frame[8] ?? 0);
+      this.types[type] = (this.types[type] ?? 0) + 1;
+      this.first = this.first === null ? t : Math.min(this.first, t);
+      this.last = this.last === null ? t : Math.max(this.last, t);
+    }
+    this.count += frames.length;
+  }
+}
+
+async function pushFrames(entries: readonly FramesEntry[], frames: readonly DayFrame[], checkAbort: () => void, pushed?: () => Promise<void>): Promise<void> {
   for (let offset = 0; offset < frames.length; offset += LINE_BATCH) {
     await nextTurn();
     checkAbort();
-    deflate.push(strToU8(frames.slice(offset, offset + LINE_BATCH).map(frameLine).join('')));
+    const lines = frameLines(frames, offset, offset + LINE_BATCH);
+    for (const entry of entries) entry.push(lines);
+    await pushed?.();
   }
-  deflate.push(new Uint8Array(0), true);
-  return size;
+}
+
+interface DraftDay {
+  day: MeasuredDay;
+  chunks: Uint8Array<ArrayBuffer>[];
+}
+
+/** The frames of a part, compressed while its days were measured. */
+interface PartDraft {
+  days: DraftDay[];
+  entry: FramesEntry;
+  stats: FrameStats;
+  removed: RemovalCounts;
+  bytes: number;
+}
+
+/**
+ * Measures days and compresses the parts they will most likely end up in along the way, so that writing those needs no
+ * second pass. `planParts` still decides: a draft only counts when it holds exactly the days of a planned part.
+ */
+class Drafts {
+  private readonly open = new Map<number, PartDraft>();
+  private readonly byFirstDay = new Map<MeasuredDay, PartDraft>();
+  private readonly undrafted = new Set<number>();
+  private held = 0;
+
+  constructor(
+    private readonly budget: number,
+    private readonly checkAbort: () => void,
+  ) {}
+
+  async measure(band: DonationBandDay, official: boolean, frames: readonly DayFrame[], removed: RemovalCounts): Promise<MeasuredDay> {
+    const current = this.open.get(band.deviceId);
+    const alone = new FramesEntry();
+    if (this.undrafted.has(band.deviceId)) {
+      await pushFrames([alone], frames, this.checkAbort, async () => void alone.take());
+      return { band, official, bytes: alone.finishedSize() };
+    }
+    if (current === undefined) {
+      await pushFrames([alone], frames, this.checkAbort);
+      const day = { band, official, bytes: alone.finishedSize() };
+      this.start(day, alone, frames, removed);
+      return day;
+    }
+    const joined = new FramesEntry(current.entry);
+    await pushFrames([alone, joined], frames, this.checkAbort);
+    const day = { band, official, bytes: alone.finishedSize() };
+    if (current.bytes + day.bytes > this.budget) this.start(day, alone, frames, removed);
+    else {
+      current.entry = joined;
+      this.append(current, day, frames, removed);
+    }
+    return day;
+  }
+
+  private start(day: MeasuredDay, entry: FramesEntry, frames: readonly DayFrame[], removed: RemovalCounts): void {
+    const { deviceId } = day.band;
+    if (day.bytes > this.budget) {
+      this.open.delete(deviceId);
+      this.undrafted.add(deviceId);
+      return;
+    }
+    const draft: PartDraft = { days: [], entry, stats: new FrameStats(), removed: emptyRemovalCounts(), bytes: 0 };
+    this.open.set(deviceId, draft);
+    this.byFirstDay.set(day, draft);
+    this.append(draft, day, frames, removed);
+  }
+
+  private append(draft: PartDraft, day: MeasuredDay, frames: readonly DayFrame[], removed: RemovalCounts): void {
+    const chunks = draft.entry.take();
+    draft.days.push({ day, chunks });
+    draft.bytes += day.bytes;
+    draft.stats.add(frames);
+    addCounts(draft.removed, removed);
+    this.held += chunks.reduce((n, chunk) => n + chunk.length, 0);
+    if (this.held > DRAFTS_LIMIT_BYTES) this.drop(draft, day.band.deviceId);
+  }
+
+  private drop(draft: PartDraft, deviceId: number): void {
+    for (const { chunks } of draft.days) this.held -= chunks.reduce((n, chunk) => n + chunk.length, 0);
+    for (const [first, kept] of this.byFirstDay) if (kept === draft) this.byFirstDay.delete(first);
+    this.open.delete(deviceId);
+    this.undrafted.add(deviceId);
+  }
+
+  /** Hands over the draft of this part, if there is one; it is not kept, so its memory goes as it is written. */
+  take(pieces: readonly Piece[]): PartDraft | null {
+    const first = pieces[0]?.day;
+    const draft = first === undefined ? undefined : this.byFirstDay.get(first);
+    if (first === undefined || draft === undefined) return null;
+    this.byFirstDay.delete(first);
+    const same = draft.days.length === pieces.length && pieces.every((piece, i) => piece.count === 1 && piece.day === draft.days[i]?.day);
+    return same ? draft : null;
+  }
+
+  clear(): void {
+    this.byFirstDay.clear();
+    this.open.clear();
+  }
 }
 
 function planParts(days: readonly MeasuredDay[], budget: number): Piece[][] {
@@ -195,6 +306,8 @@ export async function buildDonation(input: BuildDonationInput): Promise<Donation
   const wanted = new Set(input.days);
   const chosen = (await listDonationDays(store, input.nowS)).filter((d) => wanted.has(d.day)).reverse();
 
+  let budget = limit - partMargin(limit);
+  const drafts = new Drafts(budget, checkAbort);
   const bandDays = new Map<number, MeasuredDay[]>();
   const total = chosen.reduce((n, d) => n + d.bands.length, 0);
   let measured = 0;
@@ -203,14 +316,14 @@ export async function buildDonation(input: BuildDonationInput): Promise<Donation
     for (const band of day.bands) {
       checkAbort();
       const owner = deviceById.get(band.deviceId)?.ownerSince ?? null;
-      const frames = await collectBandDayFrames(store, band, owner, known, emptyRemovalCounts());
+      const dayRemoved = emptyRemovalCounts();
+      const frames = await collectBandDayFrames(store, band, owner, known, dayRemoved);
       measured += 1;
       input.onProgress?.({ phase: 'measure', done: measured, total });
       if (frames.length === 0) continue;
       withFrames.add(day.day);
-      const bytes = await compressedSize(frames, checkAbort);
       const list = bandDays.get(band.deviceId) ?? [];
-      list.push({ band, official: day.official, bytes });
+      list.push(await drafts.measure(band, day.official, frames, dayRemoved));
       bandDays.set(band.deviceId, list);
     }
   }
@@ -233,13 +346,12 @@ export async function buildDonation(input: BuildDonationInput): Promise<Donation
       return { device, bandIndex, days };
     });
 
-  let budget = limit - partMargin(limit);
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
     if (budget <= 0) break;
     const opened: PartSink[] = [];
     const removed = emptyRemovalCounts();
     try {
-      const parts = await writeAll(input, sets, budget, limit, known, removed, opened, checkAbort);
+      const parts = await writeAll(input, sets, budget, limit, known, removed, opened, checkAbort, drafts);
       checkAbort();
       return {
         code: input.code,
@@ -257,6 +369,7 @@ export async function buildDonation(input: BuildDonationInput): Promise<Donation
       await Promise.allSettled(opened.map((sink) => sink.discard()));
       if (signal?.aborted === true) throw new DonationAbortedError();
       if (!(error instanceof PartOverLimit)) throw error;
+      drafts.clear();
       budget -= error.overBy + partMargin(limit);
     }
   }
@@ -272,6 +385,7 @@ async function writeAll(
   removed: RemovalCounts,
   opened: PartSink[],
   checkAbort: () => void,
+  drafts: Drafts,
 ): Promise<DonationPart[]> {
   const plans = sets.map((set) => ({ set, parts: planParts(set.days, budget) }));
   const totalPieces = plans.reduce((n, p) => n + p.parts.reduce((m, part) => m + part.length, 0), 0);
@@ -280,7 +394,7 @@ async function writeAll(
   const out: DonationPart[] = [];
   for (const { set, parts } of plans) {
     for (const [i, pieces] of parts.entries()) {
-      const part = await writePart(input, set, pieces, i + 1, parts.length, known, removed, opened, checkAbort, progress, cache);
+      const part = await writePart(input, set, pieces, i + 1, parts.length, known, removed, opened, checkAbort, progress, cache, drafts.take(pieces));
       if (part.bytes > limit) throw new PartOverLimit(part.bytes - limit);
       out.push(part);
     }
@@ -300,6 +414,7 @@ async function writePart(
   checkAbort: () => void,
   progress: { done: number; total: number },
   cache: DayCache,
+  draft: PartDraft | null,
 ): Promise<DonationPart> {
   checkAbort();
   const { device } = set;
@@ -324,42 +439,39 @@ async function writePart(
     await drain();
   };
 
-  const framesEntry = new ZipDeflate('frames.jsonl', { level: LEVEL });
+  const framesEntry = draft?.entry ?? new FramesEntry();
   zip.add(framesEntry);
-  const partRemoved = emptyRemovalCounts();
-  const frameTypes: Record<string, number> = {};
-  let frameCount = 0;
-  let first: number | null = null;
-  let last: number | null = null;
-  for (const piece of pieces) {
+  const writeFrames = async (chunks: Uint8Array<ArrayBuffer>[], final = false): Promise<void> => {
+    for (const [i, chunk] of chunks.entries()) framesEntry.ondata?.(null, chunk, final && i === chunks.length - 1);
+    await drain();
+  };
+  const partRemoved = draft?.removed ?? emptyRemovalCounts();
+  const stats = draft?.stats ?? new FrameStats();
+  for (const [i, piece] of pieces.entries()) {
     checkAbort();
-    if (cache.day !== piece.day) {
-      cache.frames = await collectBandDayFrames(input.store, piece.day.band, device.ownerSince, known, partRemoved);
-      cache.day = piece.day;
-    }
-    const all = cache.frames;
-    const from = Math.floor((piece.index * all.length) / piece.count);
-    const to = Math.floor(((piece.index + 1) * all.length) / piece.count);
-    const frames = all.slice(from, to);
-    for (let offset = 0; offset < frames.length; offset += LINE_BATCH) {
+    if (draft !== null) {
       await nextTurn();
       checkAbort();
-      const batch = frames.slice(offset, offset + LINE_BATCH);
-      for (const frame of batch) {
-        const type = String(frame.frame[8] ?? 0);
-        frameTypes[type] = (frameTypes[type] ?? 0) + 1;
-        first = first === null ? frame.t : Math.min(first, frame.t);
-        last = last === null ? frame.t : Math.max(last, frame.t);
+      await writeFrames(draft.days[i]?.chunks.splice(0) ?? []);
+    } else {
+      if (cache.day !== piece.day) {
+        cache.day = null;
+        cache.frames = [];
+        cache.frames = await collectBandDayFrames(input.store, piece.day.band, device.ownerSince, known, partRemoved);
+        cache.day = piece.day;
       }
-      frameCount += batch.length;
-      framesEntry.push(strToU8(batch.map(frameLine).join('')));
-      await drain();
+      const all = cache.frames;
+      const from = Math.floor((piece.index * all.length) / piece.count);
+      const to = Math.floor(((piece.index + 1) * all.length) / piece.count);
+      const frames = all.slice(from, to);
+      await pushFrames([framesEntry], frames, checkAbort, () => writeFrames(framesEntry.take()));
+      stats.add(frames);
     }
     progress.done += 1;
     input.onProgress?.({ phase: 'write', done: progress.done, total: progress.total });
   }
-  framesEntry.push(new Uint8Array(0), true);
-  await drain();
+  framesEntry.finish();
+  await writeFrames(framesEntry.take(), true);
   addCounts(removed, partRemoved);
 
   const windowsByDay = new Map<string, DonationWindow>();
@@ -383,9 +495,9 @@ async function writePart(
     band_model: modelLabel(device.model),
     firmware: device.firmware ?? 'unknown',
     licence: DONATION_LICENCE,
-    frames: frameCount,
-    frame_types: frameTypes,
-    record_time_span_utc: first === null || last === null ? null : [isoTime(first), isoTime(last)],
+    frames: stats.count,
+    frame_types: stats.types,
+    record_time_span_utc: stats.first === null || stats.last === null ? null : [isoTime(stats.first), isoTime(stats.last)],
     days: manifestDays,
     whoop_export_files: [...OFFICIAL_FILES],
     files: PART_FILES,
