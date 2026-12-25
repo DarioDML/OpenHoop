@@ -46,6 +46,7 @@ interface Stopped {
   code: number | null;
   signal: NodeJS.Signals | null;
   stderr: string;
+  closedEarly: boolean;
 }
 
 /** Starts the real program and closes its stdout after the first chunk, as `| head` does. */
@@ -56,13 +57,17 @@ function cliClosedEarly(...args: string[]): Promise<Stopped> {
       env: { ...process.env, NO_COLOR: '1' },
     });
     let stderr = '';
+    let closedEarly = false;
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', (chunk: string) => {
       stderr += chunk;
     });
-    child.stdout.once('data', () => child.stdout.destroy());
+    child.stdout.once('data', () => {
+      closedEarly = true;
+      child.stdout.destroy();
+    });
     child.on('error', reject);
-    child.on('close', (code, signal) => resolveRun({ code, signal, stderr }));
+    child.on('close', (code, signal) => resolveRun({ code, signal, stderr, closedEarly }));
   });
 }
 
@@ -86,6 +91,7 @@ describe.concurrent('a reader that stops early', () => {
     ['--json', ['--json']],
   ])('ends quietly with %s output', async (_label, extra) => {
     const run = await cliClosedEarly('decode', frames, ...extra);
+    expect(run.closedEarly).toBe(true);
     expect(run.signal).toBeNull();
     expect(run.code).toBe(0);
     expect(run.stderr).not.toContain('EPIPE');
@@ -96,7 +102,9 @@ describe.concurrent('a reader that stops early', () => {
     const started = Date.now();
     const run = await cliClosedEarly('live', '--sim', '--seconds', '120', '--db', join(dir, 'live.db'));
     expect(Date.now() - started).toBeLessThan(60_000);
+    expect(run.closedEarly).toBe(true);
     expect(run.signal).toBeNull();
     expect(run.stderr).not.toContain('EPIPE');
+    expect(run.stderr).not.toContain('error:');
   }, 90_000);
 });
