@@ -1,6 +1,6 @@
 # Changelog
 
-What changed for the people who use OpenHoop. Each version has up to three parts: **New**, **Better numbers** (a value is computed differently, and why) and **Fixes**. Stored days are recomputed when a calculation changes.
+What changed for the people who use OpenHoop. Each version has up to four parts: **New**, **Better numbers** (a value is computed differently, and why), **Faster** and **Fixes**. Stored days are recomputed when a calculation changes.
 
 ## 0.6.0 (2026-12-25)
 
@@ -29,6 +29,15 @@ Several calculations changed, so OpenHoop works your stored days out again once 
 - **Missing seconds and hours:** beats on both sides of a gap are no longer joined, which made the breathing rate and HRV too high when seconds were missing. Hours without readings no longer count as worn.
 - **Old days stay in their own time zone:** after a trip or a clock change, past nights could move to another date, count twice or turn into naps. Each day now keeps the time zone it was lived in, and sleep consistency compares local clock times.
 
+### Faster
+
+This is the work from the 0.5.2 beta. Except for the first point, the speeds were measured on a computer, before the other changes in 0.6.0. An iPhone was not measured.
+
+- **Lighter live workouts:** a live strength workout uses 9 times less processor time in the app's script, and OpenHoop takes about 15 to 23 MB less memory, measured on an emulated Android phone.
+- **Quicker first load and sync:** loading 20 days for the first time is about 1.5 times as fast, and handling an 8-hour sync about 1.4 times. The band still sends its data at its own pace.
+- **Quicker calculations:** the same day is worked out 1.3 to 1.5 times as fast, with the same results. The new sleep stages take some of that back.
+- **Less work at startup:** OpenHoop asks its database half as many questions when it opens, and Looking back loads a year of routes in one go.
+
 ### Fixes
 
 - **Live heart rate comes back by itself:** after a lost link or a sync it starts again, also during a workout, and the screen says "Waiting for the band…" until then.
@@ -39,7 +48,6 @@ Several calculations changed, so OpenHoop works your stored days out again once 
 - **Delete all data is fast and complete:** with a long history it could take hours. It now also waits for syncs and imports that are still writing.
 - **Stricter checks on what comes in:** the CSV files in an export zip you import are checked for damage, a link from a website or another app can no longer start a workout or a recording, and a downloaded update or add-on is checked for its signature before Android's installer opens.
 - **Bluetooth closes properly:** a lost link no longer makes a sync wait for nothing or keeps the band out of reach. On Android the fast connection is used only when needed.
-- **Faster and lighter:** on an emulated Android phone, a live strength workout used 9 times less processor time in the app's script, and OpenHoop took about 15 to 23 MB less memory. The same calculations run about 1.3 to 1.5 times as fast, measured on a computer; the new sleep stages take some of that back. The speed on an iPhone was not measured.
 - **Command line:** `openhoop` ends quietly when the program reading its output stops, for example with `| head`. Thanks to mahabub407 for this fix.
 
 ## 0.5.2 (2026-12-16)
