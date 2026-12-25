@@ -57,7 +57,8 @@ describe('checkedKernels', () => {
   });
 
   it('stays in JavaScript when the native code gives 0 for -0', () => {
-    const good = working([]);
+    const calls: string[] = [];
+    const good = working(calls);
     const off: NumericKernelsModule = {
       ...good,
       logits: (...args) => {
@@ -69,6 +70,11 @@ describe('checkedKernels', () => {
       },
     };
     expect(logitsOf(off)).toEqual(EXPECTED);
+    const kernels = checkedKernels(off);
+    kernels.logits(NET, 0.001, INPUTS, new Float64Array(8));
+    const afterCheck = calls.length;
+    kernels.logits(NET, 0.001, INPUTS, new Float64Array(8));
+    expect(calls).toHaveLength(afterCheck);
   });
 
   it('works out a call in JavaScript when the native code throws on it', () => {

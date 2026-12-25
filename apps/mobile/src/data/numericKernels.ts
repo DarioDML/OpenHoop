@@ -37,7 +37,22 @@ export function sameValues(a: Float64Array, b: Float64Array): boolean {
   return a.length === b.length && a.every((v, i) => Object.is(v, b[i]));
 }
 
+/** Nothing gets through the hidden layer, so every output is -0: random values hardly ever give one. */
+const NEGATIVE_ZERO_NET: DenseNet = {
+  hiddenW: new Float64Array(PROBE_HIDDEN * PROBE_INPUTS),
+  hiddenBias: new Float64Array(PROBE_HIDDEN).fill(-1),
+  outputW: new Float64Array(PROBE_HIDDEN * 4).fill(-1),
+  outputBias: new Float64Array(4).fill(-0),
+};
+
+function keepsNegativeZero(native: NumericKernels): boolean {
+  const out = new Float64Array(4);
+  native.logits(NEGATIVE_ZERO_NET, 0.001, new Float64Array(PROBE_INPUTS), out);
+  return sameValues(out, new Float64Array(4).fill(-0));
+}
+
 function matches(native: NumericKernels): boolean {
+  if (!keepsNegativeZero(native)) return false;
   for (const edges of [false, true]) {
     const values = randomValues(edges ? 2 : 1);
     const net: DenseNet = {

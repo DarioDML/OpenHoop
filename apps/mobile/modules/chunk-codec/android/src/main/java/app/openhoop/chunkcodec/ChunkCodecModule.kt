@@ -98,6 +98,8 @@ private fun inflateRaw(blob: ByteArray): ByteArray {
       check(written > 0 || inflater.finished()) { "The chunk ends before its last block" }
       out.write(buffer, 0, written)
     }
+    // A stream that needed the extra byte had lost its own last one.
+    check(inflater.remaining > 0) { "The chunk ends before its last block" }
     return out.toByteArray()
   } finally {
     inflater.end()
