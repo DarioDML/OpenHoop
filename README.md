@@ -42,7 +42,8 @@ The app from its first day to its year story. Screens from the demo band, with i
 | WHOOP 5.0 | On the one we tried, pairing, live heart rate, battery and a full history sync worked; later it stopped giving history. **More reports wanted** |
 | A band whose certificate has run out | Live heart rate only, no history. [Why](docs/band.md#the-data-lock) |
 | Other 5.0 and MG firmware | Not tried. **Reports wanted** |
-| WHOOP 4.0 and older | Not supported |
+| WHOOP 4.0 | Not supported yet. **[Help wanted](https://github.com/DarioDML/OpenHoop/issues/359)** from somebody who has one |
+| WHOOP 3.0 and older | Not supported |
 | Android 8.0 or later | Used every day on one phone. **Other phones wanted** |
 | iPhone, iOS 16.4 or later | Pairing and syncing with the app open work on one real iPhone; background sync is still being tested. **Reports wanted** |
 | Laptop command line | Windows. **macOS and Linux wanted**: not tried with a real band |

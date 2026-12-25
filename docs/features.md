@@ -93,7 +93,7 @@ English and Dutch.
 
 ## Known limits
 
-- **Two bands so far.** Used with one MG on firmware 50.43.2.0 and one WHOOP 5.0, on one Android phone. WHOOP 4.0 and other devices are not supported.
+- **Two bands so far.** Used with one MG on firmware 50.43.2.0 and one WHOOP 5.0, on one Android phone. Other devices are not supported; for the WHOOP 4.0, [help is wanted](https://github.com/DarioDML/OpenHoop/issues/359).
 - **The data lock.** A band on firmware 50.43 or later is reported to give its history only while its vendor certificate lasts. OpenHoop cannot change that. See [The band](band.md#the-data-lock).
 - **Background sync.** On Android the band syncs about every two hours when Android allows it, and when you open the app; Samsung and other phones can delay it. On iPhone it is still being tested: OpenHoop asks iOS for a Bluetooth connection to the band about two hours after the last sync, and iOS wakes the app when the band answers, so it also syncs soon after the band comes back into reach. Now and then iOS also runs the app by itself, which puts that request back if it got lost. Swiping OpenHoop away in the app switcher stops both until you open the app again, and after a phone restart a sync may wait until the app has been opened once.
 - **A forgotten passphrase cannot be recovered.** A restore replaces what is on the phone, and days synced after the copy was made are lost.
