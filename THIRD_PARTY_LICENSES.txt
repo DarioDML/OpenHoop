@@ -182,7 +182,7 @@ Packages (836): name and version | licence as declared | used by | licence texts
 @jridgewell/source-map 0.3.11 | MIT | app | [29]
 @jridgewell/sourcemap-codec 1.6.0 | MIT | app | [29]
 @jridgewell/trace-mapping 0.3.31 | MIT | app | [29]
-@noble/hashes 2.5.0 | MIT | packages and command line (direct) | [31]
+@noble/hashes 2.5.1 | MIT | packages and command line (direct) | [31]
 @noxcturnal/noxcturnal-darwin-arm64 0.2.2 | MIT | app | text not collected (one operating system only)
 @noxcturnal/noxcturnal-darwin-x64 0.2.2 | MIT | app | text not collected (one operating system only)
 @noxcturnal/noxcturnal-linux-arm64-gnu 0.2.2 | MIT | app | text not collected (one operating system only)
