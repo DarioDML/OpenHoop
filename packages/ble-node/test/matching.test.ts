@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GATT } from '@openhoop/protocol';
+import { GATT, WHOOP4_SERVICE } from '@openhoop/protocol';
 import { interpretPairingError, isBandAdvertisement, normalizeUuid, sameUuid } from '../src/matching';
 
 describe('normalizeUuid', () => {
@@ -32,6 +32,10 @@ describe('isBandAdvertisement', () => {
   it('accepts the custom service in any notation', () => {
     expect(isBandAdvertisement({ localName: '', serviceUuids: ['fd4b0001cce1403393ce002d5875f58a'] })).toBe(true);
     expect(isBandAdvertisement({ serviceUuids: ['180d', GATT.service.toUpperCase()] })).toBe(true);
+  });
+
+  it('accepts the service of the 4.0, so that such a band can be named instead of not found', () => {
+    expect(isBandAdvertisement({ serviceUuids: [WHOOP4_SERVICE] })).toBe(true);
   });
 
   it('accepts names that start with WHOOP', () => {

@@ -1,6 +1,7 @@
 export * from './bytes';
 export * from './crc';
 export * from './framing';
+export * from './whoop4Framing';
 export * from './commands';
 export * from './gatt';
 export * from './firmware';

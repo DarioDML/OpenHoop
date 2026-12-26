@@ -8,7 +8,7 @@ import { UsageError } from '../args';
 import type { Command, CommandResult } from '../command';
 import type { Context } from '../context';
 import { modelFromText } from '../devices';
-import { bondWithGuidance, openSession, pickBand, registerDevice, scanForBands } from '../flows';
+import { WHOOP4_EXPLANATION, WHOOP4_NEXT_COMMAND, bondWithGuidance, isWhoop4, openSession, pickBand, registerDevice, scanForBands } from '../flows';
 import { errorMessage, formatDuration, formatIso, timestampForFile } from '../format';
 
 const SECONDS_PER_PAGE = 13.6;
@@ -50,7 +50,7 @@ interface SessionSummary {
 }
 
 type Verdict = {
-  label: 'OPEN' | 'LOCKED' | 'LOCK NOT INITIALISED' | 'NO DATA';
+  label: 'OPEN' | 'LOCKED' | 'LOCK NOT INITIALISED' | 'NO DATA' | 'NOT SUPPORTED';
   line: string;
   explanation: string;
   nextCommand: string;
@@ -253,6 +253,14 @@ export function buildVerdict(
   return { label: 'NO DATA', line: withClock(`NO DATA: ${explanation} Next: ${nextCommand}`), explanation, nextCommand, clock };
 }
 
+const WHOOP4_VERDICT: Verdict = {
+  label: 'NOT SUPPORTED',
+  line: `NOT SUPPORTED: ${WHOOP4_EXPLANATION} Its live heart rate may already work. Next: ${WHOOP4_NEXT_COMMAND}`,
+  explanation: WHOOP4_EXPLANATION,
+  nextCommand: WHOOP4_NEXT_COMMAND,
+  clock: null,
+};
+
 function outputPath(requested: string | undefined, now: Date): string {
   if (requested !== undefined) {
     if (requested.length === 0 || requested.includes('\0')) throw new UsageError('--out needs a file path');
@@ -339,10 +347,18 @@ async function run(ctx: Context): Promise<CommandResult> {
     }
   }
 
+  // A band whose services stay unknown may be a 4.0, so it is not paired.
+  const services = !link.up ? null : steps.gatt.status === 'ok' ? steps.gatt.services : await transport.services().catch(() => null);
+  const whoop4 = services !== null && isWhoop4(services);
+
   const held: { session: Session | null } = { session: null };
   if (!link.up) {
     steps.bond = skipped('not connected');
     steps.session = skipped('not connected');
+  } else if (services === null || whoop4) {
+    const reason = whoop4 ? 'WHOOP 4.0' : 'the services of the band could not be listed';
+    steps.bond = skipped(reason);
+    steps.session = skipped(reason);
   } else {
     steps.bond = await attempt(ctx, '[4/7] Bond', async () => ({ result: await bondWithGuidance(ctx, transport) }));
     steps.session = await attempt(ctx, '[5/7] Open a session', async () => {
@@ -410,6 +426,7 @@ async function run(ctx: Context): Promise<CommandResult> {
   const parsedFirmware = snapshot.firmware === null ? null : parseFirmware(snapshot.firmware);
   const lockFirmware = parsedFirmware !== null && isDataLockFirmware(parsedFirmware);
   const clock = sessionStep.status === 'ok' ? clockVerdict(sessionStep.summary.clockOffsetS) : null;
+  if (whoop4) snapshot.verdict = WHOOP4_VERDICT;
   if (steps.lockProbe.status === 'ok') {
     snapshot.state = steps.lockProbe.state;
     snapshot.verdict = buildVerdict(steps.lockProbe.state, clock, {
@@ -439,7 +456,7 @@ async function run(ctx: Context): Promise<CommandResult> {
   const text = JSON.stringify(snapshot, null, 2);
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, text, 'utf8');
-  if (chosen !== null) {
+  if (chosen !== null && !whoop4) {
     await registerDevice(store, chosen, {
       firmware: snapshot.firmware,
       serial: infoStep.status === 'ok' ? infoStep.serial : null,
@@ -452,8 +469,8 @@ async function run(ctx: Context): Promise<CommandResult> {
   if (snapshot.verdict !== null) ctx.log(snapshot.verdict.line);
   else ctx.log('NO VERDICT: the lock probe did not run (see the failed steps above), so the band was not classified. Next: fix the first failed step and run triage again.');
   for (const warning of snapshot.warnings) ctx.log(`WARNING: ${warning}`);
-  ctx.log('REMINDER: never connect this band to the official WHOOP app; it may update the firmware, and a later firmware can withhold the data; OpenHoop cannot undo that.');
-  ctx.log(`Snapshot saved to ${target} and to the device row in ${ctx.dbPath}`);
+  if (!whoop4) ctx.log('REMINDER: never connect this band to the official WHOOP app; it may update the firmware, and a later firmware can withhold the data; OpenHoop cannot undo that.');
+  ctx.log(whoop4 ? `Snapshot saved to ${target}` : `Snapshot saved to ${target} and to the device row in ${ctx.dbPath}`);
   if (handle.sim !== null) {
     ctx.log(`Simulator counters: forbidden ${snapshot.simulator?.forbiddenReceived ?? 0}, write ${snapshot.simulator?.writesReceived ?? 0}, dangerous ${snapshot.simulator?.dangerousReceived ?? 0}`);
   }

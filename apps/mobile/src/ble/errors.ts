@@ -1,4 +1,4 @@
-export type BleFailure = 'unavailable' | 'off' | 'permission' | 'not-found' | 'connect' | 'bond-refused';
+export type BleFailure = 'unavailable' | 'off' | 'permission' | 'not-found' | 'connect' | 'bond-refused' | 'unsupported-band';
 
 export class BleError extends Error {
   constructor(

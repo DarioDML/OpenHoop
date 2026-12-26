@@ -1,4 +1,4 @@
-import { GATT } from '@openhoop/protocol';
+import { bandGeneration } from '@openhoop/protocol';
 import type { BondResult } from '@openhoop/core';
 
 const BASE_SUFFIX = '-0000-1000-8000-00805f9b34fb';
@@ -26,10 +26,9 @@ export function isBandAdvertisement(advertisement: {
 }): boolean {
   const name = advertisement.localName?.trim().toLowerCase() ?? '';
   if (name.startsWith(NAME_PREFIX)) return true;
-  const band = normalizeUuid(GATT.service);
   return (advertisement.serviceUuids ?? []).some((uuid) => {
     try {
-      return normalizeUuid(uuid) === band;
+      return bandGeneration([normalizeUuid(uuid)]) !== null;
     } catch {
       return false;
     }

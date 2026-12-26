@@ -153,7 +153,7 @@ Our own checks come from one MG on firmware 50.43.2.0 and a WHOOP 5.0. Many rows
 
 ### WHOOP 4.0 **[HELP WANTED]**
 
-It uses another Bluetooth service and another frame header, and OpenHoop has no code for it yet. We do not have one. [Issue #359](https://github.com/DarioDML/OpenHoop/issues/359) has what is known and the steps.
+It uses another Bluetooth service and another frame header. `packages/protocol/src/whoop4Framing.ts` builds, checks and reassembles its frames, and OpenHoop recognises the band by its service and stops before pairing. Nothing reads its history yet, and none of it was checked on a band: we do not have one. [Issue #359](https://github.com/DarioDML/OpenHoop/issues/359) has what is known and the steps.
 
 ### Outside this project
 

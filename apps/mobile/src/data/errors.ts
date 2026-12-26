@@ -28,6 +28,8 @@ export function toAppError(error: unknown): AppError {
         return new AppError('error.bandNotFound');
       case 'bond-refused':
         return new AppError('error.bondRefused');
+      case 'unsupported-band':
+        return new AppError('error.bandUnsupported');
       case 'connect':
         return new AppError('error.connectFailed');
     }

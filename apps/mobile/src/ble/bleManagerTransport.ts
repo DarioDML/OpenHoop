@@ -5,7 +5,7 @@
  * name that starts with WHOOP; characteristic UUIDs are normalised to the long form.
  */
 import type { BondResult, DiscoveredDevice, GattService, Transport } from '@openhoop/core';
-import { GATT } from '@openhoop/protocol';
+import { GATT, WHOOP4_SERVICE, bandGeneration } from '@openhoop/protocol';
 import { PermissionsAndroid, Platform, type EventSubscription, type Permission } from 'react-native';
 import BleManager, { BleScanMode, BleState, ConnectionPriority, type Peripheral } from 'react-native-ble-manager';
 
@@ -39,7 +39,8 @@ function peripheralName(peripheral: Peripheral): string | null {
 }
 
 function isBand(peripheral: Peripheral): boolean {
-  return isBandName(peripheralName(peripheral)) || advertisesService(peripheral.advertising.serviceUUIDs, GATT.service);
+  const { serviceUUIDs } = peripheral.advertising;
+  return isBandName(peripheralName(peripheral)) || advertisesService(serviceUUIDs, GATT.service) || advertisesService(serviceUUIDs, WHOOP4_SERVICE);
 }
 
 function androidPermissions(): Permission[] {
@@ -210,7 +211,9 @@ export class BleManagerTransport implements Transport {
       await connectInTime(id);
       linked = true;
       this.peripheralId = id;
-      await BleManager.retrieveServices(id);
+      const { services } = await BleManager.retrieveServices(id);
+      // Before pairing: a band keeps one bond at a time, so pairing could cost a 4.0 its link with an app that can read it.
+      if (bandGeneration((services ?? []).map(({ uuid }) => normalizeUuid(uuid))) === '4.0') throw new BleError('unsupported-band');
     } catch (error) {
       this.peripheralId = null;
       if (linked) await BleManager.disconnect(id).catch(() => undefined);
