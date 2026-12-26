@@ -14,8 +14,8 @@ def split(out: Path, session: str) -> int:
     for suite in ET.parse(report).getroot().iter("testsuite"):
         for case in suite.iter("testcase"):
             name = case.attrib["name"]
-            failures = len(case.findall("failure"))
-            passed += failures == 0
+            failures = int(case.get("status") != "SUCCESS")
+            passed += 1 - failures
             root = ET.Element("testsuites")
             result = ET.SubElement(root, "testsuite", suite.attrib)
             result.attrib.update(tests="1", failures=str(failures), time=case.get("time", "0"), timestamp=case.get("timestamp", ""))
