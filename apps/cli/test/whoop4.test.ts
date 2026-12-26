@@ -16,6 +16,7 @@ import type { Context } from '../src/context';
 /** Offers what a 4.0 is said to offer, and remembers every attempt to pair with it or write to it. */
 class Whoop4Stand implements Transport {
   readonly touched: string[] = [];
+  failedListings = 0;
 
   async scan(): Promise<DiscoveredDevice[]> {
     return [{ id: 'made-up-4', name: 'WHOOP 4X0000000', rssi: -50 }];
@@ -26,6 +27,10 @@ class Whoop4Stand implements Transport {
   async disconnect(): Promise<void> {}
 
   async services(): Promise<GattService[]> {
+    if (this.failedListings > 0) {
+      this.failedListings -= 1;
+      throw new Error('GATT discovery timed out');
+    }
     return [
       { uuid: WHOOP4_SERVICE, characteristics: [] },
       { uuid: GATT.heartRateService, characteristics: [{ uuid: GATT.heartRateMeasurement, properties: ['notify'] }] },
@@ -103,6 +108,17 @@ describe('a WHOOP 4.0', () => {
     expect(await (await context.store()).listDevices()).toEqual([]);
     expect(output).toContain('NOT SUPPORTED: This is a WHOOP 4.0');
     expect(output).toContain('npm run openhoop -- live');
+  });
+
+  it.each([
+    ['once', 1, 'NOT SUPPORTED'],
+    ['every time', Number.POSITIVE_INFINITY, null],
+  ])('is not paired by triage when listing its services fails %s', async (_often, failures, label) => {
+    band.failedListings = failures;
+    const { json } = await triage.run(contextFor(triage, '--out', join(dir, 'triage.json'), '--hr-seconds', '0'));
+    if (!isRecord(json)) throw new Error('unexpected snapshot');
+    expect(isRecord(json.verdict) ? json.verdict.label : null).toBe(label);
+    expect(band.touched).toEqual([]);
   });
 
   it('still shows its live heart rate, which uses the standard service', async () => {

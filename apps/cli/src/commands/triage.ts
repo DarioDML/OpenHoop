@@ -332,8 +332,6 @@ async function run(ctx: Context): Promise<CommandResult> {
     });
   }
 
-  const whoop4 = steps.gatt.status === 'ok' && isWhoop4(steps.gatt.services);
-
   if (!link.up) {
     steps.deviceInformation = skipped('not connected');
     steps.heartRate = skipped('not connected');
@@ -349,13 +347,18 @@ async function run(ctx: Context): Promise<CommandResult> {
     }
   }
 
+  // A band whose services stay unknown may be a 4.0, so it is not paired.
+  const services = !link.up ? null : steps.gatt.status === 'ok' ? steps.gatt.services : await transport.services().catch(() => null);
+  const whoop4 = services !== null && isWhoop4(services);
+
   const held: { session: Session | null } = { session: null };
   if (!link.up) {
     steps.bond = skipped('not connected');
     steps.session = skipped('not connected');
-  } else if (whoop4) {
-    steps.bond = skipped('WHOOP 4.0');
-    steps.session = skipped('WHOOP 4.0');
+  } else if (services === null || whoop4) {
+    const reason = whoop4 ? 'WHOOP 4.0' : 'the services of the band could not be listed';
+    steps.bond = skipped(reason);
+    steps.session = skipped(reason);
   } else {
     steps.bond = await attempt(ctx, '[4/7] Bond', async () => ({ result: await bondWithGuidance(ctx, transport) }));
     steps.session = await attempt(ctx, '[5/7] Open a session', async () => {
