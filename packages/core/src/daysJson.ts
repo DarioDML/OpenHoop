@@ -1,4 +1,4 @@
-import { LOAD_MAX } from '@openhoop/analytics';
+import { toDisplayLoadOrNull } from '@openhoop/analytics';
 import { keysOf, recordOf } from '@openhoop/protocol/guards';
 import type { DayRecord, Derived } from './store/types';
 
@@ -33,7 +33,7 @@ function shownReadiness(day: DayRecord): Derived {
 }
 
 function shownLoad({ value, reason }: Derived): Reading {
-  return { value: value === null ? null : Math.min(100, Math.max(0, (value * 100) / LOAD_MAX)), reason };
+  return { value: toDisplayLoadOrNull(value), reason };
 }
 
 const SPECS = {

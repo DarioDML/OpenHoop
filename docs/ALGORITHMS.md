@@ -211,7 +211,7 @@ score = clamp(100 · e^z, 0, 100)
 
 ## Load
 
-`load.ts`. The model works on 0 to 21. The app and the days JSON export show round(load · 100 / 21), from 0 to 100 (`apps/mobile/src/lib/loadDisplay.ts`, `packages/core/src/daysJson.ts`); the other exports keep 0 to 21.
+`load.ts`. The model works on 0 to 21. The app, the `days` table and the days JSON export show round(load · 100 / 21), from 0 to 100 (`toDisplayLoadOrNull` in `load.ts`); `days --json` and the other exports keep 0 to 21.
 
 **Minutes.** The day is cut into minutes from its start. A minute has a heart rate when it has at least 30 samples; its value is their mean (`minuteMeans`). A day needs 600 such minutes (`LOAD_MIN_VALID_MINUTES`). With fewer there is no Load; the day record keeps a separate "so far" value from the minutes it has, which is how the running day fills up.
 
