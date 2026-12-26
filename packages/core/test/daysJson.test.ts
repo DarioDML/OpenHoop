@@ -70,6 +70,17 @@ describe('buildDaysExport', () => {
     ]);
   });
 
+  it.each([
+    [0, 0],
+    [7, 33],
+    [21, 100],
+    [25, 100],
+    [-3, 0],
+  ])('writes a stored load of %d as %d', (stored, shown) => {
+    const [day] = buildDaysExport([fullDay('2027-01-01', { load: given(stored) })], META).days;
+    expect(day?.load).toBe(shown);
+  });
+
   it('defines every value a day carries, with a name, unit, level and meaning', () => {
     const out = buildDaysExport([fullDay('2027-01-01')], META);
     const valueKeys = Object.keys(out.days[0] ?? {}).filter((key) => !['day', 'reasons', 'flags'].includes(key));
