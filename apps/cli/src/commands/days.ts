@@ -1,3 +1,4 @@
+import { toDisplayLoadOrNull } from '@openhoop/analytics';
 import type { DayRecord, Derived } from '@openhoop/core';
 import type { Command, CommandResult } from '../command';
 import type { Context } from '../context';
@@ -6,8 +7,8 @@ import { formatDuration, table } from '../format';
 
 const DEFAULT_LAST = 14;
 
-function cell(derived: Derived, digits = 0): string {
-  return derived.value === null ? '-' : derived.value.toFixed(digits);
+function cell(derived: Derived): string {
+  return derived.value === null ? '-' : derived.value.toFixed(0);
 }
 
 function sleepDuration(day: DayRecord): string {
@@ -56,7 +57,7 @@ async function run(ctx: Context): Promise<CommandResult> {
   const rows = days.map((day) => [
     day.day,
     `${cell(day.readiness)}${day.readinessCalibrating && day.readiness.value !== null ? '*' : ''}`,
-    cell(day.load, 1),
+    toDisplayLoadOrNull(day.load.value)?.toString() ?? '-',
     cell(day.sleep.score),
     cell(day.hrv),
     cell(day.restingHr),

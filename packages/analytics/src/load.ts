@@ -16,6 +16,16 @@ export const SIGMOID_LOAD_DOSE_DIVISOR = 691_200;
 export const SIGMOID_LOAD_K = 150;
 const MINUTE_S = 60;
 
+export const LOAD_DISPLAY_MAX = 100;
+
+/** Whole-number display scale for a stored day load. */
+export function toDisplayLoadOrNull(value: number | null): number | null {
+  if (value === null || !Number.isFinite(value)) return null;
+  if (value <= 0) return 0;
+  if (value >= LOAD_MAX) return LOAD_DISPLAY_MAX;
+  return Math.round((value * LOAD_DISPLAY_MAX) / LOAD_MAX);
+}
+
 export function referenceHr(h: number, rest: number, max: number, c: Calibration = DEFAULT_CALIBRATION): number {
   const span = c.loadReferenceMaxBpm - c.loadReferenceRestBpm;
   return c.loadReferenceRestBpm + ((h - rest) * span) / (max - rest);
