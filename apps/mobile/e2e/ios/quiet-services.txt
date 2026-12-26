@@ -1,0 +1,92 @@
+# Background services of iOS that boot.sh keeps off in the simulator. None of them serves OpenHoop.
+#
+# A fresh simulator starts all of them at its first boot, and on a hosted runner with 3 cores they kept the load
+# between 145 and 490 for the whole job. apsd alone wrote more than half of the device log, reconnecting for ever.
+#
+# Leave on, because the app or its tests use them: health*, sharingd, usernotificationsd, assistantd and corespeechd
+# (speech), assetsd (photos), searchd, financed, passd, mobileassetd, dasd (background work), chronod (it starts the app's
+# widget extension after the install, so a widget that crashes at launch fails the job) and liveactivitiesd.
+# Leave on, because the simulator itself needs them: nanoregistryd (bootstatus never returns without it), sleepd
+# (SpringBoard retries it in a tight loop), navd (the Maps widget does the same), gamed (every app launch by a UI test
+# waits about 10 s for it) and intelligenceplatformd (biomed retries it).
+
+# Wallpapers
+com.apple.PosterBoard
+com.apple.contacts.postersyncd
+# Siri and on-device models
+com.apple.assistant_cdmd
+com.apple.siriactionsd
+com.apple.siriinferenced
+com.apple.siriknowledged
+com.apple.sirittsd
+com.apple.voicebankingd
+com.apple.intelligencecontextd
+com.apple.intelligenceflowd
+com.apple.intelligencetasksd
+com.apple.generativeexperiencesd
+com.apple.knowledgeconstructiond
+com.apple.textunderstandingd
+com.apple.modelcatalogd
+com.apple.modelmanagerd
+com.apple.mlhostd
+com.apple.mlruntimed
+com.apple.triald
+com.apple.assetsubscriptiond
+com.apple.accessibility.axassetsd
+com.apple.suggestd
+com.apple.parsecd
+com.apple.parsec-fbf
+com.apple.peopled
+com.apple.tipsd
+com.apple.mediaanalysisd
+com.apple.photoanalysisd
+# Data of Apple's own apps
+com.apple.fitcore
+com.apple.fitnesscoachingd
+com.apple.fitnessintelligenced
+com.apple.activityawardsd
+com.apple.activitysharingd
+com.apple.homed
+com.apple.homeeventsd
+com.apple.newsd
+com.apple.weatherd
+com.apple.remindd
+com.apple.email.maild
+com.apple.icloudmailagent
+com.apple.exchangesyncd
+com.apple.dataaccess.dataaccessd
+com.apple.SafariBookmarksSyncAgent
+com.apple.Safari.History
+com.apple.findmy.findmylocated
+com.apple.Maps.mapssyncd
+com.apple.geoanalyticsd
+com.apple.tvremoted
+com.apple.carkitd
+com.apple.avatarsd
+com.apple.stickersd
+com.apple.sociallayerd
+com.apple.businessservicesd
+com.apple.ClipServices.clipserviced
+com.apple.jetpackassetd
+# Store, iCloud, remote push and setup. The app has no account and only local notifications.
+com.apple.itunescloudd
+com.apple.itunesstored
+com.apple.appstored
+com.apple.amsengagementd
+com.apple.ap.promotedcontentd
+com.apple.ap.adprivacyd
+com.apple.cloudd
+com.apple.cloudphotod
+com.apple.bird
+com.apple.syncdefaultsd
+com.apple.protectedcloudstorage.protectedcloudkeysyncing
+com.apple.apsd
+com.apple.identityservicesd
+com.apple.ids_simd
+com.apple.rapportd
+com.apple.companiond
+com.apple.diagnosticextensionsd
+com.apple.feedbackd
+com.apple.rtcreportingd
+com.apple.followupd
+com.apple.purplebuddy.budd
