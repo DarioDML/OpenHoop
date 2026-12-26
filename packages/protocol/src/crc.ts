@@ -94,3 +94,13 @@ export function crc32Range(data: Uint8Array, start: number, end: number, previou
 export function crc32(data: Uint8Array, previous = 0): number {
   return crc32Range(data, 0, data.length, previous);
 }
+
+/** Polynomial 0x07, start 0. The WHOOP 4.0 guards the two size bytes of a frame with it. */
+export function crc8(data: Uint8Array): number {
+  let crc = 0;
+  for (const byte of data) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit++) crc = (crc & 0x80 ? (crc << 1) ^ 0x07 : crc << 1) & 0xff;
+  }
+  return crc;
+}

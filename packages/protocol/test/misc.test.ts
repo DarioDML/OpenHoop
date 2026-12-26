@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  bandGeneration,
   formatFirmware,
   fromHex,
   GATT,
   isDataLockFirmware,
   parseFirmware,
   parseHeartRateMeasurement,
+  WHOOP4_SERVICE,
 } from '../src/index';
 
 describe('parseHeartRateMeasurement', () => {
@@ -63,5 +65,14 @@ describe('GATT', () => {
     expect(GATT.cmdToStrap).toBe('fd4b0002-cce1-4033-93ce-002d5875f58a');
     expect(GATT.heartRateMeasurement).toBe('00002a37-0000-1000-8000-00805f9b34fb');
     expect(GATT.batteryLevel).toBe('00002a19-0000-1000-8000-00805f9b34fb');
+  });
+
+  it('tells the band generations apart by their Bluetooth service', () => {
+    expect(WHOOP4_SERVICE).toBe('61080001-8d6d-82b8-614a-1c8cb0f8dcc6');
+    expect(bandGeneration([GATT.heartRateService, WHOOP4_SERVICE.toUpperCase()])).toBe('4.0');
+    expect(bandGeneration([GATT.heartRateService, GATT.service.toUpperCase()])).toBe('5.0');
+    expect(bandGeneration([WHOOP4_SERVICE, GATT.service])).toBe('5.0');
+    expect(bandGeneration([GATT.heartRateService])).toBeNull();
+    expect(bandGeneration([])).toBeNull();
   });
 });
