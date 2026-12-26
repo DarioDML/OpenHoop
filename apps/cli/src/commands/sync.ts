@@ -3,16 +3,7 @@ import type { Command, CommandResult } from '../command';
 import type { Context } from '../context';
 import { parseOwnerSince } from '../dates';
 import { chooseStored, modelFromText } from '../devices';
-import {
-  PAIRING_GUIDANCE,
-  bondWithGuidance,
-  interruptSignal,
-  openSession,
-  pickBand,
-  registerDevice,
-  scanForBands,
-  syncAndRecompute,
-} from '../flows';
+import { PAIRING_GUIDANCE, bondWithGuidance, interruptSignal, openSession, pickBand, refuseWhoop4, registerDevice, scanForBands, syncAndRecompute } from '../flows';
 import { formatIso } from '../format';
 import type { DeviceRow } from '@openhoop/core';
 
@@ -50,7 +41,6 @@ async function run(ctx: Context): Promise<CommandResult> {
   const chosen = pickBand(ctx, found, stored);
   const known = stored.find((d) => d.bleId === chosen.id) ?? null;
   if (ownerSince === null && (known?.ownerSince ?? null) === null) throw refusal();
-  const device = await registerDevice(store, chosen, { model: modelFromText(chosen.name), ownerSince });
   const clockPolicy = ctx.args.flag('ignore-clock') ? 'store-all' : 'strict';
   if (clockPolicy === 'store-all') {
     ctx.log(
@@ -62,6 +52,8 @@ async function run(ctx: Context): Promise<CommandResult> {
 
   ctx.log(`Connecting to ${chosen.name ?? chosen.id}...`);
   await transport.connect(chosen.id);
+  await refuseWhoop4(transport);
+  const device = await registerDevice(store, chosen, { model: modelFromText(chosen.name), ownerSince });
   const bond = await bondWithGuidance(ctx, transport);
   if (bond === 'refused') throw new CliError(['The band refused to bond.', ...PAIRING_GUIDANCE].join('\n'));
 

@@ -1,7 +1,8 @@
-import type { BondResult, DayRecord, DeviceRow, DiscoveredDevice, Store, SyncOptions, SyncResult, Transport } from '@openhoop/core';
+import type { BondResult, DayRecord, DeviceRow, DiscoveredDevice, GattService, Store, SyncOptions, SyncResult, Transport } from '@openhoop/core';
 import { MAX_CLOCK_OFFSET_S, Session, clearOwedRecompute, earliestNewHistory, loadOwedRecompute, markRecomputeOwed, noteTzOffset, recomputeDays, repairFutureDates, syncHistory, takeSkippedNews } from '@openhoop/core';
 import type { HelloInfo } from '@openhoop/protocol';
-import { formatFirmware } from '@openhoop/protocol';
+import { bandGeneration, formatFirmware } from '@openhoop/protocol';
+import { CliError } from './args';
 import type { Context } from './context';
 import { chooseScanned, describeFound } from './devices';
 import { formatIso } from './format';
@@ -13,6 +14,23 @@ export const PAIRING_GUIDANCE = [
   'Next step: pair the band in Windows Bluetooth settings while it is in pairing mode, then run this command again.',
   'A band that is still bonded to another phone or app must be unpaired there first; a band keeps one bond at a time.',
 ];
+
+export const WHOOP4_EXPLANATION =
+  'This is a WHOOP 4.0, which OpenHoop cannot read yet. It was not paired and nothing was written to it.';
+export const WHOOP4_NEXT_COMMAND = 'npm run openhoop -- live';
+const WHOOP4_HELP = 'https://github.com/DarioDML/OpenHoop/issues/359';
+
+export function isWhoop4(services: readonly GattService[]): boolean {
+  return bandGeneration(services.map((service) => service.uuid)) === '4.0';
+}
+
+/** Runs before pairing: a band keeps one bond at a time, so pairing could cost a 4.0 its link with an app that can read it. */
+export async function refuseWhoop4(transport: Transport): Promise<void> {
+  if (!isWhoop4(await transport.services())) return;
+  throw new CliError(
+    [WHOOP4_EXPLANATION, `Its live heart rate may already work: ${WHOOP4_NEXT_COMMAND}`, `Tell us whether it does: ${WHOOP4_HELP}`].join('\n'),
+  );
+}
 
 export function interruptSignal(): { signal: AbortSignal; release(): void } {
   const controller = new AbortController();

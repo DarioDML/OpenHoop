@@ -58,6 +58,7 @@ describe('error to message mapping', () => {
     expect(toAppError(new BleError('not-found')).key).toBe('error.bandNotFound');
     expect(toAppError(new BleError('bond-refused')).key).toBe('error.bondRefused');
     expect(toAppError(new BleError('connect')).key).toBe('error.connectFailed');
+    expect(toAppError(new BleError('unsupported-band')).key).toBe('error.bandUnsupported');
   });
 
   it('maps session errors and passes AppError through', () => {

@@ -1,5 +1,6 @@
 import { PermissionsAndroid, Platform } from 'react-native';
 import BleManager, { BleState } from 'react-native-ble-manager';
+import { GATT, WHOOP4_SERVICE } from '@openhoop/protocol';
 
 import { BleManagerTransport } from '@/ble/bleManagerTransport';
 import { BleError } from '@/ble/errors';
@@ -10,8 +11,6 @@ type NotifyListener = (event: { peripheral: string; characteristic: string; isNo
 
 const mockStateListeners = new Set<StateListener>();
 const mockNotifyListeners = new Set<NotifyListener>();
-
-jest.mock('@openhoop/protocol', () => ({ GATT: { service: 'fd4b0001-0000-1000-8000-00805f9b34fb' } }));
 
 jest.mock('react-native-ble-manager', () => {
   const subscription = () => ({ remove: jest.fn() });
@@ -62,6 +61,15 @@ const ble = jest.mocked(BleManager);
 
 function setPlatform(os: 'ios' | 'android'): void {
   jest.replaceProperty(Platform, 'OS', os);
+}
+
+function grantAndroidPermissions(): void {
+  jest.spyOn(Platform, 'Version', 'get').mockReturnValue(34);
+  type Granted = Awaited<ReturnType<typeof PermissionsAndroid.requestMultiple>>;
+  const allGranted = Object.fromEntries(
+    Object.values(PermissionsAndroid.PERMISSIONS).map((permission) => [permission, PermissionsAndroid.RESULTS.GRANTED]),
+  ) as Granted;
+  jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue(allGranted);
 }
 
 beforeEach(() => {
@@ -257,12 +265,7 @@ describe('BleManagerTransport subscribing on iOS', () => {
 describe('BleManagerTransport on Android', () => {
   beforeEach(() => {
     setPlatform('android');
-    jest.spyOn(Platform, 'Version', 'get').mockReturnValue(34);
-    type Granted = Awaited<ReturnType<typeof PermissionsAndroid.requestMultiple>>;
-    const allGranted = Object.fromEntries(
-      Object.values(PermissionsAndroid.PERMISSIONS).map((permission) => [permission, PermissionsAndroid.RESULTS.GRANTED]),
-    ) as Granted;
-    jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue(allGranted);
+    grantAndroidPermissions();
   });
 
   it('still bonds explicitly and negotiates the MTU', async () => {
@@ -301,6 +304,26 @@ describe('BleManagerTransport on Android', () => {
     const failure = await transport.connect('AA:BB:CC:DD:EE:FF').catch((error: unknown) => error);
     expect(failure).toMatchObject({ failure: 'connect' });
     expect(ble.disconnect).toHaveBeenCalledWith('AA:BB:CC:DD:EE:FF');
+  });
+});
+
+describe('a WHOOP 4.0', () => {
+  it.each(['ios', 'android'] as const)('is let go before pairing on %s, with its own failure', async (os) => {
+    setPlatform(os);
+    if (os === 'android') grantAndroidPermissions();
+    ble.retrieveServices.mockResolvedValueOnce({ id: 'AA:BB', rssi: -60, advertising: {}, services: [{ uuid: '180d' }, { uuid: WHOOP4_SERVICE.toUpperCase() }] });
+    const failure = await new BleManagerTransport().connect('AA:BB').catch((error: unknown) => error);
+    expect(failure).toMatchObject({ failure: 'unsupported-band' });
+    expect(ble.disconnect).toHaveBeenCalledWith('AA:BB');
+    expect(ble.createBond).not.toHaveBeenCalled();
+    expect(ble.startNotification).not.toHaveBeenCalled();
+    expect(ble.write).not.toHaveBeenCalled();
+  });
+
+  it('does not stand in the way of a 5.0 or MG', async () => {
+    ble.retrieveServices.mockResolvedValueOnce({ id: 'AA:BB', rssi: -60, advertising: {}, services: [{ uuid: '180d' }, { uuid: GATT.service }] });
+    await expect(new BleManagerTransport().connect('AA:BB')).resolves.toBeUndefined();
+    expect(ble.disconnect).not.toHaveBeenCalled();
   });
 });
 

@@ -162,6 +162,7 @@
   "error.bluetoothPermission": "OpenHoop needs permission to find and connect to nearby devices. Grant it in your phone's settings and try again.",
   "error.bandNotFound": "No band was found. Check that the band is charged, close by and not connected to another phone or app.",
   "error.bondRefused": "The band refused to pair. It is probably still paired with another phone or app. On that device open the Bluetooth settings and choose Forget or Unpair for the band, wait a minute and try again.",
+  "error.bandUnsupported": "This is a WHOOP 4.0. OpenHoop can only read the WHOOP 5.0 and MG for now. It was not paired and nothing on it was changed.",
   "error.connectFailed": "Connecting to the band failed. Move closer to the band and try again.",
   "error.disconnected": "The connection to the band dropped. Data received so far is saved; sync again to continue.",
   "error.timeout": "The band is not answering. Try again in a few seconds.",

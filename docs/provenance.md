@@ -103,6 +103,9 @@ A tier column below lists the tags as the schema or findings give them. A fact w
 | TOGGLE_REALTIME_STEPS (160): the band switches the stream off by itself after 43200 s (12 hours) | schema `owner_supplied_commands.request_bodies` | owner-supplied specification (2026-12-14) | owner | no |
 | TOGGLE_LABRADOR_RAW_REALTIME (126) `[01][on]` streams the raw ECG record R16 live and TOGGLE_LABRADOR_RAW_GENERATION (127) `[01][on]` makes the band produce it (MG only). Both are session commands; nothing in OpenHoop sends them, and OpenHoop computes nothing from ECG data | `packages/protocol/src/commands.ts`, schema `owner_supplied_commands` | owner-supplied specification (2026-12-14) | owner | no |
 | Automatic sets: a set is the same wrist movement from the same posture at least 3 times in a row, at 1.6 s or more a rep; it closes after 10 s of something else | `packages/analytics/src/autoSets.ts` (`AUTO_SETS`) | OpenHoop's own design, tuned on synthetic motion and own strength workouts on the MG (2026-12) | own | yes (one wearer) |
+| WHOOP 4.0: Bluetooth service `61080001-8d6d-82b8-614a-1c8cb0f8dcc6` | `packages/protocol/src/gatt.ts` (`WHOOP4_SERVICE`), used only to recognise the band and stop before pairing | [OpenStrap/research](https://github.com/OpenStrap/research/blob/HEAD/PROTOCOL.md) section 1.2; [andyguzmaneth/whoop4-ble](https://github.com/andyguzmaneth/whoop4-ble/blob/HEAD/docs/PROTOCOL.md), "BLE characteristics" (both MIT) | both describe it as seen on a band | no |
+| WHOOP 4.0 envelope: `aa`, u16 size, CRC8 (polynomial 0x07) over the two size bytes, contents, CRC32 over the contents; the size counts the CRC32 | `packages/protocol/src/whoop4Framing.ts` | The same two, section 1.3 and "Frame format" | both describe it as seen on a band | no |
+| WHOOP 4.0: the contents are padded to a multiple of 4 | `packages/protocol/src/whoop4Framing.ts`, only when building; reading accepts any length | OpenStrap/research section 1.3. The other description does not mention it | one source | no |
 
 ## Guesses awaiting a band
 
@@ -110,6 +113,7 @@ These are built into the code or the design, but nothing is known about them fro
 
 | Guess | Why it is a guess |
 | --- | --- |
+| Which CRC32 a WHOOP 4.0 uses in what it sends | OpenStrap/research says the standard one, which the code uses. andyguzmaneth/whoop4-ble says the band's own frames use another start and end value. `Whoop4Reassembler.checksumFailures` counts frames that fail only this check, so a first capture can settle it. |
 | Pairing behaviour on Windows and on Android | Not documented in any source used. |
 | Whether the firmware version can be read through the standard service without a bond | Not documented. |
 | The bodies of commands 3, 10, 146 and 160 | The owner-supplied specifications give the layouts; a check on a real band is pending. Commands 11, 26, 96, 97 and 147 were checked on an MG only. If a band refuses `GET_CLOCK_DEPRECATED`, the code falls back to the clock in the hello reply; callers treat a refused `ENTER_HIGH_FREQ_SYNC` as "not supported". |
