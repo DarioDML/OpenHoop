@@ -275,19 +275,34 @@ describe('a simulated database', () => {
     expect(run.code, run.stderr).toBe(0);
   }, 120_000);
 
-  it('lists three or more days', async () => {
+  it('lists the same three or more days in JSON with or without --wide', async () => {
     const run = await cli('days', '--json', '--db', db());
     expect(run.code).toBe(0);
     const days = parseJson(run).days;
     expect(Array.isArray(days)).toBe(true);
     expect(asList(days).length).toBeGreaterThanOrEqual(3);
+    const wide = await cli('days', '--wide', '--json', '--db', db());
+    expect(wide.code, wide.stderr).toBe(0);
+    expect(wide.stdout).toEqual(run.stdout);
   });
 
   it('prints a readable table with the reason for a missing value', async () => {
     const run = await cli('days', '--last', '5', '--db', db());
     expect(run.code).toBe(0);
-    expect(run.stdout).toMatch(/Date\s+Readiness\s+Load\s+Sleep score\s+HRV ms\s+Resting HR\s+Slept/);
+    expect(run.stdout).toMatch(/Date\s+Readiness\s+Load\s+Sleep score\s+HRV ms\s+Resting HR\s+Slept$/m);
     expect(run.stdout).toMatch(/\d{4}-\d{2}-\d{2}/);
+  });
+
+  it('adds the extra columns with units only for days --wide', async () => {
+    const run = await cli('days', '--wide', '--last', '2', '--db', db());
+    expect(run.code, run.stderr).toBe(0);
+    const lines = run.stdout.split('\n');
+    expect(lines[0]?.split(/\s{2,}/).slice(7)).toEqual([
+      'Breaths/min', 'SpO2 %', 'Skin °C', 'Wake min', 'Light min', 'Deep min', 'REM min', 'Steps',
+    ]);
+    const rows = lines.filter((line) => /^\d{4}-\d{2}-\d{2}/.test(line));
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.split(/\s{2,}/)).toHaveLength(15);
   });
 
   it('exports the database and one CSV per table', async () => {
@@ -491,6 +506,7 @@ describe.concurrent('usage', () => {
     expect(run.code).toBe(0);
     expect(run.stdout).toContain('triage');
     expect(run.stdout).toContain('run against a real band on Windows only');
+    expect(run.stdout).toContain('days [--last n] [--wide]');
     expect(run.stdout).toContain('--ignore-clock');
     expect(run.stdout).toContain('--sim-clock-offset');
   });

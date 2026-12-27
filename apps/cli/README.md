@@ -8,7 +8,7 @@ The laptop workbench: `npm run openhoop -- <command>` from the repository root.
 | `live` | Live heart rate over the standard profile |
 | `sync` | Syncs the band's history into a database |
 | `sim` | Fills a database from the simulated band |
-| `days` | Prints day records |
+| `days` | Prints day records. Add `--wide` for breathing rate, blood oxygen, skin temperature, sleep stages and steps |
 | `recompute` | Computes the days again from stored data |
 | `compare` | Compares each calculation with an imported official export |
 | `export` | Writes the database and CSV files; with `--days` only your days, as `openhoop_days.json` |

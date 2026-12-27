@@ -103,6 +103,44 @@ it('shows load on the app scale in the days table and keeps the model scale in J
   expect(JSON.parse(json.stdout)).toMatchObject({ days: loads.map((load) => ({ load })) });
 });
 
+it('shows stage minutes and zeros in days --wide, with reasons for gaps', async () => {
+  const db = join(dir, 'wide.db');
+  const store = await openStore(openNodeDriver(db));
+  try {
+    const device = await store.upsertDevice(deviceDetails);
+    const base = Date.UTC(2030, 0, 1) / 1000;
+    const first = syntheticDay(device.id, '2030-01-01', base, {
+      respiratoryRate: given(15), spo2: given(100), skinTempC: given(35), steps: 0,
+    });
+    first.sleep.stages = { algo: 'test', reason: null, coverage: 1, totals: { wake: 0, light: 18_000, deep: 3_600, rem: 5_400 } };
+    const second = syntheticDay(device.id, '2030-01-02', base + 86_400, {
+      respiratoryRate: gone('low-coverage'), spo2: gone('no-data'), skinTempC: gone('missing-signal'), steps: null,
+    });
+    second.sleep.stages = { algo: 'test', reason: 'no-sleep', coverage: null, totals: null };
+    await store.replaceDay(first);
+    await store.replaceDay(second);
+  } finally {
+    await store.driver.close();
+  }
+
+  const wide = await cli('days', '--wide', '--db', db);
+  expect(wide.code, wide.stderr).toBe(0);
+  const rows = wide.stdout.split('\n').filter((line) => line.startsWith('2030-'));
+  expect(rows.map((row) => row.split(/\s{2,}/).slice(7))).toEqual([
+    ['15.0', '100', '35.0', '0', '300', '60', '90', '0'],
+    ['-', '-', '-', '-', '-', '-', '-', '-'],
+  ]);
+  expect(wide.stdout).toContain('breathing rate: low-coverage');
+  expect(wide.stdout).toContain('blood oxygen: no-data');
+  expect(wide.stdout).toContain('skin temperature: missing-signal');
+  expect(wide.stdout).toContain('sleep stages: no-sleep');
+  expect(wide.stdout).toContain('steps: no-data');
+
+  const normal = await cli('days', '--db', db);
+  expect(normal.code, normal.stderr).toBe(0);
+  expect(normal.stdout).not.toContain('Missing values and flags');
+});
+
 describe('export --days on a synthetic database', () => {
   it('writes the same file, byte for byte', async () => {
     const target = join(dir, 'out');
