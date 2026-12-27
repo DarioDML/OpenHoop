@@ -1,4 +1,4 @@
-import { toDisplayLoadOrNull } from '@openhoop/analytics';
+import { SLEEP_STAGES, toDisplayLoadOrNull, type SleepStage } from '@openhoop/analytics';
 import type { DayRecord, Derived } from '@openhoop/core';
 import type { Command, CommandResult } from '../command';
 import type { Context } from '../context';
@@ -7,15 +7,28 @@ import { formatDuration, table } from '../format';
 
 const DEFAULT_LAST = 14;
 
-function cell(derived: Derived): string {
-  return derived.value === null ? '-' : derived.value.toFixed(0);
+const STAGE_HEADERS: Record<SleepStage, string> = { wake: 'Wake min', light: 'Light min', deep: 'Deep min', rem: 'REM min' };
+
+function cell(derived: Derived, decimals = 0): string {
+  return derived.value === null ? '-' : derived.value.toFixed(decimals);
+}
+
+function wideCells(day: DayRecord): string[] {
+  const totals = day.sleep.stages?.totals ?? null;
+  return [
+    cell(day.respiratoryRate, 1),
+    cell(day.spo2),
+    cell(day.skinTempC, 1),
+    ...SLEEP_STAGES.map((stage) => (totals === null ? '-' : String(totals[stage] / 60))),
+    day.steps?.toString() ?? '-',
+  ];
 }
 
 function sleepDuration(day: DayRecord): string {
   return day.sleep.asleepS === null ? '-' : formatDuration(day.sleep.asleepS);
 }
 
-function missing(day: DayRecord): string[] {
+function missing(day: DayRecord, wide: boolean): string[] {
   const entries: [string, Derived][] = [
     ['readiness', day.readiness],
     ['load', day.load],
@@ -23,10 +36,19 @@ function missing(day: DayRecord): string[] {
     ['HRV', day.hrv],
     ['resting HR', day.restingHr],
   ];
+  if (wide) {
+    entries.push(['breathing rate', day.respiratoryRate], ['blood oxygen', day.spo2], ['skin temperature', day.skinTempC]);
+  }
   const notes = entries
     .filter(([, derived]) => derived.value === null)
     .map(([name, derived]) => `${name}: ${derived.reason ?? 'no value'}`);
   if (day.sleep.asleepS === null) notes.push('sleep duration: no main night found');
+  if (wide) {
+    const stages = day.sleep.stages;
+    if (stages === undefined) notes.push('sleep stages: not computed');
+    else if (stages.totals === null) notes.push(`sleep stages: ${stages.reason ?? 'no value'}`);
+    if (day.steps === null) notes.push('steps: no-data');
+  }
   return notes;
 }
 
@@ -54,6 +76,9 @@ async function run(ctx: Context): Promise<CommandResult> {
     ctx.log('No day records yet. Run `recompute`, `sync` or `sim --days 3` first.');
     return { json: { deviceId: device.id, days: [] } };
   }
+  const wide = ctx.args.flag('wide');
+  const header = ['Date', 'Readiness', 'Load', 'Sleep score', 'HRV ms', 'Resting HR', 'Slept'];
+  if (wide) header.push('Breaths/min', 'SpO2 %', 'Skin °C', ...SLEEP_STAGES.map((stage) => STAGE_HEADERS[stage]), 'Steps');
   const rows = days.map((day) => [
     day.day,
     `${cell(day.readiness)}${day.readinessCalibrating && day.readiness.value !== null ? '*' : ''}`,
@@ -62,15 +87,17 @@ async function run(ctx: Context): Promise<CommandResult> {
     cell(day.hrv),
     cell(day.restingHr),
     sleepDuration(day),
+    ...(wide ? wideCells(day) : []),
   ]);
-  for (const line of table(['Date', 'Readiness', 'Load', 'Sleep score', 'HRV ms', 'Resting HR', 'Slept'], rows, [1, 2, 3, 4, 5, 6])) {
+  const alignRight = header.slice(1).map((_, i) => i + 1);
+  for (const line of table(header, rows, alignRight)) {
     ctx.log(line);
   }
   if (days.some((d) => d.readinessCalibrating && d.readiness.value !== null)) {
     ctx.log('* readiness is still calibrating (first nights)');
   }
   const gaps = days.flatMap((day) => {
-    const notes = [...missing(day), ...day.flags.map((flag) => `flag: ${flag}`)];
+    const notes = [...missing(day, wide), ...day.flags.map((flag) => `flag: ${flag}`)];
     return notes.length === 0 ? [] : [`${day.day}  ${notes.join('; ')}`];
   });
   if (gaps.length > 0) {
@@ -82,9 +109,9 @@ async function run(ctx: Context): Promise<CommandResult> {
 
 export const daysCommand: Command = {
   name: 'days',
-  summary: 'Show day records: readiness, load, sleep, HRV, resting heart rate',
-  usage: ['days [--last n]'],
-  options: { last: { type: 'string' } },
+  summary: 'Show readiness, load, sleep, HRV and resting HR. Add --wide for breathing rate, SpO2, skin temperature, sleep stages and steps',
+  usage: ['days [--last n] [--wide]'],
+  options: { last: { type: 'string' }, wide: { type: 'boolean' } },
   bluetooth: false,
   run,
 };
