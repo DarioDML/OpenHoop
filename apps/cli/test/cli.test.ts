@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openStore } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import type { MetricReport } from '@openhoop/core';
+import { encodeOptical, toHex } from '@openhoop/protocol';
 import { isRecord } from '@openhoop/protocol/guards';
 import golden from '../../../packages/protocol/test/golden.json';
 import { formatMetric, offNightLine } from '../src/commands/compare';
@@ -480,6 +481,17 @@ describe.concurrent('decode', () => {
     expect(stdout).toMatch(/ecgRaw, .*, 6 samples, rate absent/);
     expect(stdout).toMatch(/ecgFiltered, .*, 5 samples, rate absent/);
     expect(stdout).not.toMatch(/100005|131071|1017|600, 601/);
+  });
+
+  it('distinguishes optical block counts from the sampling rate', async () => {
+    const blocks = [3, 0, 0, 3, 3].map((count) => ({
+      sourceA: 1, driveA: 0, sourceB: 2, driveB: 0,
+      detectorA: 3, rangeA: 32, offsetA: 0, detectorB: 4, rangeB: 32, offsetB: 0,
+      slotA: Array<number>(count).fill(100), slotB: Array<number>(count).fill(200),
+    }));
+    const frame = encodeOptical({ recordIndex: 1, unixS: 1, blocks });
+    const { stdout } = await cli('decode', toHex(frame));
+    expect(stdout).toContain('samples per slot by block [3, 0, 0, 3, 3], rate 3 Hz');
   });
 
   it('keeps the original record summary and structured values in --json', async () => {

@@ -46,7 +46,7 @@ function recordValues(record: RecordBody): string {
     case 'imu':
       return `accel ${record.accel[0].length} samples, gyro ${record.gyro[0].length} samples, ${record.rateHz} Hz`;
     case 'optical':
-      return `samples per slot by block: ${record.blocks.map((block) => block.count).join(', ')}, ${record.rateHz} Hz`;
+      return `samples per slot by block [${record.blocks.map((block) => block.count).join(', ')}], rate ${record.rateHz} Hz`;
     case 'ecgRaw':
     case 'ecgFiltered':
     case 'compactOptical':
