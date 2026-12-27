@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { FrameError, commandClass, commandName, decodeFrame, fromHex, toHex } from '@openhoop/protocol';
-import type { Packet } from '@openhoop/protocol';
+import type { Packet, RecordBody } from '@openhoop/protocol';
 import { CliError, UsageError } from '../args';
 import type { Command, CommandResult } from '../command';
 import type { Context } from '../context';
@@ -20,7 +20,7 @@ export interface DecodedLine {
   line: number;
   hex: string;
   text: string;
-  packet: unknown;
+  packet: Packet | null;
 }
 
 function replacer(_key: string, value: unknown): unknown {
@@ -33,6 +33,29 @@ function commandText(frame: Uint8Array): string {
   if (sequence === undefined || command === undefined) return 'COMMAND (truncated)';
   const args = frame.subarray(ARGS_OFFSET, Math.max(ARGS_OFFSET, frame.length - CRC_BYTES));
   return `COMMAND to band: seq ${sequence}, ${commandName(command)} (${command}), class ${commandClass(command)}, args ${args.length === 0 ? '(none)' : toHex(args)}`;
+}
+
+function recordValues(record: RecordBody): string {
+  switch (record.type) {
+    case 'biometric': {
+      const rr = record.rrMs.length === 0 ? 'absent' : `${record.rrMs.join(', ')} ms`;
+      const skin = record.skinTempC === null ? 'absent' : `${record.skinTempC} °C`;
+      const quality = record.hrQuality === undefined ? 'absent' : `${record.hrQuality}/255`;
+      return `${record.heartRate} bpm, R-R ${rr}, ${record.stepCounter} steps, skin ${skin}, band ${record.bandState}, signal quality ${quality}`;
+    }
+    case 'imu':
+      return `accel ${record.accel[0].length} samples, gyro ${record.gyro[0].length} samples, ${record.rateHz} Hz`;
+    case 'optical':
+      return `samples per slot by block: ${record.blocks.map((block) => block.count).join(', ')}, ${record.rateHz} Hz`;
+    case 'ecgRaw':
+    case 'ecgFiltered':
+    case 'compactOptical':
+      return `${record.samples.length} samples, rate absent`;
+    case 'queued':
+      return record.sampleBits === undefined ? 'samples absent, rate absent' : `${record.sampleBits.length} samples, rate absent`;
+    case 'unknown':
+      return '';
+  }
 }
 
 function packetText(packet: Packet): string {
@@ -103,7 +126,11 @@ async function run(ctx: Context): Promise<CommandResult> {
     const text = raw.replace(/#.*$/, '').trim();
     if (text.length > 0) decoded.push(decodeHexLine(text, index + 1));
   });
-  for (const entry of decoded) ctx.log(`#${entry.line}  ${entry.text}`);
+  for (const entry of decoded) {
+    // The short summary is also part of the JSON contract.
+    const values = !ctx.json && entry.packet?.kind === 'record' ? recordValues(entry.packet.record) : '';
+    ctx.log(`#${entry.line}  ${entry.text}${values ? `, ${values}` : ''}`);
+  }
   const failed = decoded.filter((d) => d.packet === null).length;
   if (decoded.length === 0) ctx.log('No hex lines found.');
   else if (failed > 0) ctx.log(`${failed} of ${decoded.length} lines could not be decoded`);
