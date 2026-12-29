@@ -60,6 +60,8 @@ The sleep stages were checked against a sleep lab: 74 % agreement on 31 people w
 
 OpenHoop is not in the app stores. Nederlands: [OpenHoop installeren](docs/install.nl.md).
 
+**Is OpenHoop useful to you?** [Give it a star on GitHub](https://github.com/DarioDML/OpenHoop). It helps other people with a band find it.
+
 <a id="help-out"></a>
 <a id="try-it-without-a-band"></a>
 
