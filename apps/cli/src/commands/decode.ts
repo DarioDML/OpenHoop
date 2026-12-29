@@ -38,10 +38,11 @@ function commandText(frame: Uint8Array): string {
 function recordValues(record: RecordBody): string {
   switch (record.type) {
     case 'biometric': {
+      const heartRate = record.heartRate > 0 ? `${record.heartRate} bpm` : 'heart rate absent';
       const rr = record.rrMs.length === 0 ? 'absent' : `${record.rrMs.join(', ')} ms`;
       const skin = record.skinTempC === null ? 'absent' : `${record.skinTempC} °C`;
-      const quality = record.hrQuality === undefined ? 'absent' : `${record.hrQuality}/255`;
-      return `${record.heartRate} bpm, R-R ${rr}, ${record.stepCounter} steps, skin ${skin}, band ${record.bandState}, signal quality ${quality}`;
+      const quality = record.hrQuality === undefined || record.hrQuality === 0 ? 'absent' : `${record.hrQuality}/255`;
+      return `${heartRate}, R-R ${rr}, ${record.stepCounter} steps, skin ${skin}, band ${record.bandState}, signal quality ${quality}`;
     }
     case 'imu':
       return `accel ${record.accel[0].length} samples, gyro ${record.gyro[0].length} samples, ${record.rateHz} Hz`;

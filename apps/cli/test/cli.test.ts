@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openStore } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import type { MetricReport } from '@openhoop/core';
-import { encodeOptical, toHex } from '@openhoop/protocol';
+import { encodeBiometric, encodeOptical, toHex } from '@openhoop/protocol';
 import { isRecord } from '@openhoop/protocol/guards';
 import golden from '../../../packages/protocol/test/golden.json';
 import { formatMetric, offNightLine } from '../src/commands/compare';
@@ -459,7 +459,7 @@ describe.concurrent('decode', () => {
     return frame.hex;
   }
 
-  it('prints biometric values and distinguishes zero quality from absent temperature', async () => {
+  it('prints biometric values and treats zero signal quality as absent', async () => {
     const { stdout } = await cli('decode', syntheticFrame('r18'));
     expect(stdout).toContain('RECORD: biometric, layout 18, index 7');
     expect(stdout).toContain('58 bpm');
@@ -467,9 +467,17 @@ describe.concurrent('decode', () => {
     expect(stdout).toContain('1234 steps');
     expect(stdout).toContain('skin 34.12 °C');
     expect(stdout).toContain('band SLEEP');
-    expect(stdout).toContain('signal quality 0/255');
+    expect(stdout).toContain('signal quality absent');
     const cold = await cli('decode', syntheticFrame('r18_cold'));
     expect(cold.stdout).toContain('skin absent');
+  });
+
+  it('shows a real signal quality and zero steps even when heart rate is absent', async () => {
+    const frame = encodeBiometric({ recordIndex: 1, unixS: 1, heartRate: 0, hrQuality: 200, stepCounter: 0 });
+    const { stdout } = await cli('decode', toHex(frame));
+    expect(stdout).toContain('heart rate absent');
+    expect(stdout).toContain(', 0 steps,');
+    expect(stdout).toContain('signal quality 200/255');
   });
 
   it('summarizes sample counts and rates without dumping sample arrays', async () => {
@@ -498,7 +506,7 @@ describe.concurrent('decode', () => {
     const run = await cli('decode', syntheticFrame('r18'), '--json');
     const entry = asRecord(asList(parseJson(run).packets)[0]);
     expect(entry.text).toBe('RECORD: biometric, layout 18, index 7, 2026-09-21T14:13:20Z');
-    expect(asRecord(asRecord(entry.packet).record).rrMs).toEqual([1024, 980]);
+    expect(asRecord(entry.packet).record).toMatchObject({ rrMs: [1024, 980], hrQuality: 0 });
   });
 
   it('prints a COMMAND frame for GET_HELLO', async () => {
