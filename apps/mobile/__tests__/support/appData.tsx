@@ -63,7 +63,7 @@ export function fixtureMotionActions(): MotionActions {
 }
 
 export function fixtureRawStreams(): RawStreamActions {
-  return { start: async () => true, stop: async () => undefined, setBandRecording: async () => true, imuSeconds: () => [], opticalSeconds: () => [] };
+  return { watchWalking: () => () => undefined, start: async () => true, stop: async () => undefined, setBandRecording: async () => true, imuSeconds: () => [], opticalSeconds: () => [] };
 }
 
 export function fixtureBackupActions(): BackupActions {

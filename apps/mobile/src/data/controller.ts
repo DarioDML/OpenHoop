@@ -2421,6 +2421,7 @@ export class AppController {
   });
 
   private readonly rawStreamSet: RawStreamActions = {
+    watchWalking: (listener) => this.streams.watchWalking(listener, () => this.yieldQuietSync()),
     start: async (owner: StreamOwner, kinds: readonly StreamKind[]) => {
       await this.yieldQuietSync();
       return this.streams.start(owner, kinds);
