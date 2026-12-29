@@ -1,9 +1,9 @@
 import type { StreamKind } from '@openhoop/core';
 import { isRecord } from '@openhoop/protocol/guards';
 
-export type StreamOwner = 'developer' | 'workout';
+export type StreamOwner = 'developer' | 'workout' | 'walking';
 
-export const STREAM_CAPS_MS: Readonly<Record<StreamOwner, number>> = { developer: 600_000, workout: 14_400_000 };
+export const STREAM_CAPS_MS: Readonly<Record<StreamOwner, number>> = { developer: 600_000, workout: 14_400_000, walking: 14_400_000 };
 export const FAIL_SAFE_GRACE_MS = 3_000;
 export const FAIL_SAFE_INTERVAL_MS = 30_000;
 

@@ -294,6 +294,7 @@ export interface EcgActions {
 }
 
 export interface RawStreamActions {
+  watchWalking(listener: (second: LiveImuSecond) => void): () => void;
   start(owner: StreamOwner, kinds: readonly StreamKind[]): Promise<boolean>;
   stop(owner: StreamOwner, kinds?: readonly StreamKind[]): Promise<void>;
   setBandRecording(on: boolean): Promise<boolean>;

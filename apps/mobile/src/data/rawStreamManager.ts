@@ -5,11 +5,14 @@ import type { Packet } from '@openhoop/protocol';
 
 import { EMPTY_IMU_TAIL, IDLE_RAW_LIVE, appendImuTail, opticalChannels } from './rawLive';
 import type { RawLiveState } from './rawLive';
-import { FailSafe, StreamOwners, onBackground, parseFlags, planReconcile, serializeFlags } from './rawStreamPolicy';
+import { FailSafe, STREAM_CAPS_MS, StreamOwners, onBackground, parseFlags, planReconcile, serializeFlags } from './rawStreamPolicy';
 import type { StreamOwner } from './rawStreamPolicy';
 
 export const DEV_STREAM_SECONDS = 600;
 export const BAND_RECORDING_MS = 10_800_000;
+const WALKING_CHECK_MS = 1_000;
+const WALKING_RETRY_MS = 5_000;
+const WALKING_LONGEST_RETRY_MS = 60_000;
 
 const KINDS: readonly StreamKind[] = ['imu', 'optical'];
 
@@ -66,6 +69,7 @@ export class RawStreamManager {
   private bandMayBeOn = false;
   private collector: { session: Session; collector: StreamCollector } | null = null;
   private devImu: LiveImuSecond[] = [];
+  private walkingListener: ((second: LiveImuSecond) => void) | null = null;
   private devOptical: LiveOpticalSecond[] = [];
   private state: RawLiveState = IDLE_RAW_LIVE;
 
@@ -77,6 +81,56 @@ export class RawStreamManager {
 
   imuSeconds(): readonly LiveImuSecond[] {
     return this.devImu;
+  }
+
+  /**
+   * Hands live motion to the Walking screen; nothing is stored. Asks again when the band is busy, refuses or goes quiet.
+   * `prepare` runs before every request.
+   */
+  watchWalking(listener: (second: LiveImuSecond) => void, prepare: () => Promise<void> = async () => undefined): () => void {
+    const beganAt = this.host.now();
+    let quietSince = beganAt;
+    let pauseMs = WALKING_RETRY_MS;
+    let asking = false;
+    let told = false;
+    const receive = (second: LiveImuSecond): void => {
+      quietSince = this.host.now();
+      pauseMs = WALKING_RETRY_MS;
+      listener(second);
+    };
+    const report = (error: unknown): void => {
+      if (told || error instanceof StreamBusyError) return;
+      told = true;
+      this.host.report(error);
+    };
+    const ask = async (): Promise<void> => {
+      asking = true;
+      try {
+        await prepare();
+        if (this.walkingListener !== receive) return;
+        if (this.owners.has('walking')) await this.reassert('walking', report);
+        else await this.start('walking', ['imu'], report);
+      } catch (error) {
+        report(error);
+      } finally {
+        quietSince = this.host.now();
+        asking = false;
+      }
+    };
+    this.walkingListener = receive;
+    void ask();
+    const timer = setInterval(() => {
+      const now = this.host.now();
+      if (asking || now - quietSince < pauseMs || now - beganAt >= STREAM_CAPS_MS.walking) return;
+      pauseMs = Math.min(pauseMs * 2, WALKING_LONGEST_RETRY_MS);
+      void ask();
+    }, WALKING_CHECK_MS);
+    return () => {
+      clearInterval(timer);
+      if (this.walkingListener !== receive) return;
+      this.walkingListener = null;
+      void this.stop('walking');
+    };
   }
 
   opticalSeconds(): readonly LiveOpticalSecond[] {
@@ -97,7 +151,7 @@ export class RawStreamManager {
 
   async start(owner: StreamOwner, kinds: readonly StreamKind[], report: (error: unknown) => void = this.host.report): Promise<boolean> {
     const busy = this.host.busy();
-    if (busy.ecg || (owner === 'developer' && busy.syncing)) {
+    if (busy.ecg || (owner !== 'workout' && busy.syncing)) {
       report(new StreamBusyError());
       return false;
     }
@@ -303,6 +357,7 @@ export class RawStreamManager {
     if (!this.owners.active().includes('imu')) return;
     if (this.owners.has('developer')) this.devImu = keepLast(this.devImu, second, DEV_STREAM_SECONDS);
     if (this.owners.kindsOf('workout').includes('imu')) this.host.storeImu(conn.deviceId, second);
+    if (this.owners.has('walking')) this.walkingListener?.(second);
     const previous = this.state.imu;
     this.update({ imu: { rateHz: collector.measuredRate('imu'), seconds: (previous?.seconds ?? 0) + 1, tail: appendImuTail(previous?.tail ?? EMPTY_IMU_TAIL, second) } });
   }

@@ -317,6 +317,7 @@ export {
 } from './strengthMotion';
 export type { MotionSecond, SensorOrientation, StrapPlacement } from './strengthMotion';
 export { AUTO_SETS, findSets, matchSets } from './autoSets';
+export { WALKING_STEPS, WalkingStepCounter } from './walkingSteps';
 export type { AccelSecond, FoundSet, LoggedSet, RepCount, SetScan, SetScanOptions, Span } from './autoSets';
 export {
   PLAUSIBLE_HR_MAX_BPM,

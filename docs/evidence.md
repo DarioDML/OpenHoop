@@ -284,6 +284,16 @@ Stored values that cannot be right are set aside, not used: a workout or activit
 | --- | --- | --- | --- | --- | --- | --- |
 | OpenHoop, own design; no study sets these limits | 2026 | not applicable | own design | not applicable | [`plausibility.ts`](../packages/analytics/src/plausibility.ts) | The limits for setting stored values aside: 24 h per workout or activity, 20 h per sleep period, 25 to 230 bpm per heart-rate summary value |
 
+## Live walking step estimate
+
+The optional count on the Walking screen measures the rhythm of the wrist, not single peaks. Every second it takes the last 4 s of acceleration size at 25 Hz, looks for a rhythm between 67 and 188 steps a minute and adds that rate. When a rhythm twice as fast is present as well, the slower one is a whole stride, so an arm swing does not halve the count.
+
+Checked on 17 treadmill recordings of 12 people at 4 to 7 km/h (WEEE), with the step rate from a chest and a head sensor as reference: 2 to 3 % off on average, and 24 % too low in the worst recording. The settings were chosen on these same recordings, so expect somewhat more on other people. The wrist sensor there was not a WHOOP. False steps were 3 a minute sitting and 6 standing; cycling and other rhythmic movement can count fully. The count stays on the screen and never reaches the steps of the day.
+
+| Study | Year | n | Type | Depth | Link | Used for |
+| --- | --- | --- | --- | --- | --- | --- |
+| WEEE, wearable sensors during sitting, standing, cycling and treadmill walking and running | 2022 | 17 | open dataset | data | [Zenodo 6420886](https://zenodo.org/records/6420886) | The settings and the check of [walkingSteps.ts](../packages/analytics/src/walkingSteps.ts) |
+
 ## Live GPS pace and route smoothing
 
 The live route screen skips a GPS fix whose time is more than 10 seconds away from the phone clock, so a cached or delayed fix cannot add a jump. Current pace or speed is the distance over the last 10 seconds of the newest segment divided by the time between those fixes, with each step counted as at most 3 seconds so one late fix cannot hide movement; below 0.3 m/s it shows that there is no recent movement instead of a number. The average beside it is unchanged: distance over active time, from 100 m on.

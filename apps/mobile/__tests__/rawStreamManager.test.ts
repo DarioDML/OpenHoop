@@ -105,6 +105,71 @@ function setup(opts: Partial<SimOptions> = {}, settings = new Map<string, string
 }
 
 describe('raw stream manager', () => {
+  it('passes live motion to walking without storing it or stopping another owner', async () => {
+    const h = setup();
+    const receive = jest.fn();
+    const stop = h.manager.watchWalking(receive);
+    try {
+      for (let i = 0; i < 40 && receive.mock.calls.length === 0; i++) await wait(50);
+      expect(receive).toHaveBeenCalled();
+      expect(h.stored).toEqual([]);
+      expect(h.manager.imuSeconds()).toEqual([]);
+      await h.manager.start('developer', ['imu']);
+      stop();
+      receive.mockClear();
+      await wait(150);
+      expect(h.band.imuOn).toBe(true);
+      expect(receive).not.toHaveBeenCalled();
+    } finally {
+      stop();
+      await h.manager.stop('developer');
+      await h.drop();
+    }
+    expect(h.band.imuOn).toBe(false);
+  });
+
+  it('asks for walking motion again after a sync, without an error', async () => {
+    jest.useFakeTimers({ doNotFake: ['setTimeout', 'setImmediate', 'queueMicrotask', 'nextTick'] });
+    const h = setup();
+    const receive = jest.fn();
+    h.busy.syncing = true;
+    const stop = h.manager.watchWalking(receive);
+    try {
+      await wait(50);
+      expect(h.manager.hasOwner('walking')).toBe(false);
+      h.busy.syncing = false;
+      jest.advanceTimersByTime(1_000);
+      await wait(50);
+      expect(h.manager.hasOwner('walking')).toBe(false);
+      h.setNow(6_000);
+      jest.advanceTimersByTime(1_000);
+      for (let i = 0; i < 40 && receive.mock.calls.length === 0; i++) await wait(50);
+      expect(receive).toHaveBeenCalled();
+      expect(h.reports).toEqual([]);
+    } finally {
+      stop();
+      jest.useRealTimers();
+      await h.manager.stop('walking');
+      await h.drop();
+    }
+    expect(h.band.imuOn).toBe(false);
+  });
+
+  it('does not start walking motion when it was stopped while waiting for its turn', async () => {
+    const h = setup();
+    let go: () => void = () => undefined;
+    const turn = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    const stop = h.manager.watchWalking(jest.fn(), () => turn);
+    stop();
+    go();
+    await wait(100);
+    expect(h.manager.hasOwner('walking')).toBe(false);
+    expect(h.band.imuOn).toBe(false);
+    await h.drop();
+  });
+
   it('a stop while the start is still queued leaves nothing on', async () => {
     const h = setup();
     await h.connect();

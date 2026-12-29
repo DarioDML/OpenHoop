@@ -19,6 +19,7 @@ import { formatLoad, LOAD_DISPLAY_MAX, toDisplayLoadOrNull } from '@/lib/loadDis
 import { BuzzChip, LiveControls, LiveStatus, ZoneStrip } from '@/ui/activity/LiveParts';
 import { ProgressBar } from '@/ui/activity/parts';
 import { nowSeconds, useLiveRecording } from '@/ui/activity/useLiveRecording';
+import { WalkingSteps } from '@/ui/activity/WalkingSteps';
 import { AppText } from '@/ui/AppText';
 import { Card } from '@/ui/Card';
 import { Chip } from '@/ui/Chip';
@@ -146,6 +147,8 @@ export default function LiveActivityScreen() {
           {zoneText}
         </AppText>
       </View>
+
+      {type === 'walking' && running ? <WalkingSteps paused={session.phase === 'paused'} now={now} /> : null}
 
       <View style={{ gap: spacing.sm }}>
         <ZoneStrip zone={heartRate === null ? null : zone} testID="live-zones" />

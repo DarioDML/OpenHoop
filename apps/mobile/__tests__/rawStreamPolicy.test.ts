@@ -52,7 +52,7 @@ describe('stream owners', () => {
   });
 
   it('caps expire', () => {
-    expect(STREAM_CAPS_MS).toEqual({ developer: 600_000, workout: 14_400_000 });
+    expect(STREAM_CAPS_MS).toEqual({ developer: 600_000, workout: 14_400_000, walking: 14_400_000 });
     const owners = new StreamOwners();
     owners.claim('developer', ['optical'], 1_000);
     owners.claim('workout', ['imu'], 1_000);

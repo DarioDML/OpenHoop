@@ -9,7 +9,7 @@ import { deviceTzOffsetS, unixToIsoDate } from '@/lib/dates';
 import { formatLoad } from '@/lib/loadDisplay';
 import { buzzView } from '@/ui/activity/LiveParts';
 
-import { FIXTURE_NOW, fixtureBandActions, withAppData } from './support/appData';
+import { FIXTURE_NOW, fixtureBandActions, fixtureRawStreams, withAppData } from './support/appData';
 import { expectLoadOnDisplayScale, expectNoRawLoadScale, textOf, treeText } from './support/loadScale';
 
 let mockParams: Record<string, string> = {};
@@ -52,6 +52,34 @@ describe('buzz chip', () => {
 });
 
 describe('live HUD', () => {
+  it('only counts wrist motion on request and releases the stream on pause and unmount', async () => {
+    mockParams = { type: 'walking' };
+    const stop = jest.fn();
+    const rawStreams = fixtureRawStreams();
+    const watchWalking = jest.spyOn(rawStreams, 'watchWalking').mockReturnValue(stop);
+    const view = await render(withAppData(<LiveActivityScreen />, 'en', { rawStreams }));
+    await fireEvent.press(screen.getByTestId('live-begin'));
+    expect(watchWalking).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('walking-toggle'));
+    expect(watchWalking).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('walking-estimate')).toBeNull();
+    const zeros = Array<number>(100).fill(0);
+    const z = zeros.map((_, i) => Math.round(4096 + 700 * Math.sin(4 * Math.PI * i / 100)));
+    await act(async () => {
+      for (let t = 0; t < 5; t++) {
+        watchWalking.mock.calls[0]?.[0]({ t, recordIndex: t, rateHz: 100, accel: [zeros, zeros, z], gyro: [zeros, zeros, zeros] });
+      }
+    });
+    expect(screen.getByTestId('walking-estimate')).toHaveTextContent(/Estimated steps · 8$/);
+    await fireEvent.press(screen.getByTestId('live-pause'));
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('walking-estimate')).toHaveTextContent(/Estimated steps · 8$/);
+    await fireEvent.press(screen.getByTestId('live-resume'));
+    expect(watchWalking).toHaveBeenCalledTimes(2);
+    await view.unmount();
+    expect(stop).toHaveBeenCalledTimes(2);
+  });
+
   it('shows the heart-rate ring, the zone strip and the recording status', async () => {
     mockParams = { type: 'running' };
     await render(withAppData(<LiveActivityScreen />, 'en', { live: liveAt(150, 1), profile: { birthYear: null, maxHeartRate: 200 } }));
@@ -64,6 +92,7 @@ describe('live HUD', () => {
     expect(await screen.findByTestId('live-pause')).toBeTruthy();
     expect(screen.getByTestId('live-status')).toHaveTextContent(/Recording/);
     expect(screen.getByTestId('live-load')).toBeTruthy();
+    expect(screen.queryByTestId('walking-toggle')).toBeNull();
     expect(screen.getByTestId('live-calories')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('live-pause'));
     expect(screen.getByTestId('live-status')).toHaveTextContent('Paused');
