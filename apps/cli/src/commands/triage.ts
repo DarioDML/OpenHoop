@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
+import { arch, platform, release } from 'node:os';
 import { dirname, resolve } from 'node:path';
-import type { ConfigKey, DiscoveredDevice, GattService, LockProbeResult, Transport } from '@openhoop/core';
+import type { BondResult, ConfigKey, DiscoveredDevice, GattService, LockProbeResult, Transport } from '@openhoop/core';
 import { MAX_CLOCK_OFFSET_S, clockTrusted, probeLock, readDeviceInformation, readKeys } from '@openhoop/core';
 import type { Session } from '@openhoop/core';
 import { GATT, formatFirmware, formatSigprocVersion, isDataLockFirmware, parseFirmware, parseHeartRateMeasurement } from '@openhoop/protocol';
@@ -15,7 +16,7 @@ const SECONDS_PER_PAGE = 13.6;
 const DEFAULT_HR_SECONDS = 10;
 const DEFAULT_SCAN_SECONDS = 8;
 
-type Step<T> = ({ status: 'ok' } & T) | { status: 'failed'; error: string } | { status: 'skipped'; reason: string };
+export type Step<T> = ({ status: 'ok' } & T) | { status: 'failed'; error: string } | { status: 'skipped'; reason: string };
 
 interface HeartRateSummary {
   seconds: number;
@@ -49,7 +50,7 @@ interface SessionSummary {
   backlogHours: number | null;
 }
 
-type Verdict = {
+export type Verdict = {
   label: 'OPEN' | 'LOCKED' | 'LOCK NOT INITIALISED' | 'NO DATA' | 'NOT SUPPORTED';
   line: string;
   explanation: string;
@@ -57,7 +58,7 @@ type Verdict = {
   clock: string | null;
 };
 
-interface Snapshot {
+export interface Snapshot {
   version: 1;
   generatedAt: string;
   simulated: boolean;
@@ -474,17 +475,149 @@ async function run(ctx: Context): Promise<CommandResult> {
   if (handle.sim !== null) {
     ctx.log(`Simulator counters: forbidden ${snapshot.simulator?.forbiddenReceived ?? 0}, write ${snapshot.simulator?.writesReceived ?? 0}, dangerous ${snapshot.simulator?.dangerousReceived ?? 0}`);
   }
+  if (ctx.args.flag('share')) {
+    const share = buildShareSummary(snapshot);
+    ctx.log('\nSafe to post (copy only the block below):');
+    ctx.log(formatShareBlock(share));
+    return { json: share, exitCode: snapshot.verdict === null ? 1 : 0 };
+  }
   return { json: snapshot, exitCode: snapshot.verdict === null ? 1 : 0 };
+}
+
+export interface ShareEnvironment {
+  os: string;
+  node: string;
+}
+
+const SHARE_STEPS = [
+  'scan',
+  'gatt',
+  'deviceInformation',
+  'heartRate',
+  'bond',
+  'session',
+  'featureFlags',
+  'deviceConfig',
+  'lockProbe',
+] as const satisfies readonly (keyof Snapshot['steps'])[];
+
+type ShareStepName = (typeof SHARE_STEPS)[number];
+
+export interface ShareSummary {
+  os: string;
+  node: string;
+  bluetooth: 'real' | 'simulated' | 'unknown';
+  firmware: string | null;
+  verdict: Verdict['label'] | 'NO VERDICT';
+  steps: Record<ShareStepName, string>;
+  featureFlags: string[] | null;
+  deviceConfig: string[] | null;
+}
+
+/**
+ * Fixed allowlist of fields that appear in the `--share` block, in order.
+ * Any field added to `Snapshot` later stays out until it is added here.
+ */
+const SHARE_BLOCK_FIELDS: readonly {
+  readonly key: keyof ShareSummary;
+  readonly render: (summary: ShareSummary) => string[];
+}[] = [
+  { key: 'os', render: (summary) => [`OS: ${summary.os}`] },
+  { key: 'node', render: (summary) => [`Node: ${summary.node}`] },
+  { key: 'bluetooth', render: (summary) => [`Bluetooth: ${summary.bluetooth}`] },
+  { key: 'firmware', render: (summary) => [`Firmware: ${summary.firmware ?? 'unknown'}`] },
+  { key: 'verdict', render: (summary) => [`Verdict: ${summary.verdict}`] },
+  { key: 'steps', render: (summary) => ['Steps:', ...SHARE_STEPS.map((name) => `  ${name}: ${summary.steps[name]}`)] },
+  { key: 'featureFlags', render: (summary) => [formatKeyNames('Feature flags', summary.featureFlags)] },
+  { key: 'deviceConfig', render: (summary) => [formatKeyNames('Device config', summary.deviceConfig)] },
+];
+
+function shareBluetoothPath(path: Snapshot['bluetoothPath']): 'real' | 'simulated' | 'unknown' {
+  return path === 'real' || path === 'simulated' ? path : 'unknown';
+}
+
+function shareVerdictLabel(verdict: Verdict | null): Verdict['label'] | 'NO VERDICT' {
+  if (verdict === null) return 'NO VERDICT';
+  switch (verdict.label) {
+    case 'OPEN':
+    case 'LOCKED':
+    case 'LOCK NOT INITIALISED':
+    case 'NO DATA':
+    case 'NOT SUPPORTED':
+      return verdict.label;
+    default:
+      return 'NO VERDICT';
+  }
+}
+
+function shareStepStatus(step: Step<object>): 'ok' | 'failed' | 'skipped' {
+  return step.status === 'ok' || step.status === 'failed' || step.status === 'skipped' ? step.status : 'failed';
+}
+
+function allowedBondResult(result: string): BondResult | null {
+  switch (result) {
+    case 'bonded':
+    case 'already-bonded':
+    case 'refused':
+    case 'unsupported':
+      return result;
+    default:
+      return null;
+  }
+}
+
+function shareBondStep(step: Snapshot['steps']['bond']): string {
+  if (step.status !== 'ok') return shareStepStatus(step);
+  const result = allowedBondResult(step.result);
+  return result === null ? 'ok' : `ok (${result})`;
+}
+
+function formatKeyNames(label: string, names: readonly string[] | null): string {
+  if (names === null) return `${label}: not read`;
+  if (names.length === 0) return `${label} (0): none`;
+  return `${label} (${names.length}): ${names.join(', ')}`;
+}
+
+export function currentShareEnvironment(): ShareEnvironment {
+  return { os: `${platform()} ${release()} (${arch()})`, node: process.version };
+}
+
+export function buildShareSummary(snapshot: Snapshot, env: ShareEnvironment = currentShareEnvironment()): ShareSummary {
+  return {
+    os: env.os,
+    node: env.node,
+    bluetooth: shareBluetoothPath(snapshot.bluetoothPath),
+    firmware: typeof snapshot.firmware === 'string' ? snapshot.firmware : null,
+    verdict: shareVerdictLabel(snapshot.verdict),
+    steps: {
+      scan: shareStepStatus(snapshot.steps.scan),
+      gatt: shareStepStatus(snapshot.steps.gatt),
+      deviceInformation: shareStepStatus(snapshot.steps.deviceInformation),
+      heartRate: shareStepStatus(snapshot.steps.heartRate),
+      bond: shareBondStep(snapshot.steps.bond),
+      session: shareStepStatus(snapshot.steps.session),
+      featureFlags: shareStepStatus(snapshot.steps.featureFlags),
+      deviceConfig: shareStepStatus(snapshot.steps.deviceConfig),
+      lockProbe: shareStepStatus(snapshot.steps.lockProbe),
+    },
+    featureFlags: snapshot.steps.featureFlags.status === 'ok' ? snapshot.steps.featureFlags.keys.map((entry) => entry.key) : null,
+    deviceConfig: snapshot.steps.deviceConfig.status === 'ok' ? snapshot.steps.deviceConfig.keys.map((entry) => entry.key) : null,
+  };
+}
+
+export function formatShareBlock(summary: ShareSummary): string {
+  return ['```', 'OpenHoop triage (safe to post)', ...SHARE_BLOCK_FIELDS.flatMap((field) => field.render(summary)), '```'].join('\n');
 }
 
 export const triage: Command = {
   name: 'triage',
   summary: 'Read-only first look at a band: firmware, lock state, ring buffer, configuration',
-  usage: ['triage [--out <file>] [--device <id or name>] [--hr-seconds n] [--scan-seconds n]'],
+  usage: ['triage [--out <file>] [--device <id or name>] [--hr-seconds n] [--scan-seconds n] [--share]'],
   options: {
     out: { type: 'string' },
     'hr-seconds': { type: 'string' },
     'scan-seconds': { type: 'string' },
+    share: { type: 'boolean' },
   },
   bluetooth: true,
   run,

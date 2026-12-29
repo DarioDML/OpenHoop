@@ -4,7 +4,7 @@ The laptop workbench: `npm run openhoop -- <command>` from the repository root.
 
 | Command | What it does |
 | --- | --- |
-| `triage` | Reads the firmware and whether the band gives its history |
+| `triage` | Reads the firmware and whether the band gives its history. Add `--share` for a short block that is safe to post |
 | `live` | Live heart rate over the standard profile |
 | `sync` | Syncs the band's history into a database |
 | `sim` | Fills a database from the simulated band |
