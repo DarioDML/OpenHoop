@@ -35,6 +35,7 @@ export const CROSS_READS = [
   { pattern: /^\.github\/workflows\/apps\.yml$/, readers: [MOBILE] },
   { pattern: /^apps\/mobile\/app\.json$/, readers: ['apps/cli'] },
   { pattern: /^packages\/analytics\/test\/support\//, readers: ['packages/core', MOBILE] },
+  { pattern: /^packages\/protocol\/test\/golden\.json$/, readers: ['apps/cli'] },
 ];
 
 const LICENCES = /^(THIRD_PARTY_(LICENSES\.txt|NOTICES\.md)$|scripts\/notices\/)/;

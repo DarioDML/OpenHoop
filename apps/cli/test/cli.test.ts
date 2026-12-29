@@ -7,7 +7,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openStore } from '@openhoop/core';
 import { openNodeDriver } from '@openhoop/core/node';
 import type { MetricReport } from '@openhoop/core';
+import { encodeBiometric, encodeOptical, toHex } from '@openhoop/protocol';
 import { isRecord } from '@openhoop/protocol/guards';
+import golden from '../../../packages/protocol/test/golden.json';
 import { formatMetric, offNightLine } from '../src/commands/compare';
 
 const ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
@@ -466,6 +468,62 @@ describe.concurrent('sync', () => {
 });
 
 describe.concurrent('decode', () => {
+  function syntheticFrame(name: string): string {
+    const frame = golden.find((entry) => entry.name === `synthetic_${name}`);
+    if (!frame) throw new Error(`Missing synthetic frame: ${name}`);
+    return frame.hex;
+  }
+
+  it('prints biometric values and treats zero signal quality as absent', async () => {
+    const { stdout } = await cli('decode', syntheticFrame('r18'));
+    expect(stdout).toContain('RECORD: biometric, layout 18, index 7');
+    expect(stdout).toContain('58 bpm');
+    expect(stdout).toContain('R-R 1024, 980 ms');
+    expect(stdout).toContain('1234 steps');
+    expect(stdout).toContain('skin 34.12 °C');
+    expect(stdout).toContain('band SLEEP');
+    expect(stdout).toContain('signal quality absent');
+    const cold = await cli('decode', syntheticFrame('r18_cold'));
+    expect(cold.stdout).toContain('skin absent');
+  });
+
+  it('shows a real signal quality and zero steps even when heart rate is absent', async () => {
+    const frame = encodeBiometric({ recordIndex: 1, unixS: 1, heartRate: 0, hrQuality: 200, stepCounter: 0 });
+    const { stdout } = await cli('decode', toHex(frame));
+    expect(stdout).toContain('heart rate absent');
+    expect(stdout).toContain(', 0 steps,');
+    expect(stdout).toContain('signal quality 200/255');
+  });
+
+  it('summarizes sample counts and rates without dumping sample arrays', async () => {
+    const file = join(dir, 'sample-records.txt');
+    writeFileSync(file, ['r21', 'r26', 'ecg_r16', 'ecg_r17'].map(syntheticFrame).join('\n'));
+    const { stdout } = await cli('decode', file);
+    expect(stdout).toContain('accel 5 samples, gyro 5 samples, 5 Hz');
+    expect(stdout).toMatch(/compactOptical, .*, 25 samples, rate absent/);
+    expect(stdout).toMatch(/ecgRaw, .*, 6 samples, rate absent/);
+    expect(stdout).toMatch(/ecgFiltered, .*, 5 samples, rate absent/);
+    expect(stdout).not.toMatch(/100005|131071|1017|600, 601/);
+  });
+
+  it('distinguishes optical block counts from the sampling rate', async () => {
+    const blocks = [3, 0, 0, 3, 3].map((count) => ({
+      sourceA: 1, driveA: 0, sourceB: 2, driveB: 0,
+      detectorA: 3, rangeA: 32, offsetA: 0, detectorB: 4, rangeB: 32, offsetB: 0,
+      slotA: Array<number>(count).fill(100), slotB: Array<number>(count).fill(200),
+    }));
+    const frame = encodeOptical({ recordIndex: 1, unixS: 1, blocks });
+    const { stdout } = await cli('decode', toHex(frame));
+    expect(stdout).toContain('samples per slot by block [3, 0, 0, 3, 3], rate 3 Hz');
+  });
+
+  it('keeps the original record summary and structured values in --json', async () => {
+    const run = await cli('decode', syntheticFrame('r18'), '--json');
+    const entry = asRecord(asList(parseJson(run).packets)[0]);
+    expect(entry.text).toBe('RECORD: biometric, layout 18, index 7, 2026-09-21T14:13:20Z');
+    expect(asRecord(entry.packet).record).toMatchObject({ rrMs: [1024, 980], hrQuality: 0 });
+  });
+
   it('prints a COMMAND frame for GET_HELLO', async () => {
     const run = await cli('decode', 'aa0108000001e67123019101363e5c8d');
     expect(run.code).toBe(0);
