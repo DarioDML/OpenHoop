@@ -319,7 +319,7 @@ export class SimBand implements Transport {
   private readonly ecgUnsupported: boolean;
   private readonly ecgIntervalMs: number;
   private readonly rawUnsupported: boolean;
-  private readonly rawRefuse: readonly number[];
+  rawRefuse: readonly number[];
   private readonly rawIntervalMs: number;
   private rawTimer: Timer | null = null;
   private rawIndex = 0;

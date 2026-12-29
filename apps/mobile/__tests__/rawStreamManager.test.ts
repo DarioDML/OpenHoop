@@ -128,6 +128,57 @@ describe('raw stream manager', () => {
     expect(h.band.imuOn).toBe(false);
   });
 
+  it('a global release stops the walking retry from turning the stream back on', async () => {
+    jest.useFakeTimers({ doNotFake: ['setTimeout', 'setImmediate', 'queueMicrotask', 'nextTick'] });
+    const h = setup();
+    const receive = jest.fn();
+    const stop = h.manager.watchWalking(receive);
+    try {
+      for (let i = 0; i < 40 && receive.mock.calls.length === 0; i++) await wait(50);
+      expect(h.band.imuOn).toBe(true);
+      await h.manager.releaseAll();
+      expect(h.band.imuOn).toBe(false);
+      expect(h.manager.hasOwner('walking')).toBe(false);
+      receive.mockClear();
+      h.setNow(10_000);
+      jest.advanceTimersByTime(2_000);
+      await wait(100);
+      expect(h.band.imuOn).toBe(false);
+      expect(h.manager.hasOwner('walking')).toBe(false);
+    } finally {
+      stop();
+      jest.useRealTimers();
+      await h.manager.stop('walking');
+      await h.drop();
+    }
+  });
+
+  it('a refused walking retry keeps the developer stream', async () => {
+    jest.useFakeTimers({ doNotFake: ['setTimeout', 'setImmediate', 'queueMicrotask', 'nextTick'] });
+    const h = setup();
+    const receive = jest.fn();
+    const stop = h.manager.watchWalking(receive);
+    try {
+      expect(await h.manager.start('developer', ['imu'])).toBe(true);
+      for (let i = 0; i < 40 && receive.mock.calls.length === 0; i++) await wait(50);
+      expect(h.manager.hasOwner('walking')).toBe(true);
+      // The band now refuses to switch IMU on again; a retry must not re-send it or drop the developer.
+      h.band.rawRefuse = [106];
+      h.setNow(10_000);
+      jest.advanceTimersByTime(2_000);
+      await wait(150);
+      expect(h.manager.live().owners.developer).toEqual(['imu']);
+      expect(h.band.imuOn).toBe(true);
+      expect(h.reports.some((e) => e instanceof RawStreamError)).toBe(false);
+    } finally {
+      stop();
+      jest.useRealTimers();
+      await h.manager.stop('developer');
+      await h.manager.stop('walking');
+      await h.drop();
+    }
+  });
+
   it('asks for walking motion again after a sync, without an error', async () => {
     jest.useFakeTimers({ doNotFake: ['setTimeout', 'setImmediate', 'queueMicrotask', 'nextTick'] });
     const h = setup();

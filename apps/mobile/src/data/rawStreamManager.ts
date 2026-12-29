@@ -108,8 +108,8 @@ export class RawStreamManager {
       try {
         await prepare();
         if (this.walkingListener !== receive) return;
-        if (this.owners.has('walking')) await this.reassert('walking', report);
-        else await this.start('walking', ['imu'], report);
+        // Only claim and start. A stream another owner already holds is left as it is, so a refusal here never drops that owner.
+        await this.start('walking', ['imu'], report);
       } catch (error) {
         report(error);
       } finally {
@@ -214,6 +214,7 @@ export class RawStreamManager {
   }
 
   async releaseAll(): Promise<void> {
+    this.walkingListener = null;
     this.owners.releaseAll();
     this.bandWanted = false;
     this.bandConfirmed = false;
