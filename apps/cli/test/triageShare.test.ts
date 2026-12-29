@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { isRecord } from '@openhoop/protocol/guards';
 import type { Snapshot } from '../src/commands/triage';
 import { buildShareSummary, formatShareBlock } from '../src/commands/triage';
+import { SHARE_JSON_ERROR } from '../src/main';
 
 const ROOT = resolve(fileURLToPath(new URL('../../..', import.meta.url)));
 const MAIN = join(ROOT, 'apps', 'cli', 'src', 'main.ts');
@@ -388,6 +389,30 @@ describe.concurrent('triage --share CLI', () => {
     expect(block).toContain('Device config: not read');
     expect(block).not.toContain('sim:7');
     expect(block).not.toContain('SIM-7');
+  });
+
+  it('emits a fixed non-sensitive JSON error when snapshot persistence fails under --share --json', async () => {
+    const db = join(dir, 'share-persist-fail.db');
+    const outDir = join(dir, 'private-user-secret-dir');
+    mkdirSync(outDir, { recursive: true });
+    const run = await cli('triage', '--sim=7', '--share', '--json', '--db', db, '--out', outDir, '--hr-seconds', '0', '--scan-seconds', '1');
+    expect(run.code).toBe(1);
+    expect(asRecord(JSON.parse(run.stdout))).toEqual({ error: SHARE_JSON_ERROR });
+    expect(run.stdout).not.toContain('private-user-secret-dir');
+    expect(run.stdout).not.toContain(outDir);
+    expect(run.stderr).toContain('error:');
+  });
+
+  it('keeps the ordinary JSON error when snapshot persistence fails without --share', async () => {
+    const db = join(dir, 'no-share-persist-fail.db');
+    const outDir = join(dir, 'ordinary-error-dir');
+    mkdirSync(outDir, { recursive: true });
+    const run = await cli('triage', '--sim=7', '--json', '--db', db, '--out', outDir, '--hr-seconds', '0', '--scan-seconds', '1');
+    expect(run.code).toBe(1);
+    const json = asRecord(JSON.parse(run.stdout));
+    expect(typeof json.error).toBe('string');
+    expect(json.error).not.toBe(SHARE_JSON_ERROR);
+    expect(String(json.error)).toContain('ordinary-error-dir');
   });
 
   it('documents --share in help output', async () => {

@@ -29,11 +29,16 @@ function usageFor(command: Command): string[] {
   return [command.summary, ...command.usage.map((u) => `  ${u}`), '', 'Run `help` for the options every command accepts.'];
 }
 
+export const SHARE_JSON_ERROR = 'triage failed (see stderr for local details)';
+
 export async function main(argv: readonly string[], sink: Sink): Promise<number> {
-  const wantsJson = argv.includes('--json');
+  const dashDash = argv.indexOf('--');
+  const optionArgs = dashDash === -1 ? argv : argv.slice(0, dashDash);
+  const wantsJson = optionArgs.includes('--json');
+  const redactJsonError = argv[0] === 'triage' && optionArgs.includes('--share');
   const fail = (message: string, code: number): number => {
     sink.stderr(`error: ${message}\n`);
-    if (wantsJson) sink.stdout(`${JSON.stringify({ error: message }, null, 2)}\n`);
+    if (wantsJson) sink.stdout(`${JSON.stringify({ error: redactJsonError ? SHARE_JSON_ERROR : message }, null, 2)}\n`);
     return code;
   };
 
