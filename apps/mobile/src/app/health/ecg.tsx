@@ -45,7 +45,8 @@ export default function EcgScreen() {
   const cancelledRun = useRef<number | null>(null);
   const mounted = useRef(true);
   const isMg = device.model === 'MG';
-  const busy = device.connection === 'syncing' || device.connection === 'connecting';
+  const syncing = device.connection === 'syncing';
+  const busy = syncing || device.connection === 'connecting';
 
   useEffect(() => {
     mounted.current = true;
@@ -140,7 +141,6 @@ export default function EcgScreen() {
           <AppText variant="caption" muted testID="ecg-signal-note">
             {t('ecg.signal.note')}
           </AppText>
-          {isMg ? <Callout icon="band" title={t('ecg.mgReady.title')} body={t('ecg.mgReady.body')} testID="ecg-mg-ready" /> : null}
           <Button label={t('ecg.cancel')} variant="secondary" onPress={cancel} testID="ecg-cancel" />
           <Button label={t('ecg.stopKeep')} variant="tertiary" onPress={() => ecgActions.stop()} testID="ecg-stop" />
         </View>
@@ -168,7 +168,15 @@ export default function EcgScreen() {
             />
           </View>
 
-          {isMg ? <Callout icon="band" title={t('ecg.mgReady.title')} body={t('ecg.mgReady.body')} testID="ecg-mg-ready" /> : null}
+          {isMg && busy ? (
+            <Callout
+              icon="band"
+              tone="neutral"
+              title={t(syncing ? 'ecg.wait.syncingTitle' : 'ecg.wait.connectingTitle')}
+              body={t(syncing ? 'ecg.wait.syncingBody' : 'ecg.wait.connectingBody')}
+              testID="ecg-wait"
+            />
+          ) : null}
 
           <Button label={t('ecg.start')} onPress={() => void start()} disabled={!isMg || busy} testID="ecg-start" />
 
