@@ -73,7 +73,8 @@ describe('ECG recording screen', () => {
     const start = jest.fn(async () => 9);
     await render(withAppData(<EcgScreen />, 'en', { device: MG, ecgActions: { ...fixtureEcgActions(), start } }));
     expect(screen.queryByTestId('needs-mg')).toBeNull();
-    expect(screen.getByTestId('ecg-mg-ready')).toBeTruthy();
+    expect(screen.queryByText(/Needs the MG band|Your band is an MG/)).toBeNull();
+    expect(screen.queryByTestId('ecg-wait')).toBeNull();
     expect(screen.getByTestId('ecg-countdown-value').props.children).toContain('30');
     await fireEvent.press(screen.getByText('Right wrist'));
     await fireEvent.press(screen.getByTestId('ecg-start'));
@@ -93,6 +94,23 @@ describe('ECG recording screen', () => {
     await render(withAppData(<EcgScreen />));
     expect(screen.getByTestId('needs-mg')).toBeTruthy();
     expect(screen.getByTestId('ecg-start').props.accessibilityState).toEqual({ disabled: true });
+  });
+
+  it.each([
+    ['connecting', 'Looking for your MG band'],
+    ['syncing', 'Your band is syncing'],
+  ] as const)('says why recording has to wait while the band is %s', async (connection, title) => {
+    await render(withAppData(<EcgScreen />, 'en', { device: { ...MG, connection } }));
+    expect(screen.getByText(title)).toBeTruthy();
+    expect(screen.queryByText(/Needs the MG band|Your band is an MG/)).toBeNull();
+    expect(screen.queryByTestId('needs-mg')).toBeNull();
+    expect(screen.getByTestId('ecg-start').props.accessibilityState).toEqual({ disabled: true });
+  });
+
+  it('asks for an MG band, not for patience, while another band connects', async () => {
+    await render(withAppData(<EcgScreen />, 'en', { device: { ...createFixtureDevice(FIXTURE_NOW), connection: 'connecting' } }));
+    expect(screen.getByTestId('needs-mg')).toBeTruthy();
+    expect(screen.queryByTestId('ecg-wait')).toBeNull();
   });
 
   it('shows the countdown, samples, signal and a stop button while recording', async () => {
