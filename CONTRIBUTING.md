@@ -5,7 +5,7 @@ Thanks for looking. Reports from real bands help most, code is welcome, and a qu
 ## With a band
 
 - **Say how it went.** A [band report](https://github.com/DarioDML/OpenHoop/issues/new?template=band-report.yml) helps even when nothing worked. Another firmware, another phone and a 5.0 are worth the most.
-- **Run `triage` on macOS or Linux.** Only Windows was tried. The command reads and changes nothing on the band: `npm run openhoop -- triage`. Tell us in words how far it got. Do not paste its output or the snapshot file it saves: they hold the serial number and name of your band.
+- **Run `triage` on macOS or Linux.** Only Windows was tried. The command reads and changes nothing on the band: `npm run openhoop -- triage --share`. Paste only the safe-to-post block it prints at the end. Do not paste the rest of its output or the snapshot file it saves: they hold the serial number, address and name of your band.
 - **Answer an open question.** [The protocol map](docs/PROTOCOL.md#open-questions) lists the bytes and events nobody has explained, and how to report one without giving away your own data.
 - **Donate data.** [Donate your data](docs/donate-data.md) explains what goes in, what the app takes out, and that the result is public health data linked to your GitHub account.
 
