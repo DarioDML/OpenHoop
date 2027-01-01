@@ -150,6 +150,8 @@ describe('saving weight writes the body log', () => {
 });
 
 describe('one weight everywhere', () => {
+  afterEach(() => jest.useRealTimers());
+
   const userData = { ...defaultUserData(), onboardingDone: true, heightCm: 180, weightKg: 82, sex: 'male' as const };
   const bodyMeasurements = [entry(1, '2026-11-10', 80), entry(2, '2026-11-20', 78)];
   const profile = { birthYear: 1990, maxHeartRate: null };
@@ -165,6 +167,7 @@ describe('one weight everywhere', () => {
   });
 
   it('shows that weight in the edit page weight field with the entry date', async () => {
+    jest.useFakeTimers({ now: FIXTURE_NOW, doNotFake: ['nextTick', 'queueMicrotask', 'setImmediate', 'clearImmediate', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
     await render(withAppData(createElement(EditProfileScreen), 'en', { userData, bodyMeasurements, profile }));
     expect(screen.getByTestId('profile-weight-input').props.value).toBe('78');
     expect(screen.getByText(/^Last entry 11\/20\. /)).toBeTruthy();
