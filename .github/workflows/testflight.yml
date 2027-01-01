@@ -59,8 +59,6 @@ jobs:
           echo "Release $tag" >> "$GITHUB_STEP_SUMMARY"
       - name: Turn the IPA into an archive for App Store Connect
         env:
-          # Another ID than the release IPA (app.openhoop.mobile), which SideStore users must keep to keep their data.
-          BUNDLE_ID: io.github.dariodml.openhoop
           UPLOAD: ${{ github.run_number }}.${{ github.run_attempt }}
           NON_EXEMPT_ENCRYPTION: ${{ vars.IOS_USES_NON_EXEMPT_ENCRYPTION }}
         run: |
@@ -75,7 +73,6 @@ jobs:
 
           archive = Path(sys.argv[1])
           app = archive / "Products/Applications/OpenHoop.app"
-          new_id = os.environ["BUNDLE_ID"]
           encryption = os.environ["NON_EXEMPT_ENCRYPTION"]
           if encryption not in ("", "true", "false"):
               sys.exit("::error::IOS_USES_NON_EXEMPT_ENCRYPTION must be true or false.")
@@ -83,28 +80,21 @@ jobs:
               print("::warning::IOS_USES_NON_EXEMPT_ENCRYPTION is not set, so testers get this build only after you answer the encryption questions in App Store Connect.")
 
           main = plistlib.loads((app / "Info.plist").read_bytes())
-          old_id = main["CFBundleIdentifier"]
           # App Store Connect refuses a build number it has seen, and the app and its widgets must agree.
           build = f"{main['CFBundleVersion']}.{os.environ['UPLOAD']}"
           for folder in (app, app / "PlugIns/OpenHoopWidgets.appex"):
               path = folder / "Info.plist"
               info = plistlib.loads(path.read_bytes())
-              if info["CFBundleIdentifier"] != old_id and not info["CFBundleIdentifier"].startswith(old_id + "."):
-                  sys.exit(f"::error::{path.parent.name} has the unexpected ID {info['CFBundleIdentifier']}.")
-              info["CFBundleIdentifier"] = new_id + info["CFBundleIdentifier"][len(old_id):]
               info["CFBundleVersion"] = build
-              if folder == app:
-                  for url_type in info.get("CFBundleURLTypes", []):
-                      url_type["CFBundleURLSchemes"] = [new_id if s == old_id else s for s in url_type["CFBundleURLSchemes"]]
-                  if encryption:
-                      info["ITSAppUsesNonExemptEncryption"] = encryption == "true"
+              if folder == app and encryption:
+                  info["ITSAppUsesNonExemptEncryption"] = encryption == "true"
               path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
 
           (archive / "Info.plist").write_bytes(plistlib.dumps({
               "ApplicationProperties": {
                   "ApplicationPath": "Applications/OpenHoop.app",
                   "Architectures": ["arm64"],
-                  "CFBundleIdentifier": new_id,
+                  "CFBundleIdentifier": main["CFBundleIdentifier"],
                   "CFBundleShortVersionString": main["CFBundleShortVersionString"],
                   "CFBundleVersion": build,
                   "SigningIdentity": "",
@@ -115,7 +105,7 @@ jobs:
               "SchemeName": "OpenHoop",
           }))
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              summary.write(f"\n{new_id} {main['CFBundleShortVersionString']} ({build})\n")
+              summary.write(f"\n{main['CFBundleIdentifier']} {main['CFBundleShortVersionString']} ({build})\n")
           PY
           # The export reads the entitlements from these signatures.
           app="$archive/Products/Applications/OpenHoop.app"
