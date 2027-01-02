@@ -68,7 +68,6 @@ const DETAILS: Partial<Record<HcDataType, TranslationKey>> = {
 };
 
 const NEW_TYPES: readonly HcDataType[] = ['activeCalories', 'stepsExport', 'exerciseImport', 'leanBodyMass', 'menstruation'];
-const NEW_SWITCH_COUNT = NEW_TYPES.length + 1;
 
 const NEEDS_WEIGHT: readonly HcDataType[] = ['bodyFat', 'leanBodyMass'];
 
@@ -237,14 +236,14 @@ export function HealthConnectPanel() {
     <View key="sleepStages" testID="hc-row-sleepStages" style={{ paddingVertical: spacing.xs, ...divider }}>
       <ToggleRow
         title={t('hc.type.sleepStages')}
-        subtitle={t(ios ? 'hc.type.notOnIphone' : 'hc.type.sleepStagesBody')}
-        value={!ios && stagesOn}
+        subtitle={t('hc.type.sleepStagesBody')}
+        value={stagesOn}
         onChange={(value) => void setHealthConnectSleepStages(value)}
-        disabled={ios || !state.export.sleep}
-        badge={ios ? undefined : newBadge('hc-new-sleepStages')}
+        disabled={!state.export.sleep}
+        badge={newBadge('hc-new-sleepStages')}
         testID="hc-toggle-sleepStages"
       />
-      {!ios && stagesOn ? (
+      {stagesOn ? (
         <AppText variant="caption" muted testID="hc-detail-sleepStages" style={{ paddingBottom: spacing.sm }}>
           {t('hc.type.sleepStagesDetail')}
         </AppText>
@@ -280,7 +279,7 @@ export function HealthConnectPanel() {
           <Icon name="info" color={colors.info} size={22} />
           <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
             <AppText variant="bodyStrong" color={colors.info}>
-              {t('hc.iosMissingTitle', { count: NEW_SWITCH_COUNT })}
+              {t('hc.iosMissingTitle', { count: allTypes.filter(androidOnly).length })}
             </AppText>
             <AppText variant="label" color={colors.textSoft}>
               {t('hc.iosMissingBody')}

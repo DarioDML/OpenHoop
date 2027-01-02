@@ -53,6 +53,59 @@ describe('appleSamples', () => {
     expect(sample).toMatchObject({ activity: 'running', manual: true, start: T, end: T + 1800 });
   });
 
+  it('writes every sleep stage as a sample of its own and keeps time without a stage as plain sleep', () => {
+    const samples = appleSamples({
+      recordType: 'SleepSession',
+      startTime: iso(T),
+      endTime: iso(T + 3000),
+      stages: [
+        { startTime: iso(T), endTime: iso(T + 300), stage: 1 },
+        { startTime: iso(T + 300), endTime: iso(T + 900), stage: 4 },
+        { startTime: iso(T + 1200), endTime: iso(T + 1800), stage: 5 },
+        { startTime: iso(T + 1800), endTime: iso(T + 9000), stage: 6 },
+      ],
+      metadata,
+    });
+    expect(samples.map(({ start, end, stage }) => [start - T, end - T, stage])).toEqual([
+      [0, 300, 'awake'],
+      [300, 900, 'light'],
+      [900, 1200, ''],
+      [1200, 1800, 'deep'],
+      [1800, 3000, 'rem'],
+    ]);
+    expect(new Set(samples.map((sample) => sample.id)).size).toBe(samples.length);
+    expect(samples.every((sample) => sample.type === 'SleepSession' && sample.version === 42)).toBe(true);
+  });
+
+  it('never lets two stages overlap, or Apple Health would count that time twice', () => {
+    const samples = appleSamples({
+      recordType: 'SleepSession',
+      startTime: iso(T),
+      endTime: iso(T + 900),
+      stages: [
+        { startTime: iso(T), endTime: iso(T + 600), stage: 4 },
+        { startTime: iso(T + 300), endTime: iso(T + 900), stage: 5 },
+      ],
+      metadata,
+    });
+    expect(samples.map(({ start, end, stage }) => [start - T, end - T, stage])).toEqual([
+      [0, 600, 'light'],
+      [600, 900, 'deep'],
+    ]);
+  });
+
+  it('writes a sleep without stages as one sample, as before', () => {
+    const samples = appleSamples({ recordType: 'SleepSession', startTime: iso(T), endTime: iso(T + 900), metadata });
+    expect(samples).toEqual([expect.objectContaining({ id: 'openhoop.x.1', start: T, end: T + 900, stage: '' })]);
+  });
+
+  it('writes active calories per day and steps per hour over the time they cover', () => {
+    const [energy] = appleSamples({ recordType: 'ActiveCaloriesBurned', startTime: iso(T), endTime: iso(T + 86_400), energy: { value: 500, unit: 'kilocalories' }, metadata });
+    expect(energy).toMatchObject({ type: 'ActiveCaloriesBurned', start: T, end: T + 86_400, value: 500 });
+    const [steps] = appleSamples({ recordType: 'Steps', startTime: iso(T), endTime: iso(T + 3600), count: 1200, metadata });
+    expect(steps).toMatchObject({ type: 'Steps', start: T, end: T + 3600, value: 1200 });
+  });
+
   it('writes nothing for types Apple Health cannot hold', () => {
     expect(appleSamples({ recordType: 'HeartRateVariabilityRmssd', time: iso(T), heartRateVariabilityMillis: 50, metadata })).toEqual([]);
   });
@@ -73,6 +126,12 @@ describe('createAppleHealth', () => {
     const api = createAppleHealth(fakeModule({ request }));
     await api.requestPermissions([permissionFor('sleep'), permissionFor('weight'), permissionFor('steps')]);
     expect(request).toHaveBeenCalledWith(['SleepSession'], ['Weight', 'Steps']);
+  });
+
+  it('asks for writing and reading steps as two different things', async () => {
+    const request = jest.fn(async () => undefined);
+    await createAppleHealth(fakeModule({ request })).requestPermissions([permissionFor('stepsExport'), permissionFor('activeCalories'), permissionFor('steps')]);
+    expect(request).toHaveBeenCalledWith(['Steps', 'ActiveCaloriesBurned'], ['Steps']);
   });
 
   it('saves in chunks and counts records, not samples', async () => {

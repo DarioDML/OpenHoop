@@ -7,7 +7,7 @@ import { nativeHealthConnect, type HealthConnectApi } from './healthConnectApi';
 
 /** Apple Health has no RMSSD type and lets no app write a skin temperature. */
 const NOT_IN_APPLE_HEALTH: readonly HcDataType[] = ['hrv', 'skinTemperature'];
-const ANDROID_ONLY: readonly HcDataType[] = ['activeCalories', 'stepsExport', 'exerciseImport', 'leanBodyMass', 'menstruation'];
+const ANDROID_ONLY: readonly HcDataType[] = ['exerciseImport', 'leanBodyMass', 'menstruation'];
 
 export function phoneHealthStore(): HealthConnectApi {
   return Platform.OS === 'ios' ? nativeAppleHealth : nativeHealthConnect;

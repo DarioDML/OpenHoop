@@ -20,6 +20,7 @@ internal struct HealthSampleRecord: Record {
   @Field var version: Double = 0
   @Field var manual: Bool = false
   @Field var activity: String = "other"
+  @Field var stage: String = ""
 }
 
 private struct Quantity {
@@ -35,7 +36,9 @@ private let written: [String: Quantity] = [
   "HeartRate": Quantity(identifier: .heartRate, unit: perMinute),
   "RestingHeartRate": Quantity(identifier: .restingHeartRate, unit: perMinute),
   "OxygenSaturation": Quantity(identifier: .oxygenSaturation, unit: .percent()),
-  "RespiratoryRate": Quantity(identifier: .respiratoryRate, unit: perMinute)
+  "RespiratoryRate": Quantity(identifier: .respiratoryRate, unit: perMinute),
+  "ActiveCaloriesBurned": Quantity(identifier: .activeEnergyBurned, unit: .kilocalorie()),
+  "Steps": Quantity(identifier: .stepCount, unit: .count())
 ]
 
 private let read: [String: Quantity] = [
@@ -55,6 +58,13 @@ private let activities: [String: HKWorkoutActivityType] = [
   "pilates": .pilates,
   "hiking": .hiking,
   "other": .other
+]
+
+private let sleepStages: [String: HKCategoryValueSleepAnalysis] = [
+  "awake": .awake,
+  "light": .asleepCore,
+  "deep": .asleepDeep,
+  "rem": .asleepREM
 ]
 
 private let maxSamplesRead = 20_000
@@ -173,7 +183,7 @@ public final class AppleHealthModule: Module {
     if sample.type == "SleepSession" {
       return HKCategorySample(
         type: HKCategoryType(.sleepAnalysis),
-        value: HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue,
+        value: (sleepStages[sample.stage] ?? .asleepUnspecified).rawValue,
         start: start, end: end, device: device, metadata: metadata(sample)
       )
     }
@@ -218,7 +228,11 @@ public final class AppleHealthModule: Module {
   private func dailySteps(from: Double, to: Double) async throws -> [[String: Any]] {
     let start = Date(timeIntervalSince1970: from)
     let end = Date(timeIntervalSince1970: to)
-    let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+    // Without the steps OpenHoop wrote itself, or a day would come back in as its own import.
+    let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+      HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate),
+      NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForObjects(from: HKSource.default()))
+    ])
     let query = HKStatisticsCollectionQueryDescriptor(
       predicate: .quantitySample(type: HKQuantityType(.stepCount), predicate: predicate),
       options: [.cumulativeSum, .separateBySource],

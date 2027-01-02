@@ -85,7 +85,7 @@ Everything below is worked out and stored on the phone. [Known limits](#known-li
 - Copy of your data: one file locked with a passphrase you choose; put it back on a new phone or after a loss. You can ask for a reminder when your last copy gets old
 - A database that cannot be opened is kept, not deleted, so it can be tried again later
 
-- Health Connect and Apple Health, per data type; on Android also sleep stages, active calories and steps out, and exercise sessions, lean body mass and menstruation in
+- Health Connect and Apple Health, per data type, with sleep stages, active calories and steps out; on Android also exercise sessions, lean body mass and menstruation in
 - Strava upload through your own API application
 - Your settings and what the app knows about your band as one small file, on its own or inside a CSV, JSON or full export; choose it on another phone, see what would change and apply it. Settings on the band itself are only compared, never written
 - Export of the whole database and one CSV or JSON file for each main table, with one file per month (in UTC) for the per-second values; import of the official app's export for comparison
