@@ -1,0 +1,154 @@
+name: TestFlight
+
+# Uploads the newest release to TestFlight: after every release, and once a month so that the
+# build on the testers' phones never reaches the 90 days after which TestFlight stops it.
+on:
+  workflow_run:
+    workflows: [App builds]
+    types: [completed]
+  schedule:
+    - cron: '23 4 3 * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to upload, e.g. v0.6.0. Empty takes the newest release.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  # Signs the IPA of the release itself: nothing is built or checked out here, so no code runs next to the key.
+  upload:
+    name: Sign and upload
+    # The repository variable APPLE_TEAM_ID switches this workflow on, so forks skip it.
+    if: >-
+      vars.APPLE_TEAM_ID != '' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        startsWith(github.event.workflow_run.head_branch, 'v') &&
+        !contains(github.event.workflow_run.head_branch, '-')))
+    # On the job, not the workflow: a skipped run would otherwise replace an upload that is waiting.
+    concurrency:
+      group: testflight
+      cancel-in-progress: false
+    runs-on: macos-26
+    timeout-minutes: 45
+    environment: testflight
+    steps:
+      - name: Download the IPA and check where it was built
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          tag="$TAG"
+          if [ -z "$tag" ]; then
+            tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 500 --json tagName,isDraft \
+              --jq '[.[] | select(.isDraft | not) | select(.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))][0].tagName // ""')
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::'$tag' is not a release tag like v1.2.3."
+            exit 1
+          fi
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern OpenHoop-ios-unsigned.ipa --dir "$RUNNER_TEMP"
+          gh attestation verify "$RUNNER_TEMP/OpenHoop-ios-unsigned.ipa" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/apps.yml"
+          echo "Release $tag" >> "$GITHUB_STEP_SUMMARY"
+      - name: Turn the IPA into an archive for App Store Connect
+        env:
+          # IDs of the Apple team in APPLE_TEAM_ID. The release IPA keeps app.openhoop.mobile, or SideStore users lose their data.
+          BUNDLE_ID: be.demollabs.openhoop
+          # Must start with group.app.openhoop.mobile: the app and its widgets look for that prefix in ALTAppGroups.
+          APP_GROUP: group.app.openhoop.mobile.demollabs
+          NON_EXEMPT_ENCRYPTION: ${{ vars.IOS_USES_NON_EXEMPT_ENCRYPTION }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/OpenHoop.xcarchive"
+          mkdir -p "$archive/Products/Applications"
+          unzip -q "$RUNNER_TEMP/OpenHoop-ios-unsigned.ipa" -d "$RUNNER_TEMP/ipa"
+          mv "$RUNNER_TEMP/ipa/Payload/OpenHoop.app" "$archive/Products/Applications/"
+          python3 -I - "$archive" <<'PY'
+          import datetime, os, plistlib, sys, time
+          from pathlib import Path
+
+          archive = Path(sys.argv[1])
+          app = archive / "Products/Applications/OpenHoop.app"
+          new_id = os.environ["BUNDLE_ID"]
+          encryption = os.environ["NON_EXEMPT_ENCRYPTION"]
+          if encryption not in ("", "true", "false"):
+              sys.exit("::error::IOS_USES_NON_EXEMPT_ENCRYPTION must be true or false.")
+          if not encryption:
+              print("::warning::IOS_USES_NON_EXEMPT_ENCRYPTION is not set, so testers get this build only after you answer the encryption questions in App Store Connect.")
+
+          main = plistlib.loads((app / "Info.plist").read_bytes())
+          old_id = main["CFBundleIdentifier"]
+          # App Store Connect wants a higher build number every time, so it ends in the minutes since 1970.
+          build = f"{main['CFBundleVersion']}.{int(time.time() // 60)}"
+          for folder in (app, app / "PlugIns/OpenHoopWidgets.appex"):
+              path = folder / "Info.plist"
+              info = plistlib.loads(path.read_bytes())
+              if info["CFBundleIdentifier"] != old_id and not info["CFBundleIdentifier"].startswith(old_id + "."):
+                  sys.exit(f"::error::{folder.name} has the unexpected ID {info['CFBundleIdentifier']}.")
+              info["CFBundleIdentifier"] = new_id + info["CFBundleIdentifier"][len(old_id):]
+              info["CFBundleVersion"] = build
+              info["ALTAppGroups"] = [os.environ["APP_GROUP"]]
+              for url_type in info.get("CFBundleURLTypes", []):
+                  url_type["CFBundleURLSchemes"] = [new_id if s == old_id else s for s in url_type["CFBundleURLSchemes"]]
+              if folder == app and encryption:
+                  info["ITSAppUsesNonExemptEncryption"] = encryption == "true"
+              path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
+
+          (archive / "Info.plist").write_bytes(plistlib.dumps({
+              "ApplicationProperties": {
+                  "ApplicationPath": "Applications/OpenHoop.app",
+                  "Architectures": ["arm64"],
+                  "CFBundleIdentifier": new_id,
+                  "CFBundleShortVersionString": main["CFBundleShortVersionString"],
+                  "CFBundleVersion": build,
+                  "SigningIdentity": "",
+              },
+              "ArchiveVersion": 2,
+              "CreationDate": datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None, microsecond=0),
+              "Name": "OpenHoop",
+              "SchemeName": "OpenHoop",
+          }))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"\n{new_id} {main['CFBundleShortVersionString']} ({build})\n")
+          PY
+          # The export reads the entitlements from these signatures.
+          app="$archive/Products/Applications/OpenHoop.app"
+          for bundle in "$app/PlugIns/OpenHoopWidgets.appex" "$app"; do
+            entitlements="$RUNNER_TEMP/$(basename "$bundle").entitlements"
+            codesign -d --entitlements - --xml "$bundle" > "$entitlements"
+            plutil -replace 'com\.apple\.security\.application-groups' -json "[\"$APP_GROUP\"]" "$entitlements"
+            codesign --force --sign - --timestamp=none --entitlements "$entitlements" "$bundle"
+          done
+          codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q com.apple.developer.healthkit
+      - name: Sign with Apple's cloud certificate and upload
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for name in KEY_ID ISSUER_ID PRIVATE_KEY; do
+            [ -n "${!name}" ] || { echo "::error::ASC_$name is missing in the testflight environment."; exit 1; }
+          done
+          key="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$key"' EXIT
+          (umask 077 && printf '%s\n' "$PRIVATE_KEY" > "$key")
+          options="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert teamID -string "$TEAM_ID" "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$options"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/OpenHoop.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$options" \
+            -allowProvisioningUpdates -authenticationKeyPath "$key" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
