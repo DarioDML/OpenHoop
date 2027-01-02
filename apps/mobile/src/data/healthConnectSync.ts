@@ -1,5 +1,4 @@
 import type { BodyImportResult, DayRecord, ImportedBodyMeasurement, PeriodInput, StageEpochRow } from '@openhoop/core';
-import type { HealthConnectRecord } from 'react-native-health-connect';
 
 import { unixToIsoDate } from '@/lib/dates';
 import {
@@ -110,11 +109,6 @@ async function exportHeartRate(ctx: HcSyncContext, fromS: number): Promise<Heart
   return { result: { status: 'ok', count: written }, cursor, rewrite: false };
 }
 
-// A night that began before the window is written again in full, and Apple Health holds its stages as separate samples.
-function clearFrom(records: readonly HealthConnectRecord[], fromS: number): number {
-  return records.reduce((from, record) => (record.recordType === 'SleepSession' ? Math.min(from, Math.floor(Date.parse(record.startTime) / 1000)) : from), fromS);
-}
-
 async function exportType(ctx: HcSyncContext, type: Exclude<HcExportType, 'heartRate'>, fromS: number): Promise<HcTypeResult> {
   try {
     const stageEpochs = type === 'sleep' && ctx.state.sleepStages ? await ctx.sleepStages(fromS - DAY_S, ctx.nowS) : null;
@@ -123,7 +117,7 @@ async function exportType(ctx: HcSyncContext, type: Exclude<HcExportType, 'heart
       { days: ctx.days, exercises: ctx.exercises, minutes: [], stageEpochs, activeKcal: (day) => ctx.activeKcal(day) },
       { fromS, nowS: ctx.nowS, version: ctx.version },
     );
-    await ctx.api.deleteOwn(HC_RECORD_TYPES[type], clearFrom(records, fromS), ctx.nowS);
+    await ctx.api.deleteOwn(HC_RECORD_TYPES[type], fromS, ctx.nowS);
     const written = records.length === 0 ? 0 : await ctx.api.insert(records);
     return { status: 'ok', count: written };
   } catch {

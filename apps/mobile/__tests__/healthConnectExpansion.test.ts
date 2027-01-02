@@ -613,32 +613,6 @@ describe('Health Connect expansion: sync of the new exports and lean mass', () =
     expect(api.inserted[3]?.[0]).toHaveProperty('stages');
   });
 
-  it('clears a night that began before the window from its start, and everything else from the window on', async () => {
-    const state = defaultHealthConnectState();
-    state.export.sleep = true;
-    state.export.activeCalories = true;
-    state.sleepStages = true;
-    const api = changeApi([
-      { accessType: 'write', recordType: 'SleepSession' },
-      { accessType: 'write', recordType: 'ActiveCaloriesBurned' },
-    ]);
-    const cleared: [string, number, number][] = [];
-    api.deleteOwn = async (type, fromS, toS) => {
-      cleared.push([type, fromS, toS]);
-    };
-    const cutoff = WINDOW.fromS;
-    const edge = day({ day: '2026-10-26', start: cutoff - 12 * HOUR_S, end: cutoff + 12 * HOUR_S });
-    edge.sleep.periods = [period(cutoff - 2 * HOUR_S, cutoff + HOUR_S)];
-    await runHealthConnectSync(syncContext(api, state, { days: [edge, day()], activeKcal: () => 400 }));
-    await runHealthConnectSync(syncContext(api, state, { days: [day()], activeKcal: () => 400 }));
-    expect(cleared).toEqual([
-      ['SleepSession', cutoff - 2 * HOUR_S, NOW_S],
-      ['ActiveCaloriesBurned', cutoff, NOW_S],
-      ['SleepSession', cutoff, NOW_S],
-      ['ActiveCaloriesBurned', cutoff, NOW_S],
-    ]);
-  });
-
   it('reads lean mass with the weights and reports it', async () => {
     const state = defaultHealthConnectState();
     state.import.weight = true;

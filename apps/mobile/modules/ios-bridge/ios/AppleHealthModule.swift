@@ -21,6 +21,7 @@ internal struct HealthSampleRecord: Record {
   @Field var manual: Bool = false
   @Field var activity: String = "other"
   @Field var stage: String = ""
+  @Field var nightEnd: Double = 0
 }
 
 private struct Quantity {
@@ -70,6 +71,9 @@ private let sleepStages: [String: HKCategoryValueSleepAnalysis] = [
 // Exported by where they start, so they are cleared that way too: a day or hour the window only half covers is not written again.
 private let clearedByStart: Set<String> = ["ActiveCaloriesBurned", "Steps"]
 
+/// The end of the night a stage belongs to, so a night is cleared as a whole, also after its start was edited.
+private let nightEndKey = "OpenHoopNightEnd"
+
 private let maxSamplesRead = 20_000
 
 public final class AppleHealthModule: Module {
@@ -97,11 +101,15 @@ public final class AppleHealthModule: Module {
     }
 
     AsyncFunction("deleteOwn") { (type: String, from: Double, to: Double) async throws in
+      let start = Date(timeIntervalSince1970: from)
       let options: HKQueryOptions = clearedByStart.contains(type) ? .strictStartDate : .strictEndDate
-      let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-        HKQuery.predicateForSamples(withStart: Date(timeIntervalSince1970: from), end: Date(timeIntervalSince1970: to), options: options),
-        HKQuery.predicateForObjects(from: HKSource.default())
-      ])
+      var cleared = HKQuery.predicateForSamples(withStart: start, end: Date(timeIntervalSince1970: to), options: options)
+      if type == "SleepSession" {
+        cleared = NSCompoundPredicate(orPredicateWithSubpredicates: [
+          cleared, HKQuery.predicateForObjects(withMetadataKey: nightEndKey, operatorType: .greaterThan, value: start)
+        ])
+      }
+      let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [cleared, HKQuery.predicateForObjects(from: HKSource.default())])
       _ = try await self.store.deleteObjects(of: try Self.shareType(type), predicate: predicate)
     }
 
@@ -173,6 +181,7 @@ public final class AppleHealthModule: Module {
       HKMetadataKeySyncVersion: NSNumber(value: sample.version)
     ]
     if sample.manual { metadata[HKMetadataKeyWasUserEntered] = true }
+    if sample.nightEnd > 0 { metadata[nightEndKey] = Date(timeIntervalSince1970: sample.nightEnd) }
     return metadata
   }
 

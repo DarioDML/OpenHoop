@@ -75,6 +75,8 @@ describe('appleSamples', () => {
     ]);
     expect(new Set(samples.map((sample) => sample.id)).size).toBe(samples.length);
     expect(samples.every((sample) => sample.type === 'SleepSession' && sample.version === 42)).toBe(true);
+    // Apple Health clears a night by this, so stages before the export window go with the rest of it.
+    expect(samples.every((sample) => sample.nightEnd === T + 3000)).toBe(true);
   });
 
   it('never lets two stages overlap, or Apple Health would count that time twice', () => {
@@ -96,14 +98,14 @@ describe('appleSamples', () => {
 
   it('writes a sleep without stages as one sample, as before', () => {
     const samples = appleSamples({ recordType: 'SleepSession', startTime: iso(T), endTime: iso(T + 900), metadata });
-    expect(samples).toEqual([expect.objectContaining({ id: 'openhoop.x.1', start: T, end: T + 900, stage: '' })]);
+    expect(samples).toEqual([expect.objectContaining({ id: 'openhoop.x.1', start: T, end: T + 900, stage: '', nightEnd: T + 900 })]);
   });
 
   it('writes active calories per day and steps per hour over the time they cover', () => {
     const [energy] = appleSamples({ recordType: 'ActiveCaloriesBurned', startTime: iso(T), endTime: iso(T + 86_400), energy: { value: 500, unit: 'kilocalories' }, metadata });
     expect(energy).toMatchObject({ type: 'ActiveCaloriesBurned', start: T, end: T + 86_400, value: 500 });
     const [steps] = appleSamples({ recordType: 'Steps', startTime: iso(T), endTime: iso(T + 3600), count: 1200, metadata });
-    expect(steps).toMatchObject({ type: 'Steps', start: T, end: T + 3600, value: 1200 });
+    expect(steps).toMatchObject({ type: 'Steps', start: T, end: T + 3600, value: 1200, nightEnd: 0 });
   });
 
   it('writes nothing for types Apple Health cannot hold', () => {

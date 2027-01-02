@@ -17,6 +17,8 @@ export interface AppleHealthSample {
   activity: string;
   /** Empty for sleep without a stage, and for everything that is not sleep. */
   stage: AppleSleepStage;
+  /** When the night of this sleep sample ends; 0 for everything that is not sleep. */
+  nightEnd: number;
 }
 
 export type AppleSleepStage = '' | 'awake' | 'light' | 'deep' | 'rem';
@@ -40,7 +42,7 @@ function seconds(iso: string): number {
   return Math.floor(Date.parse(iso) / 1000);
 }
 
-type SampleBase = Pick<AppleHealthSample, 'type' | 'id' | 'version' | 'manual' | 'activity' | 'stage'>;
+type SampleBase = Pick<AppleHealthSample, 'type' | 'id' | 'version' | 'manual' | 'activity' | 'stage' | 'nightEnd'>;
 
 function base(record: HealthConnectRecord): SampleBase {
   const { metadata } = record;
@@ -51,6 +53,7 @@ function base(record: HealthConnectRecord): SampleBase {
     manual: metadata?.recordingMethod === RECORDED_MANUALLY,
     activity: 'other',
     stage: '',
+    nightEnd: 0,
   };
 }
 
@@ -80,7 +83,7 @@ function appleStage(stage: number): AppleSleepStage {
 
 /** Apple Health has no session with stages in it: each stage is a sample of its own, and time without a stage stays plain sleep. */
 function sleepSamples(record: SleepSessionRecord): AppleHealthSample[] {
-  const whole = span(record, record.startTime, record.endTime, 0);
+  const whole = { ...span(record, record.startTime, record.endTime, 0), nightEnd: seconds(record.endTime) };
   if (record.stages === undefined || record.stages.length === 0) return [whole];
   const out: AppleHealthSample[] = [];
   const add = (start: number, end: number, stage: AppleSleepStage): void => {
