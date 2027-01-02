@@ -46,7 +46,7 @@ jobs:
           set -euo pipefail
           tag="$TAG"
           if [ -z "$tag" ]; then
-            tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 30 --json tagName,isDraft \
+            tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 500 --json tagName,isDraft \
               --jq '[.[] | select(.isDraft | not) | select(.tagName | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))][0].tagName // ""')
           fi
           if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
@@ -59,7 +59,10 @@ jobs:
           echo "Release $tag" >> "$GITHUB_STEP_SUMMARY"
       - name: Turn the IPA into an archive for App Store Connect
         env:
-          UPLOAD: ${{ github.run_number }}.${{ github.run_attempt }}
+          # IDs of the Apple team in APPLE_TEAM_ID. The release IPA keeps app.openhoop.mobile, or SideStore users lose their data.
+          BUNDLE_ID: be.demollabs.openhoop
+          # Must start with group.app.openhoop.mobile: the app and its widgets look for that prefix in ALTAppGroups.
+          APP_GROUP: group.app.openhoop.mobile.demollabs
           NON_EXEMPT_ENCRYPTION: ${{ vars.IOS_USES_NON_EXEMPT_ENCRYPTION }}
         run: |
           set -euo pipefail
@@ -68,11 +71,12 @@ jobs:
           unzip -q "$RUNNER_TEMP/OpenHoop-ios-unsigned.ipa" -d "$RUNNER_TEMP/ipa"
           mv "$RUNNER_TEMP/ipa/Payload/OpenHoop.app" "$archive/Products/Applications/"
           python3 -I - "$archive" <<'PY'
-          import datetime, os, plistlib, sys
+          import datetime, os, plistlib, sys, time
           from pathlib import Path
 
           archive = Path(sys.argv[1])
           app = archive / "Products/Applications/OpenHoop.app"
+          new_id = os.environ["BUNDLE_ID"]
           encryption = os.environ["NON_EXEMPT_ENCRYPTION"]
           if encryption not in ("", "true", "false"):
               sys.exit("::error::IOS_USES_NON_EXEMPT_ENCRYPTION must be true or false.")
@@ -80,12 +84,19 @@ jobs:
               print("::warning::IOS_USES_NON_EXEMPT_ENCRYPTION is not set, so testers get this build only after you answer the encryption questions in App Store Connect.")
 
           main = plistlib.loads((app / "Info.plist").read_bytes())
-          # App Store Connect refuses a build number it has seen, and the app and its widgets must agree.
-          build = f"{main['CFBundleVersion']}.{os.environ['UPLOAD']}"
+          old_id = main["CFBundleIdentifier"]
+          # App Store Connect wants a higher build number every time, so it ends in the minutes since 1970.
+          build = f"{main['CFBundleVersion']}.{int(time.time() // 60)}"
           for folder in (app, app / "PlugIns/OpenHoopWidgets.appex"):
               path = folder / "Info.plist"
               info = plistlib.loads(path.read_bytes())
+              if info["CFBundleIdentifier"] != old_id and not info["CFBundleIdentifier"].startswith(old_id + "."):
+                  sys.exit(f"::error::{folder.name} has the unexpected ID {info['CFBundleIdentifier']}.")
+              info["CFBundleIdentifier"] = new_id + info["CFBundleIdentifier"][len(old_id):]
               info["CFBundleVersion"] = build
+              info["ALTAppGroups"] = [os.environ["APP_GROUP"]]
+              for url_type in info.get("CFBundleURLTypes", []):
+                  url_type["CFBundleURLSchemes"] = [new_id if s == old_id else s for s in url_type["CFBundleURLSchemes"]]
               if folder == app and encryption:
                   info["ITSAppUsesNonExemptEncryption"] = encryption == "true"
               path.write_bytes(plistlib.dumps(info, fmt=plistlib.FMT_BINARY))
@@ -94,7 +105,7 @@ jobs:
               "ApplicationProperties": {
                   "ApplicationPath": "Applications/OpenHoop.app",
                   "Architectures": ["arm64"],
-                  "CFBundleIdentifier": main["CFBundleIdentifier"],
+                  "CFBundleIdentifier": new_id,
                   "CFBundleShortVersionString": main["CFBundleShortVersionString"],
                   "CFBundleVersion": build,
                   "SigningIdentity": "",
@@ -105,12 +116,15 @@ jobs:
               "SchemeName": "OpenHoop",
           }))
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-              summary.write(f"\n{main['CFBundleIdentifier']} {main['CFBundleShortVersionString']} ({build})\n")
+              summary.write(f"\n{new_id} {main['CFBundleShortVersionString']} ({build})\n")
           PY
           # The export reads the entitlements from these signatures.
           app="$archive/Products/Applications/OpenHoop.app"
           for bundle in "$app/PlugIns/OpenHoopWidgets.appex" "$app"; do
-            codesign --force --sign - --timestamp=none --preserve-metadata=entitlements "$bundle"
+            entitlements="$RUNNER_TEMP/$(basename "$bundle").entitlements"
+            codesign -d --entitlements - --xml "$bundle" > "$entitlements"
+            plutil -replace 'com\.apple\.security\.application-groups' -json "[\"$APP_GROUP\"]" "$entitlements"
+            codesign --force --sign - --timestamp=none --entitlements "$entitlements" "$bundle"
           done
           codesign -d --entitlements - --xml "$app" 2>/dev/null | grep -q com.apple.developer.healthkit
       - name: Sign with Apple's cloud certificate and upload
