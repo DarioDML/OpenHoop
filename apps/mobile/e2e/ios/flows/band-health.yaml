@@ -71,6 +71,47 @@ appId: app.openhoop.mobile
 - waitForAnimationToEnd
 - scrollUntilVisible:
     element:
+      id: hc-toggle-sleepStages
+    direction: DOWN
+    timeout: 240000
+- waitForAnimationToEnd
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: hc-detail-sleepStages
+          commands:
+            - tapOn:
+                id: hc-toggle-sleepStages
+      - extendedWaitUntil:
+          visible:
+            id: hc-detail-sleepStages
+          timeout: 30000
+- scrollUntilVisible:
+    element:
+      id: hc-toggle-stepsExport
+    direction: DOWN
+    timeout: 240000
+- waitForAnimationToEnd
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            notVisible: "Turn On All|Health Access|.*would like to access.*"
+          commands:
+            - tapOn:
+                id: hc-toggle-stepsExport
+      - extendedWaitUntil:
+          visible: "Turn On All|Health Access|.*would like to access.*"
+          timeout: 60000
+- tapOn: "Turn On All"
+- tapOn: "Allow"
+- waitForAnimationToEnd
+- scrollUntilVisible:
+    element:
       id: hc-sync
     direction: DOWN
     timeout: 240000

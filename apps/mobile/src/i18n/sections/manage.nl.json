@@ -416,7 +416,7 @@
   "hc.type.notOnIphone": "Nog niet beschikbaar op iPhone",
   "hc.new": "Nieuw",
   "hc.iosMissingTitle": "{count} types zijn nog niet op iPhone",
-  "hc.iosMissingBody": "Slaapfasen, actieve calorieën, stappen, trainingssessies, vetvrije massa en menstruatie werken tot nu toe met Health Connect op Android.",
+  "hc.iosMissingBody": "Trainingssessies, vetvrije massa en menstruatie inlezen werkt tot nu toe met Health Connect op Android.",
   "hc.window": "OpenHoop schrijft de laatste {days} dagen en vervangt alleen wat het zelf schreef. Data van andere apps wordt nooit gewijzigd.",
   "hc.denied": "Niet toegestaan in {store}",
   "hc.allow": "Toegang geven",

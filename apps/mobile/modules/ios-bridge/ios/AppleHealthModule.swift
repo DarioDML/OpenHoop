@@ -20,6 +20,8 @@ internal struct HealthSampleRecord: Record {
   @Field var version: Double = 0
   @Field var manual: Bool = false
   @Field var activity: String = "other"
+  @Field var stage: String = ""
+  @Field var nightEnd: Double = 0
 }
 
 private struct Quantity {
@@ -35,7 +37,9 @@ private let written: [String: Quantity] = [
   "HeartRate": Quantity(identifier: .heartRate, unit: perMinute),
   "RestingHeartRate": Quantity(identifier: .restingHeartRate, unit: perMinute),
   "OxygenSaturation": Quantity(identifier: .oxygenSaturation, unit: .percent()),
-  "RespiratoryRate": Quantity(identifier: .respiratoryRate, unit: perMinute)
+  "RespiratoryRate": Quantity(identifier: .respiratoryRate, unit: perMinute),
+  "ActiveCaloriesBurned": Quantity(identifier: .activeEnergyBurned, unit: .kilocalorie()),
+  "Steps": Quantity(identifier: .stepCount, unit: .count())
 ]
 
 private let read: [String: Quantity] = [
@@ -56,6 +60,19 @@ private let activities: [String: HKWorkoutActivityType] = [
   "hiking": .hiking,
   "other": .other
 ]
+
+private let sleepStages: [String: HKCategoryValueSleepAnalysis] = [
+  "awake": .awake,
+  "light": .asleepCore,
+  "deep": .asleepDeep,
+  "rem": .asleepREM
+]
+
+// Exported by where they start, so they are cleared that way too: a day or hour the window only half covers is not written again.
+private let clearedByStart: Set<String> = ["ActiveCaloriesBurned", "Steps"]
+
+/// The end of the night a stage belongs to, so a night is cleared as a whole, also after its start was edited.
+private let nightEndKey = "OpenHoopNightEnd"
 
 private let maxSamplesRead = 20_000
 
@@ -84,10 +101,15 @@ public final class AppleHealthModule: Module {
     }
 
     AsyncFunction("deleteOwn") { (type: String, from: Double, to: Double) async throws in
-      let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
-        HKQuery.predicateForSamples(withStart: Date(timeIntervalSince1970: from), end: Date(timeIntervalSince1970: to), options: .strictEndDate),
-        HKQuery.predicateForObjects(from: HKSource.default())
-      ])
+      let start = Date(timeIntervalSince1970: from)
+      let options: HKQueryOptions = clearedByStart.contains(type) ? .strictStartDate : .strictEndDate
+      var cleared = HKQuery.predicateForSamples(withStart: start, end: Date(timeIntervalSince1970: to), options: options)
+      if type == "SleepSession" {
+        cleared = NSCompoundPredicate(orPredicateWithSubpredicates: [
+          cleared, HKQuery.predicateForObjects(withMetadataKey: nightEndKey, operatorType: .greaterThan, value: start)
+        ])
+      }
+      let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [cleared, HKQuery.predicateForObjects(from: HKSource.default())])
       _ = try await self.store.deleteObjects(of: try Self.shareType(type), predicate: predicate)
     }
 
@@ -159,6 +181,7 @@ public final class AppleHealthModule: Module {
       HKMetadataKeySyncVersion: NSNumber(value: sample.version)
     ]
     if sample.manual { metadata[HKMetadataKeyWasUserEntered] = true }
+    if sample.nightEnd > 0 { metadata[nightEndKey] = Date(timeIntervalSince1970: sample.nightEnd) }
     return metadata
   }
 
@@ -173,7 +196,7 @@ public final class AppleHealthModule: Module {
     if sample.type == "SleepSession" {
       return HKCategorySample(
         type: HKCategoryType(.sleepAnalysis),
-        value: HKCategoryValueSleepAnalysis.asleepUnspecified.rawValue,
+        value: (sleepStages[sample.stage] ?? .asleepUnspecified).rawValue,
         start: start, end: end, device: device, metadata: metadata(sample)
       )
     }
@@ -218,7 +241,11 @@ public final class AppleHealthModule: Module {
   private func dailySteps(from: Double, to: Double) async throws -> [[String: Any]] {
     let start = Date(timeIntervalSince1970: from)
     let end = Date(timeIntervalSince1970: to)
-    let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate)
+    // Without the steps OpenHoop wrote itself, or a day would come back in as its own import.
+    let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+      HKQuery.predicateForSamples(withStart: start, end: end, options: .strictStartDate),
+      NSCompoundPredicate(notPredicateWithSubpredicate: HKQuery.predicateForObjects(from: HKSource.default()))
+    ])
     let query = HKStatisticsCollectionQueryDescriptor(
       predicate: .quantitySample(type: HKQuantityType(.stepCount), predicate: predicate),
       options: [.cumulativeSum, .separateBySource],

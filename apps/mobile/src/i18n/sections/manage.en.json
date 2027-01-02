@@ -416,7 +416,7 @@
   "hc.type.notOnIphone": "Not available on iPhone yet",
   "hc.new": "New",
   "hc.iosMissingTitle": "{count} types are not on iPhone yet",
-  "hc.iosMissingBody": "Sleep stages, active calories, steps, exercise sessions, lean body mass and menstruation work with Health Connect on Android so far.",
+  "hc.iosMissingBody": "Reading exercise sessions, lean body mass and menstruation works with Health Connect on Android so far.",
   "hc.window": "OpenHoop writes the last {days} days and replaces only what it wrote itself. Data from other apps is never changed.",
   "hc.denied": "Not allowed in {store}",
   "hc.allow": "Allow access",

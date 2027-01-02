@@ -256,11 +256,26 @@ describe('Integrations (M4) layout', () => {
     expect(setHealthConnectType).toHaveBeenCalledWith('sleep', true);
   });
 
-  it('lists the six Android-only types on iPhone as not available yet, without a New mark', async () => {
+  it('offers sleep stages, active calories and steps to Apple Health', async () => {
+    onIphone();
+    const state = defaultHealthConnectState();
+    state.export.sleep = true;
+    const setHealthConnectType = jest.fn(async () => true);
+    const setHealthConnectSleepStages = jest.fn(async () => undefined);
+    await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({ granted: ['write:SleepSession'] }, state), setHealthConnectType, setHealthConnectSleepStages }));
+    for (const type of ['activeCalories', 'stepsExport']) {
+      await fireEvent(screen.getByTestId(`hc-toggle-${type}`), 'valueChange', true);
+      expect(setHealthConnectType).toHaveBeenCalledWith(type, true);
+    }
+    await fireEvent(screen.getByTestId('hc-toggle-sleepStages'), 'valueChange', true);
+    expect(setHealthConnectSleepStages).toHaveBeenCalledWith(true);
+  });
+
+  it('lists the three Android-only types on iPhone as not available yet, without a New mark', async () => {
     onIphone();
     await openConnections(withAppData(<IntegrationsScreen />, 'en', { healthConnect: view({}) }));
-    expect(screen.getByTestId('hc-ios-missing')).toHaveTextContent(/6 types are not on iPhone yet/);
-    for (const type of ['sleepStages', 'activeCalories', 'stepsExport', 'exerciseImport', 'leanBodyMass', 'menstruation']) {
+    expect(screen.getByTestId('hc-ios-missing')).toHaveTextContent(/3 types are not on iPhone yet/);
+    for (const type of ['exerciseImport', 'leanBodyMass', 'menstruation']) {
       expect(screen.getByTestId(`hc-toggle-${type}`).props.disabled).toBe(true);
       expect(screen.getByTestId(`hc-row-${type}`)).toHaveTextContent(/Not available on iPhone yet/);
       expect(screen.queryByTestId(`hc-new-${type}`)).toBeNull();
